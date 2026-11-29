@@ -386,6 +386,7 @@ class Model:
         split = lambda s: [x.split(":", 1)[1] for x in s.split(",") if x]
         kinds = lambda s: [x.split(":", 1)[0] for x in s.split(",") if x]
         self.R, self.C, self.CF, self.I, self.T = {}, {}, {}, {}, {}
+        self.CI = {}                        # crafter -> its ingredient_count: the item ingredients a recipe may have
         self.ctype = {}                     # crafter -> its prototype type (issue #560: furnaces pick their recipe)
         self.burnt, self.burners = [], {}   # (fuel item, burnt result, fuel categories); burner entity -> categories
         self.tools = {}                     # recipe -> the mold or lens it needs in the module slot (issue #316)
@@ -408,6 +409,7 @@ class Model:
                 self.C[p[1]] = p[3].split(",") if p[3] else []
                 self.ctype[p[1]] = p[2]
                 self.CF[p[1]] = (int(p[4]), int(p[5]))
+                self.CI[p[1]] = int(p[6]) if len(p) > 6 else 65535
             elif k == "I":
                 self.I[p[1]] = p[3] if len(p) > 3 else ""
                 self.itype[p[1]] = p[2]
@@ -538,12 +540,19 @@ class Model:
                 continue
             missing = [i for i in v["ing"] if i not in self.avail]
             machines = [m for m in self.crafters if v["cats"] & set(self.C.get(m, []))]
+            # a machine refuses a recipe with more item ingredients than its ingredient_count (fluids do not count;
+            # the Bricked Blast Furnace took two and its chalcopyrite recipes have three)
+            items = v.get("ingk", []).count("item")
+            fits = [m for m in machines if self.CI.get(m, 65535) >= items]
             if not machines:
                 out.append((r, f"no machine for category {v['cat']}"))
+            elif not fits:
+                out.append((r, f"{items} item ingredients, no reachable machine of category {v['cat']} takes that many ("
+                            + ", ".join(f"{m} {self.CI[m]}" for m in sorted(machines)) + ")"))
             elif missing:
                 out.append((r, "ingredients never obtainable: " + ", ".join(missing)))
             elif (v["fin"] or v["fout"]) and not any(
-                    self.CF.get(m, (0, 0))[0] >= v["fin"] and self.CF.get(m, (0, 0))[1] >= v["fout"] for m in machines):
+                    self.CF.get(m, (0, 0))[0] >= v["fin"] and self.CF.get(m, (0, 0))[1] >= v["fout"] for m in fits):
                 out.append((r, f"needs {v['fin']} fluid in / {v['fout']} out, no reachable machine has that"))
         return out
 
@@ -2370,6 +2379,31 @@ def check_tick_handlers():
     return bad
 
 
+def check_png_transparency():
+    """Issue #833: Factorio on Linux draws the transparent pixels of a PNG black when the transparency comes from a tRNS
+    chunk (a grayscale or palette image with a transparent colour, no alpha channel); Windows draws them transparent.
+    Every PNG under graphics/ keeps its transparency in an alpha channel: a file with a tRNS chunk fails (fix: save it as
+    8-bit RGBA, Image.open(f).convert("RGBA"))."""
+    import struct
+    bad = []
+    for f in sorted((ROOT / "graphics").rglob("*.png")):
+        with open(f, "rb") as fh:
+            if fh.read(8) != b"\x89PNG\r\n\x1a\n":
+                continue
+            while True:
+                head = fh.read(8)
+                if len(head) < 8:
+                    break
+                n, kind = struct.unpack(">I4s", head)
+                if kind == b"tRNS":
+                    bad.append(f"{f.relative_to(ROOT).as_posix()}: transparency from a tRNS chunk, not an alpha channel")
+                    break
+                if kind in (b"IDAT", b"IEND"):
+                    break
+                fh.seek(n + 4, 1)
+    return bad
+
+
 def check_sprites(sec):
     try:
         from PIL import Image
@@ -3155,6 +3189,8 @@ def check(a):
     tick_clashes = check_tick_handlers()
     report("periodic handlers that replace each other (one handler per on_nth_tick interval, issue #765)", tick_clashes)
     report("sprite sheets too small", sprites)
+    png_trns = check_png_transparency()
+    report("PNGs with transparency from a tRNS chunk, drawn black on Linux (issue #833)", png_trns)
     report("unlocked but uncraftable recipes", [f"{r}: {why}" for r, why in uncraft])
     required = check_required(m)
     print(f"\nrequired recipes (issues #35, #36, #39, phases 6a and 6b): {len(REQUIRED_RECIPES) - len(required)} of {len(REQUIRED_RECIPES)} unlocked and craftable")
@@ -3399,7 +3435,7 @@ def check(a):
               or unplaceable or pipe_inside or rot_bad or not_mirrored or turned_bad or tool_chain or stale_unlocks or removed_keys or trigger_only or spoiling or classic_veins or early
               or furnace or research_counts or nyi_icons or gtnh_icons or overclock or maint or ebf_heat or radiation
               or steam or nugget or steam_rates or boiler_output or vein_doc or renames or gtnh_numbers or parts_recycling or part_routes or part_crafting or chemistry or metallurgy
-              or tick_clashes)
+              or tick_clashes or png_trns)
     print("\nRESULT:", "OK" if ok else "PROBLEMS FOUND")
     return 0 if ok else 1
 

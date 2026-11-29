@@ -242,7 +242,10 @@
     (regenerate it with `tools/gen_gt_parts.py` after a `devcheck.py check` when a metal is added; sources: GT
     materials, GT++ alloys and elements, bartworks and goodgenerator Werkstoffe with their own recipe numbers; issue
     #674: the data names GT's dust of every metal, the run makes a missing one before section 1; `DUST_NAME` keeps
-    the names, since section 1 of the first run sets `d.dust` to nil for a metal whose ingot comes in 164) and GT's
+    the names, since section 1 of the first run sets `d.dust` to nil for a metal whose ingot comes in 164; issue #836:
+    a dust that is not `<material>-dust` goes into `DUST` of `tools/gen_gt_parts.py`, which `tools/gtnh_map.py` reads too:
+    GT's one silicon dust, Raw Silicon Dust, is upstream's `raw-silicon` with the piles `small-/tiny-pile-of-raw-silicon-dust`,
+    and no raw ore for the mapper) and GT's
     nugget recipes, unlocked with 155's `unlock_after` through `FORK_ORE_CHAIN`; loads after 155 and before 150; issue
     #467: its sections 1 and 2 are `FORK_GT_PARTS.run()`, run again at the end of 164 (section 38) for the metals whose
     ingot comes later; #223
@@ -653,6 +656,9 @@
   (achievements): send it twice.
 - Every referenced `__gregtorio-continued__/...` file must exist (headless Factorio does not check
   graphics, the real game crashes on missing files).
+- PNGs keep their transparency in an alpha channel (issue #833): Factorio on Linux draws the transparent colour of a
+  grayscale or palette PNG with a `tRNS` chunk black. Save new graphics as 8-bit RGBA (`convert("RGBA")`, as the
+  `tools/gen_*.py` scripts do); `devcheck.py check` fails for a PNG under `graphics/` with a `tRNS` chunk.
 - The mod is `gregtorio-continued` (Gregtorio Continued) since 0.3.0, in the repo and on the mod
   portal; paths are `__gregtorio-continued__/...`. Do not rename it again (script state is kept per
   mod name). Portal zip: `tools/build.py --portal`.
