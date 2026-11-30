@@ -2997,7 +2997,47 @@ def check_steam_ores(m, sec):
     return info, problems
 
 
-NUGGET_ORE_FORMS = r"(crushed|purified|centrifuged)-"   # the ore forms whose furnace recipe gives nuggets (FORK_NUGGET_ORES)
+def check_steam_first(sec):
+    """Issue #841: a steam macerator's copy (prototypes/101-fork-machines.lua, fork_steam_first_result) keeps GT's first
+    output slot of its LV recipe: of the results named like the recipe's main product, the first sure one (no probability
+    and no independent_probability, or 1), else the first one; without a main product among the results, the first result.
+    168 writes one result per GT stack and chance, so the main product can have several results (Quartz Sand: 1 sure, then
+    25 %, 20 %, 15 %), and a copy that keeps another of them gives a fraction of GT's output. Section STEAMFIRST: copy,
+    main product, the LV recipe's results, the copy's results. Returns (info line, problems, affected), affected being the
+    copies whose main product's last result differs from the kept one (what the copies had before #841)."""
+    def sure(s):
+        return all(float(p or 1) >= 1 for p in s[4:6])
+
+    def show(s):
+        chance = [f"{float(p) * 100:g} %" for p in s[4:6] if p and float(p) < 1]
+        amount = s[1] or f"{s[2]}-{s[3]}"
+        return f"{amount} {s[0]}" + (f" at {' x '.join(chance)}" if chance else "")
+    rows = sec.get("STEAMFIRST")
+    if rows is None:
+        return "no section STEAMFIRST", ["the check mod wrote no section STEAMFIRST"], []
+    problems, affected, several = [], [], 0
+    for row in rows:
+        row = row + [""] * (4 - len(row))
+        name, main = row[0], row[1]
+        orig = [s.split(":") for s in row[2].split(";") if s]
+        kept = [s.split(":") for s in row[3].split(";") if s]
+        if main == "?" or not orig:
+            problems.append(f"{name}: no LV recipe {name[6:]} with results")
+            continue
+        named = [s for s in orig if s[0] == main]
+        want = next((s for s in named if sure(s)), named[0] if named else orig[0])
+        several += len(named) > 1
+        if len(kept) != 1 or kept[0] != want:
+            problems.append(f"{name}: keeps {', '.join(show(s) for s in kept) or 'nothing'}, not {show(want)}, the first "
+                            f"result of {name[6:]}'s main product")
+        if named and named[-1] != want:
+            affected.append(f"{name}: {show(want)} (the last result of {main} is {show(named[-1])})")
+    info = (f"{len(rows)} steam macerator copies, {several} of a main product with several results, {len(affected)} whose "
+            f"last result of the main product is not the kept one")
+    return info, problems, affected
+
+
+NUGGET_ORE_FORMS = r"(crushed|purified|centrifuged)-"  # the ore forms whose furnace recipe gives nuggets (FORK_NUGGET_ORES)
 
 
 def check_nugget_ingots(m, sec):
@@ -3223,6 +3263,12 @@ def check(a):
     report("steam macerator copies later than the steam age that has their input, or test recipes off the steam age "
            "(fix the unlock in steam_ore_unlocks of prototypes/101-fork-machines.lua, or add the copy to "
            "FORK_STEAM_LATE there with its reason)", steam, limit=200)
+    steam_first_info, steam_first, steam_first_affected = check_steam_first(sec)
+    print(f"\nsteam macerator copies' result (issue #841): {steam_first_info}")
+    for line in steam_first_affected:
+        print("  " + line)
+    report("steam macerator copies that do not keep the first result of their LV recipe's main product "
+           "(fork_steam_first_result of prototypes/101-fork-machines.lua)", steam_first, limit=200)
     nugget_info, nugget = check_nugget_ingots(m, sec)
     print(f"\nnuggets of ore forms back into ingots (issue #586): {nugget_info}")
     report("technologies whose ore form furnace recipes give a nugget that no nugget -> ingot recipe of theirs or of their "
@@ -3434,7 +3480,7 @@ def check(a):
               or circuit_icons or pgm_dusts or qft_focus or recycling or blocks or names or gaps or tree or vanilla or lenses or mine_twins
               or unplaceable or pipe_inside or rot_bad or not_mirrored or turned_bad or tool_chain or stale_unlocks or removed_keys or trigger_only or spoiling or classic_veins or early
               or furnace or research_counts or nyi_icons or gtnh_icons or overclock or maint or ebf_heat or radiation
-              or steam or nugget or steam_rates or boiler_output or vein_doc or renames or gtnh_numbers or parts_recycling or part_routes or part_crafting or chemistry or metallurgy
+              or steam or steam_first or nugget or steam_rates or boiler_output or vein_doc or renames or gtnh_numbers or parts_recycling or part_routes or part_crafting or chemistry or metallurgy
               or tick_clashes or png_trns)
     print("\nRESULT:", "OK" if ok else "PROBLEMS FOUND")
     return 0 if ok else 1
