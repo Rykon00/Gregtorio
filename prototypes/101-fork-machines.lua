@@ -1277,6 +1277,21 @@ local function nugget_ingot_unlocks()
 		.. "(issue #586)")
 end
 
+--- The result a steam macerator's copy keeps (issue #841): GT's first output slot. A recipe's main product can have
+--- several results, one per GT stack and chance (168 writes them so: Quartz Sand is 1 sure, then 25 %, 20 %, 15 %); the
+--- copy keeps the first sure one of them (no probability, or 1), else the first one. Without a main product among the
+--- results it is the first result. tools/devcheck checks every copy against this rule (section STEAMFIRST).
+function fork_steam_first_result(r)
+	local match
+	for _, res in ipairs(r.results) do
+		if res.name == r.main_product then
+			match = match or res
+			if (res.probability or 1) >= 1 and (res.independent_probability or 1) >= 1 then return res end
+		end
+	end
+	return match or r.results[1]
+end
+
 function fork_steam_categories()
 	local tech_of = {}
 	for tname, t in pairs(data.raw.technology) do
@@ -1304,10 +1319,7 @@ function fork_steam_categories()
 	local copies = {}
 	for _, name in pairs(names) do
 		local r = data.raw.recipe[name]
-		local first = r.results[1]
-		for _, res in pairs(r.results) do
-			if res.name == r.main_product then first = res end
-		end
+		local first = fork_steam_first_result(r)
 		local c = table.deepcopy(r)
 		c.name = "steam-" .. name
 		fork_set_category(c, "steam-macerator-recipes")

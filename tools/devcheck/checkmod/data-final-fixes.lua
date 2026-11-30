@@ -147,6 +147,31 @@ local sl = {}
 for name, reason in pairs(FORK_STEAM_LATE or {}) do sl[#sl + 1] = name .. "\t" .. reason end
 section("STEAMLATEOK", sl)
 
+--- Issue #841: every steam macerator copy with its results and its LV recipe's main product and results, each result as
+--- name:amount:amount_min:amount_max:probability:independent_probability:extra_count_fraction ("" when unset), joined by ";"
+local sf = {}
+local function stacks(list)
+	local t = {}
+	for _, x in ipairs(list or {}) do
+		local f = {}
+		for i, k in ipairs({ "name", "amount", "amount_min", "amount_max", "probability", "independent_probability",
+				"extra_count_fraction" }) do
+			f[i] = x[k] == nil and "" or tostring(x[k])
+		end
+		t[#t + 1] = table.concat(f, ":")
+	end
+	return table.concat(t, ";")
+end
+for name, r in pairs(data.raw.recipe) do
+	local cats = r.categories or { r.category }
+	if #cats == 1 and cats[1] == "steam-macerator-recipes" then
+		local o = name:sub(1, 6) == "steam-" and data.raw.recipe[name:sub(7)] or nil
+		sf[#sf + 1] = table.concat({ name, o and (o.main_product or "") or "?", stacks(o and o.results), stacks(r.results) }, "\t")
+	end
+end
+table.sort(sf)
+section("STEAMFIRST", sf)
+
 --- Issue #586: technologies that make a nugget by an ore form's furnace recipe before any nugget -> ingot recipe, kept on
 --- purpose (FORK_NUGGETS_BEFORE_INGOTS in prototypes/101-fork-machines.lua, "<technology>:<nugget>" -> reason; absent in
 --- older versions)

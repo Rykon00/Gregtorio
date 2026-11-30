@@ -1,4 +1,9 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.5.16
+Date: 2026-11-30
+  Bugfixes:
+    - The steam macerators give the sure output of a recipe, as GT New Horizons' steam machines give the first output slot (issue #841, reported by FlyingMonkey472): 1 sand gave 1 quartz sand at 15 % instead of 1 quartz sand every time. The steam copy of a macerator recipe keeps one result, and where the main product has several (the sure stack and the chance stacks of GT's recipe) it kept the last of them. This hit 72 recipes: quartz sand, wood pulp from wood (6, was 1 at 80 %), plant mass from a plant ball (2, was 1 at 75 %), blaze powder and blizz dust from their rods (3, was 1 at 50 %), and 67 centrifuged ores whose byproduct is their own dust, for example molybdenum, cobaltite, stibnite, sulfur, saltpeter and gypsum (1, was 1 at 10 %). The LV and higher macerators are unchanged. Machines keep their recipes; only the output changes.
+---------------------------------------------------------------------------------------------------
 Version: 0.5.15
 Date: 2026-11-29
   Changes:
