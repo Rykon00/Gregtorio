@@ -13,13 +13,17 @@
 ---     (repeated to a fixed point: a long rod that only an unused spring takes is unused too). Recycling (157), melting
 ---     and casting (143) and the part's own way back to its ingot or dust are no use;
 ---   * or any other prototype names it (a technology's research trigger or science pack, an entity's mining result,
----     place result, burnt result, a tip, mod data ...), or names a recipe that takes or makes it (a fixed recipe, a tip).
+---     place result, burnt result, a tip, mod data ...), or names a recipe that takes or makes it (a fixed recipe, a tip),
+---     or a JSON migration renames old items to it (prototypes/data/item-renames.lua).
 --- FORK_UNUSED_PARTS.run(), from data-final-fixes.lua after every file that makes, changes or drops a recipe (after
 --- 158's drop_locked_routes), removes every unused part with each recipe that takes it, strips it from the results of the
 --- others (a recipe left with only base forms of a material, such as the lathe's small dust piles, goes too) and removes
 --- the technology effects of the recipes it removed. `FORK-UNUSED-PART` in the log names each part. devcheck fails for
 --- a part that is unused after the load (checkmod calls FORK_UNUSED_PARTS.analyse() at the end of the data stage).
 --------------------------------------------------------------------------------
+
+--- required here, not in analyse(): devcheck's checkmod calls analyse() from its own mod, where the path does not resolve
+local ITEM_RENAMES = require("prototypes.data.item-renames")
 
 FORK_UNUSED_PARTS = { removed = {}, recipes = {}, stripped = 0 }
 
@@ -115,6 +119,8 @@ function FORK_UNUSED_PARTS.analyse()
 		end
 	end
 	local refs = referenced()
+	--- an item a JSON migration renames old items to (prototypes/data/item-renames.lua) stays: old saves hold it
+	for _, pair in ipairs(ITEM_RENAMES) do refs[pair[2]] = refs[pair[2]] or "migrations/*.json" end
 	local used = {}
 	for p in pairs(parts) do
 		if refs[p] then used[p] = "referenced by " .. refs[p] end
@@ -164,13 +170,14 @@ function FORK_UNUSED_PARTS.analyse()
 		if not used[p] then unused[#unused + 1] = p end
 	end
 	table.sort(unused)
-	return { parts = parts, used = used, unused = unused }
+	return { parts = parts, used = used, unused = unused, refs = refs }
 end
 
 --- remove every unused part (see the header)
 function FORK_UNUSED_PARTS.run()
 	if FORK_UNUSED_PARTS_DRY then return end              -- (a measuring mod's data.lua may set it)
 	local a = FORK_UNUSED_PARTS.analyse()
+	local refs = a.refs
 	local gone = {}
 	for _, p in pairs(a.unused) do gone[p] = true end
 	if not next(gone) then return end
@@ -217,7 +224,7 @@ function FORK_UNUSED_PARTS.run()
 		local m = type(p) == "string" and (p:match("^small%-pile%-of%-(.+)%-dust$") or p:match("^tiny%-pile%-of%-(.+)%-dust$"))
 		local t
 		if m then t = select(2, item_proto(p)) end
-		if t then
+		if t and not refs[p] then
 			local base = base_forms(m)
 			local function own(list)
 				for _, x in pairs(list or {}) do
