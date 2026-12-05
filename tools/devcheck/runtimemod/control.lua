@@ -937,15 +937,15 @@ local RT = {
 	{ "lv-centrifuge", "centrifuging-pure-iron-dust" },
 	{ "mv-electrolyzer", "pyrite-dust-decomposition" },   -- issue #223: MV as GT's
 	-- issues #222 and #223: GT's parts of the new ingots, nugget recipes, bricked blast furnace and raw ore smelting
-	{ "mv-bending-machine", "double-thorium-plate" },
-	{ "lv-lathe", "antimony-rod" },
+	{ "mv-bending-machine", "double-bronze-plate" },   -- issue #844: the thorium double plate is gone (no recipe used it)
+	{ "lv-lathe", "silver-rod" },   -- issue #844: the antimony rod is gone
 	{ "lv-alloy-smelter", "iron-nugget-from-ingot" },
 	{ "lv-macerator", "copper-nugget-maceration" },
 	{ "primitive-blast-furnace", "galena-dust-pbf-coke" },
 	-- issue #227: GT's parts of every metal (158)
 	{ "mv-bending-machine", "double-steel-plate" },
-	{ "lv-alloy-smelter", "steel-item-casing" },
-	{ "hv-extruder", "staballoy-ring" },
+	{ "lv-alloy-smelter", "aluminium-item-casing" },   -- issue #844: the steel item casing is gone
+	{ "hv-extruder", "inconel-792-ring" },   -- issue #844: the staballoy ring is gone
 	-- issue #186: chemical bath washing with mercury and sodium persulfate
 	{ "lv-chemical-bath", "purified-gold-mercury" },
 	{ "mv-chemical-bath", "purified-iron-sodium-persulfate" },
