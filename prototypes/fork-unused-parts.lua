@@ -215,7 +215,8 @@ function FORK_UNUSED_PARTS.run()
 	local piles = 0
 	for p in pairs(lost) do
 		local m = type(p) == "string" and (p:match("^small%-pile%-of%-(.+)%-dust$") or p:match("^tiny%-pile%-of%-(.+)%-dust$"))
-		local _, t = m and item_proto(p)
+		local t
+		if m then t = select(2, item_proto(p)) end
 		if t then
 			local base = base_forms(m)
 			local function own(list)
