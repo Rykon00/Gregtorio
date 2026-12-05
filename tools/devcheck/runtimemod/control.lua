@@ -206,11 +206,50 @@ local function tests_running()
 	return running
 end
 
+--- Issue #844: a recycling recipe (prototypes/157-fork-recycling.lua) is unlocked by a hidden effect of its technology;
+--- researching that technology on a force of its own enables it, and its machine can still be set to it (not hidden)
+local function recycling_unlock_test()
+	local problems = {}
+	local function expect(ok, what) if not ok then problems[#problems + 1] = what end end
+	local recipe, tech
+	for tname, t in pairs(prototypes.technology) do
+		if t.enabled and not t.hidden then
+			for _, e in pairs(t.effects or {}) do
+				if e.type == "unlock-recipe" and e.recipe:find("^recycling%-") then recipe, tech = e.recipe, tname break end
+			end
+		end
+		if recipe then break end
+	end
+	local on = settings.startup["gregtorio-continued-recycling-recipes"].value
+	local note
+	if not on then
+		local any
+		for name in pairs(prototypes.get_recipe_filtered{ { filter = "hidden", invert = true } }) do
+			if name:find("^recycling%-") then any = name break end
+		end
+		expect(any == nil and recipe == nil, "recycling test: the setting is off, but " .. tostring(any or recipe) .. " exists")
+		note = "setting off: no recycling recipe"
+	else
+		expect(recipe ~= nil, "recycling test: no technology unlocks a recycling recipe")
+		if recipe then
+			local force = game.forces["devcheck-recycling-844"] or game.create_force("devcheck-recycling-844")
+			expect(not force.recipes[recipe].enabled, "recycling test: " .. recipe .. " is enabled before " .. tech)
+			force.technologies[tech].researched = true
+			expect(force.recipes[recipe].enabled, "recycling test: researching " .. tech .. " did not enable " .. recipe)
+			expect(not prototypes.recipe[recipe].hidden, "recycling test: " .. recipe .. " is hidden, no machine can be set to it")
+			note = recipe .. " by " .. tech
+		end
+	end
+	for _, p in pairs(problems) do log("DEVCHECK-RUNTIME-FAIL " .. p) end
+	log("DEVCHECK-RUNTIME-RECYCLEUNLOCK " .. (#problems == 0 and "ok" or "failed") .. " (" .. tostring(note) .. ")")
+end
+
 function victory_test()
 	if storage.victory_checked then return end
 	local running = tests_running()
 	if #running > 0 and game.tick < VICTORY_DEADLINE then return end
 	storage.victory_checked = true
+	recycling_unlock_test()
 	local problems = {}
 	local function expect(ok, what) if not ok then problems[#problems + 1] = what end end
 	expect(#running == 0, "tests still running at tick " .. game.tick .. ": " .. table.concat(running, ", "))

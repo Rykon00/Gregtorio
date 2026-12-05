@@ -11,7 +11,9 @@ local function recipe_exists(name)
 end
 
 --- Additionally unlock a recipe with a technology
-function fork_add_unlock(tech_name, recipe_name)
+--- (issue #844: `hidden` true gives the effect UnlockRecipeModifier.hidden: it unlocks the recipe, the technology's
+--- unlock list does not show it; the recycling recipes of 157)
+function fork_add_unlock(tech_name, recipe_name, hidden)
 	local tech = data.raw.technology[tech_name]
 	if not tech then log("FORK-FIX: missing tech: " .. tech_name) return end
 	if not recipe_exists(recipe_name) then return end
@@ -19,7 +21,7 @@ function fork_add_unlock(tech_name, recipe_name)
 	for _, e in pairs(tech.effects) do
 		if e.type == "unlock-recipe" and e.recipe == recipe_name then return end
 	end
-	table.insert(tech.effects, { type = "unlock-recipe", recipe = recipe_name })
+	table.insert(tech.effects, { type = "unlock-recipe", recipe = recipe_name, hidden = hidden or nil })
 	data.raw.recipe[recipe_name].enabled = false
 end
 

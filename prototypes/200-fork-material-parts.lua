@@ -25,7 +25,9 @@
 --- solidifier and unlocked by a LuV technology). A material with nothing to go by goes last, or has a place in FIXED_TIER;
 --- the others are a devcheck warning (FORK_MATERIAL_PARTS.unranked).
 --- Dusts, frames, turbine blades and superconductive wires keep their machine rows. Loaded after 199, so the unlocks it
---- adds and the recipes it removes are in.
+--- adds and the recipes it removes are in. Issue #844: the parts no recipe uses are removed after this file
+--- (prototypes/fork-unused-parts.lua, from data-final-fixes.lua), so a row shows only parts that something needs; a row
+--- left empty goes too.
 --------------------------------------------------------------------------------
 
 local P = "__gregtorio-continued__/"
