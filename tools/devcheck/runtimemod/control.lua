@@ -1094,6 +1094,13 @@ local RT = {
 	{ "iv-large-chemical-reactor", "naquadria-rich-solution-from-phosphate" },
 }
 
+-- issue #844: with the startup setting gregtorio-continued-recycling-recipes off there is no recycling recipe to test
+if not settings.startup["gregtorio-continued-recycling-recipes"].value then
+	for i = #RT, 1, -1 do
+		if RT[i][2]:find("^recycling%-") then table.remove(RT, i) end
+	end
+end
+
 local function rt_product(recipe)
 	local r = prototypes.recipe[recipe]
 	for _, p in pairs(r.products) do
