@@ -75,7 +75,6 @@ return {
 	["small-pile-of-enriched-naquadah-dust"] = 4,
 	["small-pile-of-naquadria-dust"] = 5,
 	["small-pile-of-polonium-dust"] = 1,
-	["small-pile-of-thorium-232-dust"] = 3,
 	["small-pile-of-tiberium-dust"] = 3,
 	["small-pile-of-uranium-232-dust"] = 4,
 	["small-pile-of-uranium-233-dust"] = 2,

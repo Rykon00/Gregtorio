@@ -116,6 +116,7 @@ FORK_RECIPES_TABLE_ONLY = {
 	["mortar-and-pestle"] = "GTNH: the mortar is a tool made at the crafting table, no machine recipe (GT ProcessingIngot.java:101 uses it as a crafting tool)",
 	-- (issue #223: dark ash dust has machine recipes since GT's raw iron blast furnace recipe, no entry needed)
 	-- (issue #635: the pile recipes have packager twins, FORK_PACKAGER.twin_piles(); no entries for them)
+	["small-pile-of-raw-silicon-dust-crafting-table"] = "issue #844: only the recycling of silicon parts no recipe uses made it in a machine; GT's crafting table recipe stays, the pile is #836's rename target that old saves hold",
 }
 
 
