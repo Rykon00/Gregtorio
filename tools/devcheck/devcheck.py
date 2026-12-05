@@ -3345,7 +3345,24 @@ def check(a):
     heat_info, ebf_heat = check_ebf_heat(m, sec, getattr(a, "gtnh_heat", False))
     print(f"\nblast furnace heat (issue #620): {heat_info}")
     report("blast furnaces and recipes whose heat is missing or out of reach (prototypes/fork-ebf-heat.lua)", ebf_heat)
-    rad_info, radiation = check_radioactive(sec, getattr(a, "radioactive", False))
+    # issue #844: with the recycling recipes off, 157 makes no recycling, so the items only recycling made or took differ;
+    # the GT tables are written from the default load and a material block whose only consumer was its recycling has
+    # none: those checks only report in that load
+    recycling_off = any(r[0] == "setting" and r[1] == "false" for r in sec.get("RECYCLEQUIET", []))
+
+    def default_load_only(problems):
+        if recycling_off and problems:
+            print(f"  (recycling recipes off: {len(problems)} finding(s) of a table or rule of the default load, "
+                  "information only)")
+            for p in problems[:5]:
+                print("    " + p)
+            return []
+        return problems
+    if recycling_off and any(getattr(a, f, False) for f in ("radioactive", "gtnh_numbers", "gtnh_recycling", "gtnh_routes",
+                                                             "gtnh_crafting", "gtnh_metallurgy", "gtnh_chemistry")):
+        print("\nthe GT tables are written from the default load: not written with the recycling recipes off")
+    rad_info, radiation = check_radioactive(sec, getattr(a, "radioactive", False) and not recycling_off)
+    radiation = default_load_only(radiation)
     print(f"\nradiation (issue #621): {rad_info}")
     report("radioactive items or armors that do not follow the radiation setting (prototypes/fork-radiation.lua)", radiation)
     maint_info, maint = check_maintenance(sec)
@@ -3457,6 +3474,7 @@ def check(a):
     report("material parts that no recipe uses (prototypes/fork-unused-parts.lua: run after the file that made them)",
            unused_parts)
     blocks_info, blocks = check_blocks(m, sec)
+    blocks = default_load_only(blocks)
     print(f"\nmaterial blocks and Space Age's recycling (issue #670): {blocks_info}")
     report("material blocks that no recipe takes, and recipes of the recycler (prototypes/157-fork-recycling.lua, "
            "data-final-fixes.lua)", blocks)
@@ -3496,23 +3514,29 @@ def check(a):
     renames_info, renames = check_item_renames(m, getattr(a, "item_renames", False))
     print(f"\nitem renames for the ME network (issue #580, prototypes/data/item-renames.lua): {renames_info}")
     report("the item renames of prototypes/data/item-renames.lua", renames)
-    gtnh_info, gtnh_numbers = check_gtnh_numbers(sec, getattr(a, "gtnh_numbers", False))
+    gtnh_info, gtnh_numbers = check_gtnh_numbers(sec, getattr(a, "gtnh_numbers", False) and not recycling_off)
+    gtnh_numbers = default_load_only(gtnh_numbers)
     print(f"\nGT New Horizons' numbers (issue #689, prototypes/data/gtnh-numbers.lua): {gtnh_info}")
     report("recipes with other numbers than GT New Horizons' (prototypes/168-fork-gtnh-numbers.lua)", gtnh_numbers)
-    parts_rec_info, parts_recycling = check_gtnh_recycling(sec, getattr(a, "gtnh_recycling", False))
+    parts_rec_info, parts_recycling = check_gtnh_recycling(sec, getattr(a, "gtnh_recycling", False) and not recycling_off)
+    parts_recycling = default_load_only(parts_recycling)
     print(f"\nGT's recycling of the material parts (issue #686, prototypes/data/gtnh-recycling.lua): {parts_rec_info}")
     report("GT's part recycling (prototypes/157-fork-recycling.lua)", parts_recycling)
-    routes_info, part_routes = check_gtnh_routes(sec, getattr(a, "gtnh_routes", False))
+    routes_info, part_routes = check_gtnh_routes(sec, getattr(a, "gtnh_routes", False) and not recycling_off)
+    part_routes = default_load_only(part_routes)
     print("\nGT's part routes of the cutting machine, bender, extruder, wiremill, forge hammer, solidifier and lathe "
           f"(issue #687, prototypes/data/gtnh-part-routes.lua): {routes_info}")
     report("GT's part routes (prototypes/158-fork-gt-parts.lua)", part_routes)
-    craft_info, part_crafting = check_gtnh_crafting(sec, getattr(a, "gtnh_crafting", False))
+    craft_info, part_crafting = check_gtnh_crafting(sec, getattr(a, "gtnh_crafting", False) and not recycling_off)
+    part_crafting = default_load_only(part_crafting)
     print("\nGT's crafting table recipes of the parts (issue #688, prototypes/data/gtnh-part-crafting.lua): " + craft_info)
     report("GT's crafting table recipes of the parts (prototypes/158-fork-gt-parts.lua)", part_crafting)
-    chem_info, chemistry = check_gtnh_chemistry(sec, getattr(a, "gtnh_chemistry", False))
+    chem_info, chemistry = check_gtnh_chemistry(sec, getattr(a, "gtnh_chemistry", False) and not recycling_off)
+    chemistry = default_load_only(chemistry)
     print(chr(10) + "GT's chemistry and separation recipes (issue #691, prototypes/data/gtnh-chemistry.lua): " + chem_info)
     report("GT's chemistry and separation recipes (prototypes/158-fork-gt-parts.lua)", chemistry)
-    metal_info, metallurgy = check_gtnh_metallurgy(sec, getattr(a, "gtnh_metallurgy", False))
+    metal_info, metallurgy = check_gtnh_metallurgy(sec, getattr(a, "gtnh_metallurgy", False) and not recycling_off)
+    metallurgy = default_load_only(metallurgy)
     print(chr(10) + "GT's metallurgy recipes (issue #692, prototypes/data/gtnh-metallurgy.lua): " + metal_info)
     report("GT's metallurgy recipes (prototypes/158-fork-gt-parts.lua)", metallurgy)
     if getattr(a, "fluids_out", None):
