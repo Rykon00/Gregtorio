@@ -183,7 +183,7 @@ function FORK_UNUSED_PARTS.run()
 		end
 		return true
 	end
-	local deleted = {}
+	local deleted, lost = {}, {}
 	for rname, r in pairs(data.raw.recipe) do
 		local drop = false
 		for _, i in pairs(r.ingredients or {}) do
@@ -204,7 +204,44 @@ function FORK_UNUSED_PARTS.run()
 				end
 			end
 		end
-		if drop then deleted[rname] = true end
+		if drop then
+			deleted[rname] = true
+			for _, x in pairs(r.results or {}) do lost[x.name] = true end
+		end
+	end
+	--- A dust pile that lost a producer here (the lathe's small piles of a rod) and is now made only from its own material
+	--- (the split of its dust at the crafting table) and taken only back into it is no use either: it goes with those
+	--- recipes, else a pile -> dust recipe would wait for a pile nothing makes
+	local piles = 0
+	for p in pairs(lost) do
+		local m = type(p) == "string" and (p:match("^small%-pile%-of%-(.+)%-dust$") or p:match("^tiny%-pile%-of%-(.+)%-dust$"))
+		local _, t = m and item_proto(p)
+		if t then
+			local base = base_forms(m)
+			local function own(list)
+				for _, x in pairs(list or {}) do
+					if x.name ~= p and not base[x.name] and not x.name:find("%-usage$") then return false end
+				end
+				return true
+			end
+			local recipes, useful = {}, false
+			for rname, r in pairs(data.raw.recipe) do
+				if not deleted[rname] then
+					local makes, takes = false, false
+					for _, x in pairs(r.results or {}) do if x.name == p then makes = true end end
+					for _, x in pairs(r.ingredients or {}) do if x.name == p then takes = true end end
+					if makes or takes then
+						if r.hidden or not own(r.ingredients) or not own(r.results) then useful = true break end
+						recipes[#recipes + 1] = rname
+					end
+				end
+			end
+			if not useful then
+				for _, rname in pairs(recipes) do deleted[rname] = true end
+				gone[p] = true
+				piles = piles + 1
+			end
+		end
 	end
 	for name, clean in pairs(BOOKKEEPING) do
 		local md = data.raw["mod-data"] and data.raw["mod-data"][name]
@@ -236,6 +273,20 @@ function FORK_UNUSED_PARTS.run()
 		log("FORK-UNUSED-PART: " .. p)
 	end
 	for _ in pairs(deleted) do r = r + 1 end
-	log("FORK-UNUSED-PARTS: " .. n .. " parts no recipe uses removed with " .. r .. " recipes, "
-		.. FORK_UNUSED_PARTS.stripped .. " recipes lost a result (issue #844)")
+	--- the rows of the item group "Material parts" (200) left without an item go too
+	local filled = {}
+	for t in pairs(defines.prototypes.item) do
+		for _, it in pairs(data.raw[t] or {}) do if it.subgroup then filled[it.subgroup] = true end end
+	end
+	for _, list in pairs({ data.raw.recipe, data.raw.fluid }) do
+		for _, x in pairs(list) do if x.subgroup then filled[x.subgroup] = true end end
+	end
+	for name, sg in pairs(data.raw["item-subgroup"]) do
+		if sg.group == "material-parts" and not filled[name] then
+			data.raw["item-subgroup"][name] = nil
+			log("FORK-UNUSED-PART: row " .. name .. " is empty")
+		end
+	end
+	log("FORK-UNUSED-PARTS: " .. (n - piles) .. " parts no recipe uses and " .. piles .. " dust piles nothing else makes removed with "
+		.. r .. " recipes, " .. FORK_UNUSED_PARTS.stripped .. " recipes lost a result (issue #844)")
 end
