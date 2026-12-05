@@ -4096,6 +4096,9 @@ def migrate(a):
     print(f"map generation of the old save (issue #540): {mapgen.group(1) if mapgen else 'no result'}")
     lenses = re.search(r"DEVCHECK-MIGRATE-MELENSES (.*)", log)
     print(f"lenses of the old save in its ME network renamed (issue #580): {lenses.group(1) if lenses else 'no result'}")
+    gone = re.search(r"DEVCHECK-MIGRATE-GONEPARTS (.*)", log)
+    print(f"removed material parts of the old save in a chest and its ME network (issue #844): "
+          f"{gone.group(1) if gone else 'no result'}")
     for line in re.findall(r"FORK-ORE-VEINS: (.*other planets.*)", log):
         print("  migration: " + line)
     # issue #83: the fingerprints of what gregtorio-continued gave and what me-network got must be equal (issue #209:
@@ -4120,7 +4123,8 @@ def migrate(a):
         and items and not items.group(1).startswith("failed") and handover_ok \
         and techs and not techs.group(1).startswith("failed") \
         and removed and not removed.group(1).startswith("failed")         and furnaces and not furnaces.group(1).startswith("failed")         and planets and not planets.group(1).startswith("failed")         and veingrid and not veingrid.group(1).startswith("failed")         and veinores and not veinores.group(1).startswith("failed") \
-        and mapgen and not mapgen.group(1).startswith("failed")         and lenses and not lenses.group(1).startswith("failed")
+        and mapgen and not mapgen.group(1).startswith("failed")         and lenses and not lenses.group(1).startswith("failed") \
+        and gone and not gone.group(1).startswith("failed")
     return 0 if ok else 1
 
 

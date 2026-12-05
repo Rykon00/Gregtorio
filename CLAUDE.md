@@ -536,7 +536,8 @@
   dust or gem) that no shown recipe takes to make something other than its own material and no other prototype names
   (the mod data `fork-mold-recipes` and `fork-gtnh-raised` do not count), repeated to a fixed point, with its recipes,
   their unlock effects and the dust piles only those recipes made (`FORK-UNUSED-PART` in the log); devcheck fails for a
-  part that is unused after the load (section UNUSEDPARTS). The GT tables of 158, 157 and 168 are written from the
+  part that is unused after the load (section UNUSEDPARTS); `migrate` loads a save with removed parts in a chest and in
+  its ME network (GONEPARTS of `migratemod/`). The GT tables of 158, 157 and 168 are written from the
   pruned load, so run `check --gtnh-routes --gtnh-crafting --gtnh-metallurgy --gtnh-chemistry --gtnh-recycling
   --gtnh-numbers --radioactive` after a change that makes a part used or unused.
 - Cheap research: the startup setting `gregtorio-continued-one-pack-research` (default off) makes every technology with
