@@ -1,4 +1,9 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.5.17
+  Changes:
+    - Recycling recipes no longer fill Factoriopedia and the technologies' unlock lists (issue #844, asked for by Serotonintheft and Dion). The 14,400 macerator, arc furnace, fluid extractor, alloy smelter and furnace recipes that turn items and material parts back into dusts, ingots, nuggets or their melt were 36 % of every unlock list (MV Machines alone listed 1,451 of them). They are still unlocked by the same technology and can still be chosen in their machines, but they are not shown in Factoriopedia or in a technology's list of recipes. The new startup setting "Recycling recipes" (on by default, as in GT New Horizons) turns them off completely.
+    - Material parts that nothing uses are gone (issue #844): about 2,000 plates (double up to superdense), foils, rods, long rods, rounds, bolts, screws, rings, gears, rotors, item casings, springs, fine wires and frames of materials whose part no recipe needs, together with the 40 dust piles that only their recipes made and every recipe that made, cast, melted or recycled them. GT New Horizons generates every part for every material and hides the unused ones in NEI; in Factorio each was an item, a Factoriopedia entry and a line in an unlock list. Parts that a recipe uses stay, also when other parts of the same material go. Removed parts in chests, on belts or in machines of an existing save are deleted when the save loads, and the ME network drops them from its storage.
+---------------------------------------------------------------------------------------------------
 Version: 0.5.16
 Date: 2026-11-30
   Bugfixes:

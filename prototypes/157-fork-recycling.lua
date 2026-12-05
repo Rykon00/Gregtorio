@@ -27,7 +27,9 @@
 --- an alloy's from its composition and density); the GT++ and bartworks alloys (not in MaterialsInit) take GT's own
 --- mass of a material without composition, technetium's 98. The mass only sets the time.
 --- Recipes are named recycling-<machine>-<item> and listed in FORK_RECYCLING.recipes, which 199's auto-unlock ignores
---- like the casts. Unlocked with the first technology after the machine and the item (after_all as in 155), in
+--- like the casts. Issue #844 (the maintainer's decision): they stay, but quietly: not in Factoriopedia
+--- (hidden_in_factoriopedia), unlocked by hidden technology effects (not in the technologies' unlock lists), selectable in
+--- their machines; the startup setting gregtorio-continued-recycling-recipes (default on, GTNH) off makes none. Unlocked with the first technology after the machine and the item (after_all as in 155), in
 --- FORK_RECYCLING.unlock(), which data-final-fixes.lua calls after it set and disabled the vanilla technologies.
 --- Loads after every file that makes recipes (after 156) and before 150, 196, 198 and 199.
 --------------------------------------------------------------------------------
@@ -202,14 +204,22 @@ local function icons_of(item)
 	return { { icon = it.icon, icon_size = it.icon_size or 64 } }
 end
 
+--- issue #844: the startup setting turns GT's recycling off (no recipe of `recipe` below; the block cutting and hammering of
+--- #670 stay, they are no recycling)
+FORK_RECYCLING.on = settings.startup["gregtorio-continued-recycling-recipes"] == nil
+	or settings.startup["gregtorio-continued-recycling-recipes"].value ~= false
+
+--- issue #844: a recycling recipe is selectable in its machine, but not shown in Factoriopedia, and FORK_RECYCLING.unlock()
+--- unlocks it with a hidden effect, so the technologies' unlock lists do not list it either
 local function recipe(kind, category, item, time, ingredients, results)
+	if not FORK_RECYCLING.on then return end
 	local name = "recycling-" .. kind .. "-" .. item
 	data:extend({ {
 		type = "recipe", name = name, categories = { category }, enabled = false, energy_required = time,
 		ingredients = ingredients, results = results, subgroup = "fork-recycling-" .. kind,
 		icons = icons_of(item),
 		localised_name = { "recipe-name.fork-recycling-" .. kind, FORK_LOCALE.name_of("item", item) },
-		hide_from_player_crafting = true, allow_productivity = false, auto_recycle = false,
+		hide_from_player_crafting = true, hidden_in_factoriopedia = true, allow_productivity = false, auto_recycle = false,
 	} })
 	FORK_RECYCLING.recipes[name] = true
 	FORK_RECYCLING.by_kind[kind] = FORK_RECYCLING.by_kind[kind] + 1
@@ -250,6 +260,7 @@ do
 	end
 end
 table.sort(names)
+if not FORK_RECYCLING.on then names = {} end   -- (issue #844: the setting is off)
 
 for _, item in pairs(names) do
 	local c = comp(item, {})
@@ -316,7 +327,7 @@ end
 --- file's `items` (the components, casings and machines GT recycles) join the items of the rule above.
 --------------------------------------------------------------------------------
 do
-	local PARTS = GTNH_RECYCLING.parts
+	local PARTS = FORK_RECYCLING.on and GTNH_RECYCLING.parts or {}   -- (issue #844: the setting is off)
 	for _, k in pairs({ { "alloy-smelter", "lv-alloy-smelter-recipes" }, { "furnace", "smelting" } }) do
 		local base = data.raw["item-subgroup"]["subgroup-" .. k[2]]
 		data:extend({ { type = "item-subgroup", name = "fork-recycling-" .. k[1], group = base and base.group or "processing-machine-recipes",
@@ -616,7 +627,7 @@ function FORK_RECYCLING.unlock()
 			return true
 		end
 		local tech = after_all(g)
-		if tech then fork_add_unlock(tech, name) end
+		if tech then fork_add_unlock(tech, name, FORK_RECYCLING.recipes[name] == true) end   -- (issue #844: hidden)
 		return tech ~= nil
 	end
 	local removed = 0

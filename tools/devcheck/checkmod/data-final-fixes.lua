@@ -559,6 +559,40 @@ for item, why in pairs(FORK_RECYCLING_BLACKLIST or {}) do
 	rb[#rb + 1] = item .. "\t" .. tostring(why or "") .. "\t" .. tostring(data.raw.item[item] ~= nil or data.raw.tool[item] ~= nil)
 end
 section("RECYCLEBLACK", rb)
+--- Issue #844: every recycling recipe of 157: shown in Factoriopedia or not, hidden, its unlock effects (h: hidden, v: shown)
+local rq = {}
+do
+	local effects = {}
+	for tn, tech in pairs(data.raw.technology) do
+		for _, e in pairs(tech.effects or {}) do
+			if e.type == "unlock-recipe" and e.recipe:find("^recycling%-") then
+				effects[e.recipe] = effects[e.recipe] or {}
+				table.insert(effects[e.recipe], (e.hidden and "h:" or "v:") .. tn)
+			end
+		end
+	end
+	for n, r in pairs(data.raw.recipe) do
+		if n:find("^recycling%-") then
+			rq[#rq + 1] = table.concat({ n, tostring(r.hidden_in_factoriopedia == true), tostring(r.hidden == true),
+				tostring(r.enabled ~= false), table.concat(effects[n] or {}, ",") }, "\t")
+		end
+	end
+	local st = settings.startup["gregtorio-continued-recycling-recipes"]
+	rq[#rq + 1] = "setting\t" .. tostring(st == nil and "absent" or st.value)
+end
+section("RECYCLEQUIET", rq)
+--- Issue #844: the material parts no recipe uses (prototypes/fork-unused-parts.lua; absent in older versions), and how many
+--- the load removed
+local up = {}
+if FORK_UNUSED_PARTS then
+	local a = FORK_UNUSED_PARTS.analyse()
+	for _, p in pairs(a.unused) do up[#up + 1] = "unused\t" .. p .. "\t" .. a.parts[p] end
+	local n, k = 0, 0
+	for _ in pairs(a.parts) do k = k + 1 end
+	for _ in pairs(FORK_UNUSED_PARTS.removed) do n = n + 1 end
+	up[#up + 1] = "count\t" .. k .. "\t" .. n
+end
+section("UNUSEDPARTS", up)
 --- Issue #670 (prototypes/157-fork-recycling.lua): the material blocks that stay a dead end on purpose, with their reasons
 local bd = {}
 for item, why in pairs(FORK_BLOCKS_DEAD_END or {}) do bd[#bd + 1] = item .. "\t" .. tostring(why or "") end
