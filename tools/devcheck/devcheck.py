@@ -876,6 +876,7 @@ def check_gtnh_icons(sec):
 OVERCLOCK = "gregtorio-continued-gt-overclocking"
 MAINTENANCE = "gregtorio-continued-maintenance"   # issue #618
 RADIATION = "gregtorio-continued-radiation"   # issue #621
+RECYCLING = "gregtorio-continued-recycling-recipes"   # issue #844
 
 
 def check_overclocking(sec):
@@ -1946,6 +1947,48 @@ def check_recycling(m, sec):
             f"{kinds['fluid-extractor']} fluid extractor, {kinds['alloy-smelter']} alloy smelter, {kinds['furnace']} furnace; "
             f"blacklist {len(sec.get('RECYCLEBLACK', []))}")
     return info, out
+def check_recycling_quiet(sec):
+    """Issue #844 (prototypes/157-fork-recycling.lua): a recycling recipe stays selectable in its machine (not hidden) but
+    is not shown in Factoriopedia (hidden_in_factoriopedia) and is unlocked only by hidden technology effects (or enabled
+    from the start), so no technology's unlock list shows it; with the startup setting gregtorio-continued-recycling-recipes
+    off there is none. Returns (info line, problems)."""
+    rows = sec.get("RECYCLEQUIET", [])
+    setting = next((r[1] for r in rows if r[0] == "setting"), "absent")
+    recipes = [r for r in rows if r[0] != "setting"]
+    out, unlocked = [], 0
+    for name, pedia, hidden, enabled, effects in ((r + [""] * 5)[:5] for r in recipes):
+        if setting == "false":
+            out.append(f"{name}: a recycling recipe with the setting off")
+            continue
+        effs = [e for e in effects.split(",") if e]
+        if pedia != "true":
+            out.append(f"{name}: shown in Factoriopedia (hidden_in_factoriopedia missing)")
+        if hidden == "true":
+            out.append(f"{name}: hidden, so no machine can be set to it")
+        shown = [e[2:] for e in effs if e.startswith("v:")]
+        if shown:
+            out.append(f"{name}: in the unlock list of {', '.join(sorted(shown))} (the effect is not hidden)")
+        if effs or enabled == "true":
+            unlocked += 1
+        else:
+            out.append(f"{name}: no technology unlocks it")
+    info = f"setting {setting}, {len(recipes)} recipes, {unlocked} unlocked by hidden effects or from the start"
+    return info, out
+
+
+def check_unused_parts(sec):
+    """Issue #844 (prototypes/fork-unused-parts.lua): no material part without a recipe that uses it (FORK_UNUSED_PARTS.analyse
+    at the end of the data stage: a part that a shown recipe takes to make something other than its own material, or that a
+    prototype names). The load removes them; one left over means a file after the removal made a part or dropped its last
+    user. Returns (info line, problems)."""
+    rows = sec.get("UNUSEDPARTS", [])
+    count = next((r for r in rows if r[0] == "count"), None)
+    unused = [r for r in rows if r[0] == "unused"]
+    info = (f"{count[1]} material parts, {count[2]} removed by the load (no recipe uses them)" if count
+            else "no FORK_UNUSED_PARTS in this version")
+    return info, [f"{r[1]}: no recipe uses it (material {r[2]})" for r in unused]
+
+
 # Issue #670: the categories of Factorio 2.1's recycler (Space Age's recycling, deleted in data-final-fixes.lua)
 RECYCLER_CATEGORIES = {"recycling", "recycling-or-hand-crafting"}
 def check_blocks(m, sec):
@@ -3302,7 +3345,24 @@ def check(a):
     heat_info, ebf_heat = check_ebf_heat(m, sec, getattr(a, "gtnh_heat", False))
     print(f"\nblast furnace heat (issue #620): {heat_info}")
     report("blast furnaces and recipes whose heat is missing or out of reach (prototypes/fork-ebf-heat.lua)", ebf_heat)
-    rad_info, radiation = check_radioactive(sec, getattr(a, "radioactive", False))
+    # issue #844: with the recycling recipes off, 157 makes no recycling, so the items only recycling made or took differ;
+    # the GT tables are written from the default load and a material block whose only consumer was its recycling has
+    # none: those checks only report in that load
+    recycling_off = any(r[0] == "setting" and r[1] == "false" for r in sec.get("RECYCLEQUIET", []))
+
+    def default_load_only(problems):
+        if recycling_off and problems:
+            print(f"  (recycling recipes off: {len(problems)} finding(s) of a table or rule of the default load, "
+                  "information only)")
+            for p in problems[:5]:
+                print("    " + p)
+            return []
+        return problems
+    if recycling_off and any(getattr(a, f, False) for f in ("radioactive", "gtnh_numbers", "gtnh_recycling", "gtnh_routes",
+                                                             "gtnh_crafting", "gtnh_metallurgy", "gtnh_chemistry")):
+        print("\nthe GT tables are written from the default load: not written with the recycling recipes off")
+    rad_info, radiation = check_radioactive(sec, getattr(a, "radioactive", False) and not recycling_off)
+    radiation = default_load_only(radiation)
     print(f"\nradiation (issue #621): {rad_info}")
     report("radioactive items or armors that do not follow the radiation setting (prototypes/fork-radiation.lua)", radiation)
     maint_info, maint = check_maintenance(sec)
@@ -3405,7 +3465,16 @@ def check(a):
            qft_focus)
     print(f"\nrecycling (issue #190): {recycle_info}")
     report("recycling recipes that differ from GTNH's rule (prototypes/157-fork-recycling.lua)", recycling)
+    quiet_info, quiet = check_recycling_quiet(sec)
+    print(f"\nrecycling out of Factoriopedia and the unlock lists (issue #844): {quiet_info}")
+    report("recycling recipes shown in Factoriopedia or an unlock list, or not unlocked (prototypes/157-fork-recycling.lua)",
+           quiet)
+    parts_info, unused_parts = check_unused_parts(sec)
+    print(f"\nmaterial parts no recipe uses (issue #844): {parts_info}")
+    report("material parts that no recipe uses (prototypes/fork-unused-parts.lua: run after the file that made them)",
+           unused_parts)
     blocks_info, blocks = check_blocks(m, sec)
+    blocks = default_load_only(blocks)
     print(f"\nmaterial blocks and Space Age's recycling (issue #670): {blocks_info}")
     report("material blocks that no recipe takes, and recipes of the recycler (prototypes/157-fork-recycling.lua, "
            "data-final-fixes.lua)", blocks)
@@ -3445,23 +3514,29 @@ def check(a):
     renames_info, renames = check_item_renames(m, getattr(a, "item_renames", False))
     print(f"\nitem renames for the ME network (issue #580, prototypes/data/item-renames.lua): {renames_info}")
     report("the item renames of prototypes/data/item-renames.lua", renames)
-    gtnh_info, gtnh_numbers = check_gtnh_numbers(sec, getattr(a, "gtnh_numbers", False))
+    gtnh_info, gtnh_numbers = check_gtnh_numbers(sec, getattr(a, "gtnh_numbers", False) and not recycling_off)
+    gtnh_numbers = default_load_only(gtnh_numbers)
     print(f"\nGT New Horizons' numbers (issue #689, prototypes/data/gtnh-numbers.lua): {gtnh_info}")
     report("recipes with other numbers than GT New Horizons' (prototypes/168-fork-gtnh-numbers.lua)", gtnh_numbers)
-    parts_rec_info, parts_recycling = check_gtnh_recycling(sec, getattr(a, "gtnh_recycling", False))
+    parts_rec_info, parts_recycling = check_gtnh_recycling(sec, getattr(a, "gtnh_recycling", False) and not recycling_off)
+    parts_recycling = default_load_only(parts_recycling)
     print(f"\nGT's recycling of the material parts (issue #686, prototypes/data/gtnh-recycling.lua): {parts_rec_info}")
     report("GT's part recycling (prototypes/157-fork-recycling.lua)", parts_recycling)
-    routes_info, part_routes = check_gtnh_routes(sec, getattr(a, "gtnh_routes", False))
+    routes_info, part_routes = check_gtnh_routes(sec, getattr(a, "gtnh_routes", False) and not recycling_off)
+    part_routes = default_load_only(part_routes)
     print("\nGT's part routes of the cutting machine, bender, extruder, wiremill, forge hammer, solidifier and lathe "
           f"(issue #687, prototypes/data/gtnh-part-routes.lua): {routes_info}")
     report("GT's part routes (prototypes/158-fork-gt-parts.lua)", part_routes)
-    craft_info, part_crafting = check_gtnh_crafting(sec, getattr(a, "gtnh_crafting", False))
+    craft_info, part_crafting = check_gtnh_crafting(sec, getattr(a, "gtnh_crafting", False) and not recycling_off)
+    part_crafting = default_load_only(part_crafting)
     print("\nGT's crafting table recipes of the parts (issue #688, prototypes/data/gtnh-part-crafting.lua): " + craft_info)
     report("GT's crafting table recipes of the parts (prototypes/158-fork-gt-parts.lua)", part_crafting)
-    chem_info, chemistry = check_gtnh_chemistry(sec, getattr(a, "gtnh_chemistry", False))
+    chem_info, chemistry = check_gtnh_chemistry(sec, getattr(a, "gtnh_chemistry", False) and not recycling_off)
+    chemistry = default_load_only(chemistry)
     print(chr(10) + "GT's chemistry and separation recipes (issue #691, prototypes/data/gtnh-chemistry.lua): " + chem_info)
     report("GT's chemistry and separation recipes (prototypes/158-fork-gt-parts.lua)", chemistry)
-    metal_info, metallurgy = check_gtnh_metallurgy(sec, getattr(a, "gtnh_metallurgy", False))
+    metal_info, metallurgy = check_gtnh_metallurgy(sec, getattr(a, "gtnh_metallurgy", False) and not recycling_off)
+    metallurgy = default_load_only(metallurgy)
     print(chr(10) + "GT's metallurgy recipes (issue #692, prototypes/data/gtnh-metallurgy.lua): " + metal_info)
     report("GT's metallurgy recipes (prototypes/158-fork-gt-parts.lua)", metallurgy)
     if getattr(a, "fluids_out", None):
@@ -3477,7 +3552,7 @@ def check(a):
     ok = not (files or [s for s in sprites if not s.startswith("(")] or uncraft or menu or required or unresearchable
               or new_drafts or fluid_problems or locked or one_pack or fluid_steps or table_only or me_recipes or me_tab
               or extractor_split or ore_mixes or ore_chain or ore_baths or ore_o34 or ore_hammer
-              or circuit_icons or pgm_dusts or qft_focus or recycling or blocks or names or gaps or tree or vanilla or lenses or mine_twins
+              or circuit_icons or pgm_dusts or qft_focus or recycling or quiet or unused_parts or blocks or names or gaps or tree or vanilla or lenses or mine_twins
               or unplaceable or pipe_inside or rot_bad or not_mirrored or turned_bad or tool_chain or stale_unlocks or removed_keys or trigger_only or spoiling or classic_veins or early
               or furnace or research_counts or nyi_icons or gtnh_icons or overclock or maint or ebf_heat or radiation
               or steam or steam_first or nugget or steam_rates or boiler_output or vein_doc or renames or gtnh_numbers or parts_recycling or part_routes or part_crafting or chemistry or metallurgy
@@ -3529,13 +3604,15 @@ def boilers(a):
 
 def overclocking(a):
     """Part of `all` (issue #616): check and runtime once more with GT overclocking on (every machine from MV up draws 4x
-    power per tier), and with maintenance (issue #618: every crafting multiblock has a maintenance slot) and radiation (issue #621) on."""
+    power per tier), and with maintenance (issue #618: every crafting multiblock has a maintenance slot) and radiation (issue #621) on,
+    and without the recycling recipes (issue #844)."""
     c = argparse.Namespace(**vars(a))
-    c.set, c.balance_out, c.fluids_out, c.locale_out, c.techs = [f"{OVERCLOCK}=true", f"{MAINTENANCE}=true", f"{RADIATION}=true"], None, None, None, None
-    print(f"\n=== GT overclocking ({OVERCLOCK}=true) and the optional hazards ({MAINTENANCE}, {RADIATION}=true): check ===")
+    c.set, c.balance_out, c.fluids_out, c.locale_out, c.techs = [f"{OVERCLOCK}=true", f"{MAINTENANCE}=true", f"{RADIATION}=true",
+                                                                 f"{RECYCLING}=false"], None, None, None, None
+    print(f"\n=== GT overclocking ({OVERCLOCK}=true), the optional hazards ({MAINTENANCE}, {RADIATION}=true), {RECYCLING}=false: check ===")
     if check(c):
         return 1
-    print(f"\n=== GT overclocking ({OVERCLOCK}=true) and the optional hazards ({MAINTENANCE}, {RADIATION}=true): runtime ===")
+    print(f"\n=== GT overclocking ({OVERCLOCK}=true), the optional hazards ({MAINTENANCE}, {RADIATION}=true), {RECYCLING}=false: runtime ===")
     return runtime(c)
 
 
@@ -3589,7 +3666,7 @@ def runtime(a):
     print(f"benchmark: {ran.group(0) if ran else 'did not run'}")
     # the ME network's runtime tests are in me-network since issue #83 (its tools/devcheck)
     tests = (("MOLD", "mold test"), ("LENS", "lens test"), ("MOLDCLONE", "cloned mold machine test"), ("POWER", "power test"), ("FUEL", "fuel check test"), ("COOLED", "cooled fluid test"),
-             ("TIERS", "turbine tier test"), ("RECIPES", "recipe test"), ("CRUSH", "raw ore crushing test"), ("OREFURNACE", "ore furnace line test"), ("STEAM", "steam turbine test"), ("CHAIN", "nuclear chain test"), ("LFTR", "LFTR test"), ("DYSON", "Dyson Swarm test"), ("LSC", "supercapacitor test"), ("LSUP", "supercapacitor upgrade test"), ("ELEVATOR", "space elevator test"), ("MELT", "melt and cast test"), ("OFFER", "offered recipes test"), ("EMINE", "electric mine test"), ("SOLAR", "solar boiler test"), ("COALBOILER", "coal boiler test"),("TORCH", "torch test"), ("MAINT", "maintenance test"), ("WATERPUMP", "steam water pump test"), ("RIG", "drilling rig output test"), ("TURN", "turned machine test"), ("EBFHEAT", "blast furnace heat test"), ("RADIATION", "radiation test"), ("WIRELESS", "wireless energy test"), ("PLAYER", "player path test"), ("BATTERY", "battery buffer test"), ("VEINS", "map vein test"), ("CLASSIC", "classic vein test"), ("DRILLS", "mining drill test"), ("PORTAL", "portal test"), ("ENDER", "ender storage test"), ("VICTORY", "victory test"),
+             ("TIERS", "turbine tier test"), ("RECIPES", "recipe test"), ("CRUSH", "raw ore crushing test"), ("OREFURNACE", "ore furnace line test"), ("STEAM", "steam turbine test"), ("CHAIN", "nuclear chain test"), ("LFTR", "LFTR test"), ("DYSON", "Dyson Swarm test"), ("LSC", "supercapacitor test"), ("LSUP", "supercapacitor upgrade test"), ("ELEVATOR", "space elevator test"), ("MELT", "melt and cast test"), ("OFFER", "offered recipes test"), ("EMINE", "electric mine test"), ("SOLAR", "solar boiler test"), ("COALBOILER", "coal boiler test"),("TORCH", "torch test"), ("MAINT", "maintenance test"), ("WATERPUMP", "steam water pump test"), ("RIG", "drilling rig output test"), ("TURN", "turned machine test"), ("EBFHEAT", "blast furnace heat test"), ("RADIATION", "radiation test"), ("WIRELESS", "wireless energy test"), ("PLAYER", "player path test"), ("BATTERY", "battery buffer test"), ("VEINS", "map vein test"), ("CLASSIC", "classic vein test"), ("DRILLS", "mining drill test"), ("PORTAL", "portal test"), ("ENDER", "ender storage test"), ("RECYCLEUNLOCK", "recycling unlock test"), ("VICTORY", "victory test"),
              ("POSTVICTORY", "post-victory test"))
     for key, label in tests:
         m = re.search(rf"DEVCHECK-RUNTIME-{key} (.*)", log)
@@ -4019,6 +4096,9 @@ def migrate(a):
     print(f"map generation of the old save (issue #540): {mapgen.group(1) if mapgen else 'no result'}")
     lenses = re.search(r"DEVCHECK-MIGRATE-MELENSES (.*)", log)
     print(f"lenses of the old save in its ME network renamed (issue #580): {lenses.group(1) if lenses else 'no result'}")
+    gone = re.search(r"DEVCHECK-MIGRATE-GONEPARTS (.*)", log)
+    print(f"removed material parts of the old save in a chest and its ME network (issue #844): "
+          f"{gone.group(1) if gone else 'no result'}")
     for line in re.findall(r"FORK-ORE-VEINS: (.*other planets.*)", log):
         print("  migration: " + line)
     # issue #83: the fingerprints of what gregtorio-continued gave and what me-network got must be equal (issue #209:
@@ -4043,7 +4123,8 @@ def migrate(a):
         and items and not items.group(1).startswith("failed") and handover_ok \
         and techs and not techs.group(1).startswith("failed") \
         and removed and not removed.group(1).startswith("failed")         and furnaces and not furnaces.group(1).startswith("failed")         and planets and not planets.group(1).startswith("failed")         and veingrid and not veingrid.group(1).startswith("failed")         and veinores and not veinores.group(1).startswith("failed") \
-        and mapgen and not mapgen.group(1).startswith("failed")         and lenses and not lenses.group(1).startswith("failed")
+        and mapgen and not mapgen.group(1).startswith("failed")         and lenses and not lenses.group(1).startswith("failed") \
+        and gone and not gone.group(1).startswith("failed")
     return 0 if ok else 1
 
 

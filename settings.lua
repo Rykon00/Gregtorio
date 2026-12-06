@@ -60,5 +60,14 @@ data:extend({
 		setting_type = "startup",
 		default_value = false,
 		order = "g"
+	},
+	--- Fork: GT New Horizons' material recycling (issue #844, prototypes/157-fork-recycling.lua); default on (GTNH), off
+	--- makes no recycling recipes
+	{
+		type = "bool-setting",
+		name = "gregtorio-continued-recycling-recipes",
+		setting_type = "startup",
+		default_value = true,
+		order = "h"
 	}
 })

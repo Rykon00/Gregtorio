@@ -527,6 +527,19 @@
   them) and deletes the recycler's item and entity (`FORK-RECYCLER` in the log). Nothing else in 2.1 reads those
   recipes (the item tooltips and Factoriopedia show them through `factoriopedia_recycling_recipe_categories`).
   `devcheck.py check` fails for a recipe of the recycler's categories that is left.
+- Recycling and unused parts (issue #844): 157's recycling recipes are `hidden_in_factoriopedia` and unlocked by hidden
+  technology effects (`fork_add_unlock(tech, recipe, true)`), selectable in their machines; the startup setting
+  `gregtorio-continued-recycling-recipes` (default on) off makes none (`devcheck.py all` loads it off in the overclocking
+  stage); the #535 loop of `data-final-fixes.lua` does not drop a hidden unlock of a missing `recycling-*` recipe. After
+  158's `drop_locked_routes()`, `prototypes/fork-unused-parts.lua` removes every material part (plates up to superdense,
+  foil, rods, round, bolt, screw, ring, gears, rotor, item casing, springs, fine wire, frame of a material with an ingot,
+  dust or gem) that no shown recipe takes to make something other than its own material and no other prototype names
+  (the mod data `fork-mold-recipes` and `fork-gtnh-raised` do not count), repeated to a fixed point, with its recipes,
+  their unlock effects and the dust piles only those recipes made (`FORK-UNUSED-PART` in the log); devcheck fails for a
+  part that is unused after the load (section UNUSEDPARTS); `migrate` loads a save with removed parts in a chest and in
+  its ME network (GONEPARTS of `migratemod/`). The GT tables of 158, 157 and 168 are written from the
+  pruned load, so run `check --gtnh-routes --gtnh-crafting --gtnh-metallurgy --gtnh-chemistry --gtnh-recycling
+  --gtnh-numbers --radioactive` after a change that makes a part used or unused.
 - Cheap research: the startup setting `gregtorio-continued-one-pack-research` (default off) makes every technology with
   science packs cost one research unit with one pack of each kind (`prototypes/fork-one-pack-research.lua`, required last
   in `data-final-fixes.lua`, after everything that sets unit counts). `devcheck.py all` loads the mod a second time with

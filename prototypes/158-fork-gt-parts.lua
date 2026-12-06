@@ -1,7 +1,10 @@
 --------------------------------------------------------------------------------
 --- FORK GT PARTS (issues #222, #223 B5 and #227)
 --- Issue #227 (the maintainer's decision after #222): every metal gets the parts GT New Horizons generates for its
---- material, not only those a recipe uses. The forms per material come from tools/gen_gt_parts.py
+--- material; this file still makes them all, but issue #844 (the maintainer's decision) reverses "not only those a recipe
+--- uses": at the end of the data stage prototypes/fork-unused-parts.lua removes every part that no recipe uses (one that
+--- takes it to make something other than its own material) with its recipes, and devcheck fails for one that is left.
+--- The forms per material come from tools/gen_gt_parts.py
 --- (prototypes/gt-parts-data.lua: GT's MaterialsInit.java and OrePrefixes conditions, the frame boxes of
 --- LoaderMetaPipeEntities.java, the storage blocks of LoaderGTBlockFluid.java; GT++'s MaterialGenerator.java for its
 --- alloys). This file makes the forms Gregtorio lacks, each with the main machine recipe of its source, in Gregtorio's

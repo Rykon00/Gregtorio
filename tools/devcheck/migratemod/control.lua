@@ -416,6 +416,20 @@ local RM_MACHINES = {
 local RM_QUEUED = { recipe = "small-lamp", count = 3 }
 local RM_AT = { -30.5, Y + 30.5 }
 
+--- Issue #844: material parts that no recipe used are gone (prototypes/fork-unused-parts.lua). The old save has some in a
+--- chest and in the ME network's drive; after the update the chest and the network keep their other items, the parts are
+--- gone from both and the network works (me-network drops an item that no longer exists from its storage)
+local GONE_PARTS = { ["antimony-rod"] = 9, ["steel-item-casing"] = 4, ["double-thorium-plate"] = 3 }
+local GONE_AT = { RM_AT[1] + 6, RM_AT[2] + 4 }
+
+local function gone_parts()
+	local t = {}
+	for name, n in pairs(GONE_PARTS) do
+		if prototypes.item[name] then t[name] = n end
+	end
+	return t
+end
+
 local function setup_removed()
 	local s, list = game.surfaces[1], {}
 	s.request_to_generate_chunks(RM_AT, 2)
@@ -429,6 +443,12 @@ local function setup_removed()
 		end
 	end
 	local chest = s.create_entity{ name = "iron-chest", position = { RM_AT[1], RM_AT[2] + 4 }, force = "player" }
+	if next(gone_parts()) then
+		local pc = s.create_entity{ name = "iron-chest", position = GONE_AT, force = "player" }
+		pc.insert{ name = "iron-plate", count = 5 }
+		for name, n in pairs(gone_parts()) do pc.insert{ name = name, count = n } end
+		storage.gone_parts = { chest = pc, names = gone_parts() }
+	end
 	local items = {}
 	for old, new in pairs(RM_ITEMS) do
 		if prototypes.item[old] and not OLD_MIGRATIONS[RM_MIGRATION[old] or ""] then
@@ -738,6 +758,10 @@ local function setup_patterns(place)
 			remote.call(NET, "store_in_drive", drive, "lapis-lens", ME_LENSES[2])
 			storage.me_lenses = { drive = drive }
 		end
+		if storage.gone_parts then
+			for name, n in pairs(storage.gone_parts.names) do remote.call(NET, "store_in_drive", drive, name, n) end
+			storage.gone_parts.drive = drive
+		end
 		local ctrl = game.surfaces[1].find_entity("me-network-controller", { 6, Y })
 		local members = { ctrl, drive, p, game.surfaces[1].find_entity("me-pattern-provider", PT_PROVIDER_A) }
 		for _, c in pairs(cpus) do members[#members + 1] = c end
@@ -774,6 +798,48 @@ end
 --- with prototypes/data/item-renames.lua), none under the old names, and a circuit interface built on it writes their signals
 --- (the crash of me-network #503 was the first write of one)
 ME_LENSES = { 7, 3 }
+local function check_gone_parts()
+	local st = storage.gone_parts
+	if not st then
+		log("DEVCHECK-MIGRATE-GONEPARTS skipped (none of the parts in this version)")
+		return
+	end
+	local problems = {}
+	local function expect(ok, what) if not ok then problems[#problems + 1] = what end end
+	local still = {}
+	for name in pairs(st.names) do
+		if prototypes.item[name] then still[#still + 1] = name end
+	end
+	expect(#still == 0, "test setup: these parts still exist, pick others: " .. table.concat(still, ", "))
+	local c = st.chest
+	local left, plates = {}, 0
+	for _, it in pairs(c.valid and c.get_inventory(defines.inventory.chest).get_contents() or {}) do
+		if st.names[it.name] then left[#left + 1] = it.name end
+		if it.name == "iron-plate" then plates = plates + it.count end
+	end
+	expect(c.valid and plates == 5 and #left == 0, "the chest: " .. plates .. " of 5 iron plates, parts left: "
+		.. table.concat(left, ", "))
+	local d, kept = st.drive, 0
+	if d then
+		local ok, contents = pcall(remote.call, NET, "contents", d)
+		expect(ok and d.valid, "the network's contents after the update: " .. tostring(contents))
+		local old = {}
+		for key, n in pairs(ok and contents or {}) do
+			if st.names[key:match("^[^@#]*")] then old[#old + 1] = key .. " " .. n end
+			kept = kept + 1
+		end
+		expect(#old == 0, "the network still lists the removed parts: " .. table.concat(old, ", "))
+		expect(kept > 0, "the network holds nothing after the update")
+		local ctrl = game.surfaces[1].find_entity("me-network-controller", { 6, Y })
+		local n = ctrl and remote.call(NET, "network", ctrl)
+		expect(n and n.ok, "the network after the update: " .. serpent.line(n))
+	end
+	for _, p in pairs(problems) do log("DEVCHECK-MIGRATE-FAIL gone parts: " .. p) end
+	log("DEVCHECK-MIGRATE-GONEPARTS " .. (#problems == 0 and "ok" or "failed") .. " (" .. table_size(st.names)
+		.. " removed parts in a chest" .. (d and (" and in the ME network, which keeps its " .. kept .. " other kinds")
+		or "") .. ")")
+end
+
 local function check_me_lenses()
 	local st = storage.me_lenses
 	if not st then
@@ -2315,6 +2381,7 @@ script.on_nth_tick(30, function(event)
 	check_patterns()
 	check_items()
 	check_me_lenses()
+	check_gone_parts()
 	if storage.state ~= "ready" then
 		log("DEVCHECK-MIGRATE-FLUIDS " .. (storage.state == "skipped" and "skipped" or "failed (" .. tostring(storage.state) .. ")"))
 		return
