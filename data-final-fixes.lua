@@ -895,6 +895,10 @@ do
 end
 --- Fork (issue #687): GT's part routes of 158 that a vanilla technology disabled above unlocked go (158's section 3)
 FORK_GT_PARTS.drop_locked_routes()
+--- Fork (issue #844): the material parts that no recipe uses go, with their recipes and unlocks
+--- (prototypes/fork-unused-parts.lua); after every file that makes, changes or drops a recipe that takes a part
+require("prototypes.fork-unused-parts")
+FORK_UNUSED_PARTS.run()
 --- Fork: the steam macerator runs copies of the LV macerator recipes without their byproducts, as GT's bronze machines
 --- (prototypes/101-fork-machines.lua, issue #447); after every unlock above; the copies of the ore forms come in the steam
 --- age, with the smelting of what they make (issue #571)
@@ -934,11 +938,12 @@ require("prototypes.fork-steam-rates")
 require("prototypes.fork-rotated-graphics")
 --- Fork: Factorio 2.1 (issue #535): the recycler mod's technology `recycling` unlocks every recycling recipe with a hidden
 --- effect; the ones of recipes deleted above (the burner mining drill's, the electric furnace's, ...) go too (a technology
---- that names a missing recipe fails the load). A shown effect of a missing recipe stays an error.
+--- that names a missing recipe fails the load). A shown effect of a missing recipe stays an error, and so does a hidden one
+--- of Gregtorio's recycling (issue #844: 157's recipes `recycling-<machine>-<item>`, the recycler's are `<item>-recycling`)
 for tname, tech in pairs(data.raw.technology) do
 	local kept, dropped = {}, false
 	for _, e in pairs(tech.effects or {}) do
-		if e.type == "unlock-recipe" and e.hidden and not data.raw.recipe[e.recipe] then
+		if e.type == "unlock-recipe" and e.hidden and not data.raw.recipe[e.recipe] and not e.recipe:find("^recycling%-") then
 			dropped = true
 			log("FORK-REMOVED: hidden unlock of " .. e.recipe .. " in technology " .. tname)
 		else
