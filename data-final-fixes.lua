@@ -899,6 +899,12 @@ FORK_GT_PARTS.drop_locked_routes()
 --- (prototypes/fork-unused-parts.lua); after every file that makes, changes or drops a recipe that takes a part
 require("prototypes.fork-unused-parts")
 FORK_UNUSED_PARTS.run()
+--- Fork (issue #849): the nugget macerations of 158 are GT's recycling too: their unlocks hidden as 157's, gone with the
+--- recycling setting off where Gregtorio has another way (after the unused parts: the lathe's small piles of a removed rod)
+FORK_GT_PARTS.quiet_recycling()
+--- Fork (issue #849): nuggets and dust piles that only lead back to their own material out of Factoriopedia, and the
+--- ones nothing makes any more (the recycling setting off) removed (prototypes/fork-unused-parts.lua)
+FORK_UNUSED_PARTS.base_forms()
 --- Fork: the steam macerator runs copies of the LV macerator recipes without their byproducts, as GT's bronze machines
 --- (prototypes/101-fork-machines.lua, issue #447); after every unlock above; the copies of the ore forms come in the steam
 --- age, with the smelting of what they make (issue #571)

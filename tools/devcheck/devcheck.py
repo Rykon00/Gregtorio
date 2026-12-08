@@ -742,7 +742,8 @@ def check_trigger_items(m, sec):
     taken = set()
     for r in m.unlocked:
         v = m.R[r]
-        if v["hidden"] or r.endswith("-recycling") or r.startswith("recycling-") or v["cat"] in ("recycling", "parameters"):
+        if v["hidden"] or r.endswith("-recycling") or r.startswith("recycling-") or r.endswith("-nugget-maceration") \
+                or v["cat"] in ("recycling", "parameters"):
             continue
         taken.update(v["ing"])
     taken.update(s for v in m.T.values() if v["en"] for s in v["sci"])   # science packs: research units of a lab
@@ -932,6 +933,25 @@ def check_engraver_lenses(m, sec):
                  if r not in without]
     return f"{len(engraver)} laser engraver recipes, {len(engraver) - len(without)} with a lens in the lens slot, " \
            f"{len(kept)} without one on purpose (FORK_ENGRAVER_NO_LENS)", problems
+
+
+def check_cutting_fluid(m, sec):
+    """Issue #848: GT New Horizons' cutting machine always takes a fluid (water, distilled water, lubricant or
+    dimensionally shifted superfluid; the dump has no cutting recipe without one). A recipe of a cutting machine category
+    (`<tier>-cutting-machine-recipes`, the Industrial Cutting Factory's `cutting-machine-recipes`) that is not hidden and
+    takes no fluid fails, unless it is in the allow-list FORK_CUTTING_NO_FLUID of prototypes/100-fork-fixes.lua with its
+    reason (section CUTNOFLUIDOK); an entry that is no such recipe fails too. Returns (info line, problems)."""
+    kept = {r[0]: (r[1] if len(r) > 1 else "") for r in sec.get("CUTNOFLUIDOK", [])}
+    cutting = [r for r, v in m.R.items() if not v["hidden"] and any(
+        c == "cutting-machine-recipes" or c.endswith("-cutting-machine-recipes") for c in v["cats"])]
+    dry = sorted(r for r in cutting if m.R[r]["fin"] == 0)
+    problems = [f"{r}: a cutting machine recipe without a fluid (GT's water variant, or FORK_CUTTING_NO_FLUID)"
+                for r in dry if r not in kept]
+    problems += [f"FORK_CUTTING_NO_FLUID: {r} has no reason" for r, why in sorted(kept.items()) if not why]
+    problems += [f"FORK_CUTTING_NO_FLUID: {r} is not a cutting machine recipe without a fluid" for r in sorted(kept)
+                 if r not in dry]
+    return f"{len(cutting)} cutting machine recipes, {len(dry)} without a fluid, {len(kept)} of them on purpose " \
+           f"(FORK_CUTTING_NO_FLUID)", problems
 
 
 def check_electric_mine(m, sec):
@@ -1951,15 +1971,19 @@ def check_recycling_quiet(sec):
     """Issue #844 (prototypes/157-fork-recycling.lua): a recycling recipe stays selectable in its machine (not hidden) but
     is not shown in Factoriopedia (hidden_in_factoriopedia) and is unlocked only by hidden technology effects (or enabled
     from the start), so no technology's unlock list shows it; with the startup setting gregtorio-continued-recycling-recipes
-    off there is none. Returns (info line, problems)."""
+    off there is none. Issue #849: 158's nugget maceration (`<metal>-nugget-maceration`, and its steam macerator copy)
+    counts as recycling; with the setting off one stays only with the reason of FORK_GT_PARTS.recycling_kept (6th
+    column). Returns (info line, problems)."""
     rows = sec.get("RECYCLEQUIET", [])
     setting = next((r[1] for r in rows if r[0] == "setting"), "absent")
     recipes = [r for r in rows if r[0] != "setting"]
-    out, unlocked = [], 0
-    for name, pedia, hidden, enabled, effects in ((r + [""] * 5)[:5] for r in recipes):
-        if setting == "false":
+    out, unlocked, kept = [], 0, 0
+    for name, pedia, hidden, enabled, effects, why in ((r + [""] * 6)[:6] for r in recipes):
+        # (issue #849: 158's nugget maceration stays with the setting off where Gregtorio has no other way, with its reason)
+        if setting == "false" and not why:
             out.append(f"{name}: a recycling recipe with the setting off")
             continue
+        kept += 1 if why else 0
         effs = [e for e in effects.split(",") if e]
         if pedia != "true":
             out.append(f"{name}: shown in Factoriopedia (hidden_in_factoriopedia missing)")
@@ -1972,7 +1996,9 @@ def check_recycling_quiet(sec):
             unlocked += 1
         else:
             out.append(f"{name}: no technology unlocks it")
-    info = f"setting {setting}, {len(recipes)} recipes, {unlocked} unlocked by hidden effects or from the start"
+    info = f"setting {setting}, {len(recipes)} recipes, {unlocked} unlocked by hidden effects or from the start" + \
+        (f", {kept} nugget macerations kept with the setting off (no other way to their tiny pile's use or dust)"
+         if kept else "")
     return info, out
 
 
@@ -1987,6 +2013,18 @@ def check_unused_parts(sec):
     info = (f"{count[1]} material parts, {count[2]} removed by the load (no recipe uses them)" if count
             else "no FORK_UNUSED_PARTS in this version")
     return info, [f"{r[1]}: no recipe uses it (material {r[2]})" for r in unused]
+
+
+def check_base_forms(sec):
+    """Issue #849 (prototypes/fork-unused-parts.lua, FORK_UNUSED_PARTS.base_forms): the nuggets and small and tiny dust
+    piles that lead only back to their own material are hidden in Factoriopedia, the ones nothing makes are removed.
+    Information only: the counts per form. Returns the info line."""
+    rows = sec.get("BASEFORMS", [])
+    if not rows:
+        return "no FORK_UNUSED_PARTS.base_forms in this version"
+    parts = [f"{r[1]} {r[2]} hidden, {r[3]} removed, {r[4]} shown" for r in rows if r[0] == "form"]
+    rec = next((r for r in rows if r[0] == "recipes"), None)
+    return "; ".join(parts) + (f"; recipes {rec[1]} hidden, {rec[2]} removed" if rec else "")
 
 
 # Issue #670: the categories of Factorio 2.1's recycler (Space Age's recycling, deleted in data-final-fixes.lua)
@@ -3384,6 +3422,9 @@ def check(a):
     lens_info, lenses = check_engraver_lenses(m, sec)
     print(f"\nlaser engraver lenses (issue #325): {lens_info}")
     report("laser engraver recipes without a lens (prototypes/155-fork-ore-chain.lua)", lenses)
+    cut_info, cut_dry = check_cutting_fluid(m, sec)
+    print(f"\ncutting machine fluids (issue #848): {cut_info}")
+    report("cutting machine recipes without a fluid (prototypes/100-fork-fixes.lua)", cut_dry)
     mine_info, mine_twins = check_electric_mine(m, sec)
     print(f"\nelectric mine (issue #335): {mine_info}")
     report("Manual Mine recipes without an electric twin of the Ore Drilling Plants (prototypes/163-fork-electric-mine.lua)",
@@ -3469,6 +3510,7 @@ def check(a):
     print(f"\nrecycling out of Factoriopedia and the unlock lists (issue #844): {quiet_info}")
     report("recycling recipes shown in Factoriopedia or an unlock list, or not unlocked (prototypes/157-fork-recycling.lua)",
            quiet)
+    print(f"\nnuggets and dust piles that only lead back to their material (issue #849): {check_base_forms(sec)}")
     parts_info, unused_parts = check_unused_parts(sec)
     print(f"\nmaterial parts no recipe uses (issue #844): {parts_info}")
     report("material parts that no recipe uses (prototypes/fork-unused-parts.lua: run after the file that made them)",
@@ -3552,7 +3594,7 @@ def check(a):
     ok = not (files or [s for s in sprites if not s.startswith("(")] or uncraft or menu or required or unresearchable
               or new_drafts or fluid_problems or locked or one_pack or fluid_steps or table_only or me_recipes or me_tab
               or extractor_split or ore_mixes or ore_chain or ore_baths or ore_o34 or ore_hammer
-              or circuit_icons or pgm_dusts or qft_focus or recycling or quiet or unused_parts or blocks or names or gaps or tree or vanilla or lenses or mine_twins
+              or circuit_icons or pgm_dusts or qft_focus or recycling or quiet or unused_parts or blocks or names or gaps or tree or vanilla or lenses or cut_dry or mine_twins
               or unplaceable or pipe_inside or rot_bad or not_mirrored or turned_bad or tool_chain or stale_unlocks or removed_keys or trigger_only or spoiling or classic_veins or early
               or furnace or research_counts or nyi_icons or gtnh_icons or overclock or maint or ebf_heat or radiation
               or steam or steam_first or nugget or steam_rates or boiler_output or vein_doc or renames or gtnh_numbers or parts_recycling or part_routes or part_crafting or chemistry or metallurgy
@@ -4099,6 +4141,9 @@ def migrate(a):
     gone = re.search(r"DEVCHECK-MIGRATE-GONEPARTS (.*)", log)
     print(f"removed material parts of the old save in a chest and its ME network (issue #844): "
           f"{gone.group(1) if gone else 'no result'}")
+    forms = re.search(r"DEVCHECK-MIGRATE-GONEFORMS (.*)", log)
+    print(f"nuggets and dust piles of the old save, gone with the recycling setting off (issue #849): "
+          f"{forms.group(1) if forms else 'no result'}")
     for line in re.findall(r"FORK-ORE-VEINS: (.*other planets.*)", log):
         print("  migration: " + line)
     # issue #83: the fingerprints of what gregtorio-continued gave and what me-network got must be equal (issue #209:
@@ -4124,7 +4169,7 @@ def migrate(a):
         and techs and not techs.group(1).startswith("failed") \
         and removed and not removed.group(1).startswith("failed")         and furnaces and not furnaces.group(1).startswith("failed")         and planets and not planets.group(1).startswith("failed")         and veingrid and not veingrid.group(1).startswith("failed")         and veinores and not veinores.group(1).startswith("failed") \
         and mapgen and not mapgen.group(1).startswith("failed")         and lenses and not lenses.group(1).startswith("failed") \
-        and gone and not gone.group(1).startswith("failed")
+        and gone and not gone.group(1).startswith("failed") and forms and not forms.group(1).startswith("failed")
     return 0 if ok else 1
 
 

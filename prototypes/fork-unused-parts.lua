@@ -64,7 +64,11 @@ local function base_forms(m)
 end
 
 local function is_recycling(name)
+	--- (issue #849: 158's nugget maceration too, and its steam macerator copy, unless it stays with the recycling setting
+	--- off because Gregtorio has no other way: then it is a real recipe)
+	local kept = FORK_GT_PARTS and (FORK_GT_PARTS.recycling_kept[name] or FORK_GT_PARTS.recycling_kept[name:gsub("^steam%-", "")])
 	return name:find("^recycling%-") ~= nil or (FORK_RECYCLING and (FORK_RECYCLING.recipes[name] or FORK_RECYCLING.blocks[name]))
+		or (not kept and name:find("%-nugget%-maceration$") ~= nil)
 end
 
 --- mod data that only records facts about recipes for the scripts (each mold recipe's mold, issue #316; the recipes
@@ -297,4 +301,171 @@ function FORK_UNUSED_PARTS.run()
 	end
 	log("FORK-UNUSED-PARTS: " .. (n - piles) .. " parts no recipe uses and " .. piles .. " dust piles nothing else makes removed with "
 		.. r .. " recipes, " .. FORK_UNUSED_PARTS.stripped .. " recipes lost a result (issue #844)")
+end
+
+--------------------------------------------------------------------------------
+--- BASE FORMS (issue #849, reported by Dion on Discord): a material's nugget and its small and tiny dust piles stay (the
+--- recycling gives them, GTNH has them), but many lead nowhere: GT New Horizons makes them from the material and its
+--- parts (the alloy smelter's ingot -> 9 nuggets, the recycling) and takes them only back into it (9 nuggets -> ingot,
+--- the nugget's maceration, which GT files as recycling, 9 tiny piles -> dust, the melt). NEI does not push them in
+--- front of the player; here Factoriopedia does. FORK_UNUSED_PARTS.base_forms(), from data-final-fixes.lua after
+--- FORK_UNUSED_PARTS.run():
+---   * hides from Factoriopedia (hidden_in_factoriopedia, nothing deleted) every such form whose every producer that is
+---     not hidden takes only its own material (its base forms, its parts, a mold or a tool charge) or is recycling, and
+---     whose every consumer that is not hidden is recycling or gives only base forms of its material; and the recipes
+---     that give or take only such hidden forms (the mold and tool charges aside);
+---   * removes such a form that no recipe makes, and with the startup setting gregtorio-continued-recycling-recipes off
+---     every such form whose consumers only give back what its producers take (ingot -> nuggets -> ingot, dust -> tiny
+---     piles -> dust; 158 drops the nugget maceration there; the lathe's small piles, ingot -> dust, stay), with every recipe that takes or makes it and their unlocks, as run() does
+---     (`FORK-BASE-FORM` in the log); an item another prototype names or a JSON migration renames to stays.
+--- FORK_UNUSED_PARTS.forms counts both per form (nugget, small, tiny) for devcheck's section BASEFORMS.
+--------------------------------------------------------------------------------
+
+local BASE_KINDS = { { "nugget", "^(.+)%-nugget$" }, { "small", "^small%-pile%-of%-(.+)%-dust$" },
+	{ "tiny", "^tiny%-pile%-of%-(.+)%-dust$" } }
+FORK_UNUSED_PARTS.forms = { hidden = { nugget = 0, small = 0, tiny = 0 }, removed = { nugget = 0, small = 0, tiny = 0 },
+	recipes_hidden = 0, recipes_removed = 0, names = {} }
+
+--- the kind and the material of a base form, or nil
+local function base_kind(name)
+	for _, k in ipairs(BASE_KINDS) do
+		local m = name:match(k[2])
+		if m then return k[1], m end
+	end
+	return nil
+end
+FORK_UNUSED_PARTS.base_kind = base_kind
+
+function FORK_UNUSED_PARTS.base_forms()
+	local recycling_on = settings.startup["gregtorio-continued-recycling-recipes"] == nil
+		or settings.startup["gregtorio-continued-recycling-recipes"].value ~= false
+	local refs = referenced()
+	for _, pair in ipairs(ITEM_RENAMES) do refs[pair[2]] = refs[pair[2]] or "migrations/*.json" end
+	local forms = {}   -- name -> { kind, material }
+	for name in pairs(data.raw.item) do
+		local kind, m = base_kind(name)
+		if kind then forms[name] = { kind, m } end
+	end
+	local makers, takers = {}, {}
+	for rname, r in pairs(data.raw.recipe) do
+		if not r.hidden then
+			for _, x in pairs(r.results or {}) do
+				if forms[x.name] then
+					makers[x.name] = makers[x.name] or {}
+					makers[x.name][rname] = r
+				end
+			end
+			for _, x in pairs(r.ingredients or {}) do
+				if forms[x.name] then
+					takers[x.name] = takers[x.name] or {}
+					takers[x.name][rname] = r
+				end
+			end
+		end
+	end
+	local function tool(n) return n == "mold" or n:find("%-usage$") ~= nil end
+	--- every entry of `list` a base form of `m` (and with `parts` a part of it), a mold or a tool charge
+	local function own(list, m, parts)
+		local base = base_forms(m)
+		for _, x in pairs(list or {}) do
+			if not (base[x.name] or tool(x.name) or (parts and material_of(x.name) == m)) then return false end
+		end
+		return true
+	end
+	local hidden, gone = {}, {}
+	for p, f in pairs(forms) do
+		local m = f[2]
+		local quiet = not refs[p]
+		local made = false
+		local from, to = {}, {}   -- what its producers take, what its consumers give (tools and the form aside)
+		for rname, r in pairs(makers[p] or {}) do
+			local self = false
+			for _, x in pairs(r.ingredients or {}) do
+				if x.name == p then self = true elseif not tool(x.name) then from[x.name] = true end
+			end
+			if not self then made = true end
+			if not (is_recycling(rname) or own(r.ingredients, m, true)) then quiet = false end
+		end
+		for rname, r in pairs(takers[p] or {}) do
+			if not (is_recycling(rname) or own(r.results, m, false)) then quiet = false end
+			for _, x in pairs(r.results or {}) do
+				if x.name ~= p and not tool(x.name) then to[x.name] = true end
+			end
+		end
+		--- a loop: everything its producers take, its consumers give back (ingot -> 9 nuggets -> ingot, dust -> 9 tiny piles
+		--- -> dust); the lathe's small piles of a rod are no loop (ingot -> dust)
+		local loop = true
+		for x in pairs(from) do if not to[x] then loop = false end end
+		--- (with the recycling setting off a quiet form that only goes round in its own material goes too)
+		if quiet and (not made or (not recycling_on and loop)) then
+			gone[p] = true
+		elseif quiet then
+			hidden[p] = true
+		end
+	end
+	--- the recipes of the hidden forms: every item result, or every item ingredient, a hidden form (tools aside)
+	local function all_hidden(list)
+		local any = false
+		for _, x in pairs(list or {}) do
+			if x.type ~= "fluid" and not tool(x.name) then
+				if not hidden[x.name] then return false end
+				any = true
+			end
+		end
+		return any
+	end
+	local F = FORK_UNUSED_PARTS.forms
+	for p in pairs(hidden) do
+		data.raw.item[p].hidden_in_factoriopedia = true
+		F.hidden[forms[p][1]] = F.hidden[forms[p][1]] + 1
+	end
+	for _, r in pairs(data.raw.recipe) do
+		if not r.hidden and not r.hidden_in_factoriopedia and (all_hidden(r.results) or all_hidden(r.ingredients)) then
+			r.hidden_in_factoriopedia = true
+			F.recipes_hidden = F.recipes_hidden + 1
+		end
+	end
+	--- the forms nothing makes go, with every recipe that takes or makes them (hidden ones too) and their unlocks
+	local deleted = {}
+	for rname, r in pairs(data.raw.recipe) do
+		for _, list in pairs({ r.ingredients or {}, r.results or {} }) do
+			for _, x in pairs(list) do
+				if gone[x.name] then deleted[rname] = true end
+			end
+		end
+	end
+	for name, clean in pairs(BOOKKEEPING) do
+		local md = data.raw["mod-data"] and data.raw["mod-data"][name]
+		if md and md.data then clean(md.data, deleted) end
+	end
+	for rname in pairs(deleted) do
+		data.raw.recipe[rname] = nil
+		FORK_UNUSED_PARTS.recipes[rname] = true
+		if FORK_RECYCLING then
+			FORK_RECYCLING.recipes[rname] = nil
+			FORK_RECYCLING.blocks[rname] = nil
+		end
+		F.recipes_removed = F.recipes_removed + 1
+	end
+	for _, tech in pairs(data.raw.technology) do
+		if tech.effects then
+			local kept, dropped = {}, false
+			for _, e in pairs(tech.effects) do
+				if e.type == "unlock-recipe" and deleted[e.recipe] then dropped = true else kept[#kept + 1] = e end
+			end
+			if dropped then tech.effects = kept end
+		end
+	end
+	for p in pairs(gone) do
+		data.raw.item[p] = nil
+		FORK_UNUSED_PARTS.removed[p] = true
+		F.removed[forms[p][1]] = F.removed[forms[p][1]] + 1
+		F.names[#F.names + 1] = p
+		log("FORK-BASE-FORM: " .. p .. " removed (nothing makes it)")
+	end
+	table.sort(F.names)
+	log("FORK-BASE-FORMS: hidden in Factoriopedia " .. F.hidden.nugget .. " nuggets, " .. F.hidden.small .. " small and "
+		.. F.hidden.tiny .. " tiny dust piles with " .. F.recipes_hidden .. " recipes; removed " .. F.removed.nugget
+		.. " nuggets, " .. F.removed.small .. " small and " .. F.removed.tiny .. " tiny dust piles that nothing makes or that only go round in their material with "
+		.. F.recipes_removed .. " recipes (issue #849)")
 end

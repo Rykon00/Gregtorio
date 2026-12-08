@@ -329,3 +329,35 @@ if pbf then
 else
 	log("FORK-FIX: missing assembling machine: primitive-blast-furnace")
 end
+
+--------------------------------------------------------------------------------
+--- CUTTING WITHOUT A FLUID (issue #848, reported by Dion on Discord): GT New Horizons' cutting machine always takes a
+--- fluid; its recipe map turns every recipe into a water, a distilled water and a lubricant variant (and one with
+--- dimensionally shifted superfluid), and the dump's 6,203 cutting recipes have none without a fluid. Upstream's recipes
+--- that cut without one were strictly better than GT's variants that 158 imports next to them (issue #687), so they
+--- become GT's water variant: GT's litres / 10 (Gregtorio's rule), GT's time of that variant. The bolts of 03's
+--- make_bolt and of 158 do the same there. devcheck fails for a cutting machine recipe without a fluid unless it is in
+--- FORK_CUTTING_NO_FLUID with its reason.
+--------------------------------------------------------------------------------
+
+--- recipe -> { water, seconds (nil: the recipe's time stays, it is GT's already) }
+local CUTTING_WATER = {
+	["ilc-chip"] = { 16.8 },                                   -- GT: 168 L, 1800 ticks (45 * MV_SPEED here)
+	["simple-system-on-chip"] = { 16.8 },                      -- GT: 168 L, 1800 ticks
+	["ultra-low-powered-integrated-circuit"] = { 33.7 },       -- GT: 337 L, 1800 ticks
+	["nand-chip"] = { 15, 10 },                                -- GT: 150 L, 200 ticks
+	["silicon-wafer"] = { 3.7, 40 },                           -- GT: 37 L, 800 ticks
+	["plank"] = { 0.5, 20 },                                   -- GT (a log): 5 L, 400 ticks
+	["iron-bolt"] = { 0.4, 11.2 },                             -- GT: 4 L, 224 ticks (not 03's make_bolt)
+	["certus-quartz-bolt"] = { 0.4, 19.6 },                    -- GT: 4 L, 392 ticks
+}
+for name, w in pairs(CUTTING_WATER) do
+	local r = recipe_exists(name) and data.raw.recipe[name]
+	if r then
+		table.insert(r.ingredients, { type = "fluid", name = "water", amount = w[1] })
+		if w[2] then r.energy_required = w[2] end
+	end
+end
+
+--- the cutting machine recipes that keep no fluid on purpose: recipe -> reason
+FORK_CUTTING_NO_FLUID = {}

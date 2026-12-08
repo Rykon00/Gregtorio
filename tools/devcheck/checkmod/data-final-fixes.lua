@@ -405,6 +405,12 @@ local nl = {}
 for name, reason in pairs(FORK_ENGRAVER_NO_LENS or {}) do nl[#nl + 1] = name .. "\t" .. reason end
 section("ENGRAVERNOLENS", nl)
 
+--- Issue #848: the cutting machine recipes that keep no fluid on purpose (FORK_CUTTING_NO_FLUID in
+--- prototypes/100-fork-fixes.lua; absent in older versions)
+local cf = {}
+for name, reason in pairs(FORK_CUTTING_NO_FLUID or {}) do cf[#cf + 1] = name .. "\t" .. reason end
+section("CUTNOFLUIDOK", cf)
+
 --- Issue #335: the Manual Mine and Dig Site recipes, their electric twins (FORK_ELECTRIC_MINE.twins in
 --- prototypes/163-fork-electric-mine.lua; issue #337: FORK_ELECTRIC_MINE.miner_twins of the miners) and the ones without
 --- a twin on purpose (FORK_ELECTRIC_MINE_EXCLUDED); one row per name: name, "manual" or "-", the twin or "-", the
@@ -565,16 +571,20 @@ do
 	local effects = {}
 	for tn, tech in pairs(data.raw.technology) do
 		for _, e in pairs(tech.effects or {}) do
-			if e.type == "unlock-recipe" and e.recipe:find("^recycling%-") then
+			if e.type == "unlock-recipe" and (e.recipe:find("^recycling%-") or e.recipe:find("%-nugget%-maceration$")) then
 				effects[e.recipe] = effects[e.recipe] or {}
 				table.insert(effects[e.recipe], (e.hidden and "h:" or "v:") .. tn)
 			end
 		end
 	end
 	for n, r in pairs(data.raw.recipe) do
-		if n:find("^recycling%-") then
+		--- (issue #849: 158's nugget maceration and its steam macerator copy are GT's recycling too)
+		if n:find("^recycling%-") or n:find("%-nugget%-maceration$") then
+			--- (issue #849: a nugget maceration that stays with the setting off, and why)
+			local kept = FORK_GT_PARTS and FORK_GT_PARTS.recycling_kept
+				and (FORK_GT_PARTS.recycling_kept[n] or FORK_GT_PARTS.recycling_kept[(n:gsub("^steam%-", ""))]) or ""
 			rq[#rq + 1] = table.concat({ n, tostring(r.hidden_in_factoriopedia == true), tostring(r.hidden == true),
-				tostring(r.enabled ~= false), table.concat(effects[n] or {}, ",") }, "\t")
+				tostring(r.enabled ~= false), table.concat(effects[n] or {}, ","), kept }, "\t")
 		end
 	end
 	local st = settings.startup["gregtorio-continued-recycling-recipes"]
@@ -593,6 +603,22 @@ if FORK_UNUSED_PARTS then
 	up[#up + 1] = "count\t" .. k .. "\t" .. n
 end
 section("UNUSEDPARTS", up)
+--- Issue #849: the nuggets and dust piles hidden in Factoriopedia (they only lead back to their material) and removed
+--- (nothing makes them), per form (absent in older versions)
+local bf = {}
+if FORK_UNUSED_PARTS and FORK_UNUSED_PARTS.forms then
+	local F = FORK_UNUSED_PARTS.forms
+	for _, k in pairs({ "nugget", "small", "tiny" }) do
+		local shown = 0
+		for name in pairs(data.raw.item) do
+			if FORK_UNUSED_PARTS.base_kind(name) == k and not data.raw.item[name].hidden_in_factoriopedia then shown = shown + 1 end
+		end
+		bf[#bf + 1] = table.concat({ "form", k, F.hidden[k], F.removed[k], shown }, "\t")
+	end
+	bf[#bf + 1] = "recipes\t" .. F.recipes_hidden .. "\t" .. F.recipes_removed
+	for _, n in pairs(F.names) do bf[#bf + 1] = "removed\t" .. n end
+end
+section("BASEFORMS", bf)
 --- Issue #670 (prototypes/157-fork-recycling.lua): the material blocks that stay a dead end on purpose, with their reasons
 local bd = {}
 for item, why in pairs(FORK_BLOCKS_DEAD_END or {}) do bd[#bd + 1] = item .. "\t" .. tostring(why or "") end

@@ -1330,7 +1330,9 @@ function fork_steam_categories()
 		if data.raw.recipe[c.name] then error("101: the steam macerator's copy " .. c.name .. " exists already") end
 		copies[#copies + 1] = c
 		for _, tname in pairs(tech_of[name] or {}) do
-			table.insert(data.raw.technology[tname].effects, { type = "unlock-recipe", recipe = c.name })
+			--- (issue #849: the copy of a recycling recipe, hidden in Factoriopedia, keeps its hidden unlock)
+			table.insert(data.raw.technology[tname].effects, { type = "unlock-recipe", recipe = c.name,
+				hidden = c.hidden_in_factoriopedia or nil })
 		end
 	end
 	data:extend(copies)

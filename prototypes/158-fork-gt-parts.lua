@@ -149,7 +149,126 @@ end
 local made = 0
 --- (recipes: every recipe of this file; 199's auto-unlock does not count them as producers, like 143's casts: a form
 --- of a material made from another form of it would stand in for the recipe that really makes it)
-FORK_GT_PARTS = { recipes = {}, routes_skipped = {}, imported = {} }
+FORK_GT_PARTS = { recipes = {}, routes_skipped = {}, imported = {}, recycling = {} }
+--- issue #849: the nugget macerations (section 1) are GT's recycling; 157's startup setting turns them off too
+local RECYCLING_ON = settings.startup["gregtorio-continued-recycling-recipes"] == nil
+	or settings.startup["gregtorio-continued-recycling-recipes"].value ~= false
+--- issue #849: the recycling recipes of this file (FORK_GT_PARTS.recycling: recipe -> its material's nugget, tiny pile and
+--- dust) are unlocked by hidden effects only, as 157's (issue #844); data-final-fixes.lua calls this after every file that
+--- moves an unlock. With the recycling setting off they go, except where Gregtorio has no other way yet
+--- (FORK_GT_PARTS.recycling_kept: recipe -> why): the tiny pile has a use besides its own material (the rocket plates of
+--- 174) or old saves hold it under another name (prototypes/data/item-renames.lua), or no other recipe makes the dust at the maceration's technology or before (the tiny and small piles of the dust
+--- itself aside; GT has more ways to some dusts, the mixer of maraging steel 300, the macerator's ingot recycling)
+FORK_GT_PARTS.recycling_kept = {}
+local RENAMED = {}
+for _, pair in ipairs(require("prototypes.data.item-renames")) do RENAMED[pair[2]] = true end
+function FORK_GT_PARTS.quiet_recycling()
+	local dropped = {}
+	if not RECYCLING_ON then
+		local makers, takers = {}, {}
+		for rname, r in pairs(data.raw.recipe) do
+			if not r.hidden then
+				for _, x in pairs(r.results or {}) do makers[x.name] = makers[x.name] or {}; makers[x.name][rname] = r end
+				for _, x in pairs(r.ingredients or {}) do takers[x.name] = takers[x.name] or {}; takers[x.name][rname] = r end
+			end
+		end
+		local function takes(r, name)
+			for _, x in pairs(r.ingredients or {}) do if x.name == name then return true end end
+			return false
+		end
+		local tech_of, memo = {}, {}
+		for tname, t in pairs(data.raw.technology) do
+			if t.enabled ~= false and not t.hidden then
+				for _, e in pairs(t.effects or {}) do
+					if e.type == "unlock-recipe" then
+						tech_of[e.recipe] = tech_of[e.recipe] or {}
+						table.insert(tech_of[e.recipe], tname)
+					end
+				end
+			end
+		end
+		local function closure(t)
+			if memo[t] then return memo[t] end
+			local seen, stack = { [t] = true }, { t }
+			while #stack > 0 do
+				for _, pre in pairs((data.raw.technology[table.remove(stack)] or {}).prerequisites or {}) do
+					if not seen[pre] then seen[pre] = true; stack[#stack + 1] = pre end
+				end
+			end
+			memo[t] = seen
+			return seen
+		end
+		--- a recipe there at technology `t` (from the start, or unlocked by `t` or one of its prerequisites)
+		local function there(rname, r, t)
+			if r.enabled ~= false then return true end
+			if not t then return tech_of[rname] ~= nil end
+			for _, rt in pairs(tech_of[rname] or {}) do
+				if closure(t)[rt] then return true end
+			end
+			return false
+		end
+		for rname, f in pairs(FORK_GT_PARTS.recycling) do
+			local own = { [f.tiny] = true, [f.dust] = true, [f.nugget] = true, [f.m .. "-ingot"] = true, mold = true,
+				["small-pile-of-" .. (f.dust:match("^(.*)%-dust$") or f.dust) .. "-dust"] = true }
+			local why = RENAMED[f.tiny] and "a JSON migration renames old items to its tiny pile"
+			for tname, t in pairs(takers[f.tiny] or {}) do
+				for _, x in pairs(t.results or {}) do
+					if not own[x.name] and not x.name:find("%-usage$") then why = "the tiny pile goes into " .. tname end
+				end
+			end
+			if not why then
+				local source = false
+				local t = (tech_of[rname] or {})[1]
+				for mname, mr in pairs(makers[f.dust] or {}) do
+					if mname ~= rname and not takes(mr, f.tiny) and there(mname, mr, t) then
+						local small = nil
+						for _, x in pairs(mr.ingredients or {}) do
+							if x.name:find("^small%-pile%-of%-") then small = x.name end
+						end
+						if not small then source = true end
+						--- (the small piles count when something but the dust's own split makes them: the lathe's rod)
+						for sname, sr in pairs(small and makers[small] or {}) do
+							if not takes(sr, f.dust) and there(sname, sr, t) then source = true end
+						end
+					end
+					if source then break end
+				end
+				if not source then why = "no other recipe makes " .. f.dust .. (t and (" with " .. t .. " or before") or "") end
+			end
+			if why then
+				FORK_GT_PARTS.recycling_kept[rname] = why
+				log("FORK-GT-PARTS: " .. rname .. " stays with the recycling setting off: " .. why .. " (issue #849)")
+			else
+				dropped[rname] = true
+				data.raw.recipe[rname] = nil
+				FORK_GT_PARTS.recipes[rname] = nil
+			end
+		end
+		for rname in pairs(dropped) do FORK_GT_PARTS.recycling[rname] = nil end
+	end
+	local n = 0
+	for _, tech in pairs(data.raw.technology) do
+		if tech.effects then
+			local kept = {}
+			for _, e in pairs(tech.effects) do
+				if e.type == "unlock-recipe" and dropped[e.recipe] then
+					-- (gone with the setting off)
+				else
+					if e.type == "unlock-recipe" and FORK_GT_PARTS.recycling[e.recipe] and not e.hidden then
+						e.hidden = true
+						n = n + 1
+					end
+					kept[#kept + 1] = e
+				end
+			end
+			tech.effects = kept
+		end
+	end
+	local d = 0
+	for _ in pairs(dropped) do d = d + 1 end
+	log("FORK-GT-PARTS: " .. n .. " unlocks of the nugget maceration hidden, " .. d .. " nugget macerations removed with the "
+		.. "recycling setting off (issue #849)")
+end
 --- issue #729: the metals that get GT's 1x cable (section 2b)
 FORK_GT_PARTS.cables = { "annealed-copper", "cupronickel", "electrum", "end-steel", "energetic-alloy", "hssg", "kanthal",
 	"nichrome", "trinium", "vibrant-alloy" }
@@ -310,10 +429,14 @@ function FORK_GT_PARTS.run()
 					ingredients = { item(nugget, 9), item("mold") }, results = { item(ingot), item("mold") } }
 			end
 			local _, tiny = piles(d, m)
+			--- (issue #849: GT files the nugget's maceration under macerator_recycling, so it is recycling as 157's: not
+			--- made with the recycling setting off, hidden in Factoriopedia, unlocked by a hidden effect, see quiet_recycling)
 			if tiny and not data.raw.recipe[m .. "-nugget-maceration"] then
 				add_item(tiny, sub_of(d.dust, "subgroup-macerator-dust"), "z-" .. tiny)
-				recipe{ name = m .. "-nugget-maceration", machine = "macerator", ticks = math.max(16, math.floor(d.mass / 9)),
+				local rn = recipe{ name = m .. "-nugget-maceration", machine = "macerator", ticks = math.max(16, math.floor(d.mass / 9)),
 					ingredients = { item(nugget) }, results = { item(tiny) } }
+				data.raw.recipe[rn].hidden_in_factoriopedia = true
+				FORK_GT_PARTS.recycling[rn] = { m = m, nugget = nugget, tiny = tiny, dust = d.dust }
 				if not data.raw.recipe[d.dust .. "-from-tiny-piles"] then
 					recipe{ name = d.dust .. "-from-tiny-piles", ingredients = { item(tiny, 9) }, results = { item(d.dust) } }
 				end
@@ -411,8 +534,10 @@ function FORK_GT_PARTS.run()
 					recipe{ name = n, machine = "extruder", tier = tier(0), ticks = 2 * M,
 						ingredients = { item(ingot) }, results = { item(n, 8) } }
 				elseif gtpp or bw then
-					recipe{ name = n, machine = "cutting-machine", tier = tier(4), ticks = 2 * M,
-						ingredients = { item(form("rod")) }, results = { item(n, 4) } }
+					--- (issue #848: GT++'s and bartworks' loaders cut without a fluid, but GT's cutting map adds the water,
+					--- distilled water and lubricant variants to every recipe: the water one, twice the loader's time)
+					recipe{ name = n, machine = "cutting-machine", tier = tier(4), ticks = 4 * M,
+						ingredients = { item(form("rod")), fluid("water", 0.4) }, results = { item(n, 4) } }
 				else
 					recipe{ name = n, machine = "cutting-machine", tier = tier(4), ticks = 4 * M,
 						ingredients = { item(form("rod")), fluid("water", 0.4) }, results = { item(n, 4) } }

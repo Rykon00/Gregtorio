@@ -10,7 +10,10 @@
     `gt-torch`, a lamp with a void energy source, always on, walkable, from the recipes `torch` (coal) and
     `torch-from-charcoal` of the technology Torches (vanilla's `lamp`); vanilla's electric lamp keeps its name Lamp with
     the LV assembler recipe `small-lamp-lv-assembler` (Automation 2), placed lamps of old saves become torches
-    (`migrations/2026-10-24-issue-555-torch.json`); graphics from `tools/gen_icons.py --drawn`)
+    (`migrations/2026-10-24-issue-555-torch.json`); graphics from `tools/gen_icons.py --drawn`; issue #848: GT's cutting
+    machine always takes a fluid, so the upstream cutting recipes without one get GT's water variant (`CUTTING_WATER`; the
+    bolts of 03's `make_bolt` and of 158 take rod + water themselves); devcheck fails for a cutting machine recipe without
+    a fluid unless it is in the allow-list `FORK_CUTTING_NO_FLUID` with its reason, section `CUTNOFLUIDOK`)
   - 101 machines (issue #446: the steam age of GTNH, the high pressure machines, the steam furnace, the lava and solar
     boilers; issue #613: section 2m' the Steam Water Pumps (moisture-dependent recipe set by scripts/fork-steam-boilers.lua),
     bartworks' Simple Stirling Water Pump at the start, the offshore pump as GT's Basic Pump on LV power; issue #447: the steam macerator's copies of the LV macerator recipes without byproducts,
@@ -537,7 +540,16 @@
   (the mod data `fork-mold-recipes` and `fork-gtnh-raised` do not count), repeated to a fixed point, with its recipes,
   their unlock effects and the dust piles only those recipes made (`FORK-UNUSED-PART` in the log); devcheck fails for a
   part that is unused after the load (section UNUSEDPARTS); `migrate` loads a save with removed parts in a chest and in
-  its ME network (GONEPARTS of `migratemod/`). The GT tables of 158, 157 and 168 are written from the
+  its ME network (GONEPARTS of `migratemod/`). Issue #849: 158's `<metal>-nugget-maceration` is GT's recycling too
+  (`FORK_GT_PARTS.recycling`: hidden in Factoriopedia, its unlocks hidden by `FORK_GT_PARTS.quiet_recycling()` after
+  `FORK_UNUSED_PARTS.run()`; with the recycling setting off it goes unless `FORK_GT_PARTS.recycling_kept` names why it
+  stays: its tiny pile has another use or a rename target, or no other recipe makes its dust at its technology or
+  before); `FORK_UNUSED_PARTS.base_forms()` hides from Factoriopedia every nugget and small or tiny dust pile whose
+  producers take only its own material (or recycle) and whose consumers give only its own material, with the recipes
+  between them, and removes such a form that nothing makes, and with the setting off one that only goes round
+  (ingot -> nuggets -> ingot, dust -> tiny piles -> dust; `FORK-BASE-FORM` in the log, counts in devcheck's section
+  BASEFORMS; `migrate` checks the removal with GONEFORMS of `migratemod/`, with `--set
+  gregtorio-continued-recycling-recipes=false`). The GT tables of 158, 157 and 168 are written from the
   pruned load, so run `check --gtnh-routes --gtnh-crafting --gtnh-metallurgy --gtnh-chemistry --gtnh-recycling
   --gtnh-numbers --radioactive` after a change that makes a part used or unused.
 - Cheap research: the startup setting `gregtorio-continued-one-pack-research` (default off) makes every technology with
