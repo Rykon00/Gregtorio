@@ -1097,7 +1097,10 @@ local RT = {
 -- issue #844: with the startup setting gregtorio-continued-recycling-recipes off there is no recycling recipe to test
 if not settings.startup["gregtorio-continued-recycling-recipes"].value then
 	for i = #RT, 1, -1 do
-		if RT[i][2]:find("^recycling%-") then table.remove(RT, i) end
+		-- (issue #849: 158's nugget maceration is recycling too; it stays only where nothing else makes its dust early)
+		if RT[i][2]:find("^recycling%-") or (RT[i][2]:find("%-nugget%-maceration$") and not prototypes.recipe[RT[i][2]]) then
+			table.remove(RT, i)
+		end
 	end
 end
 
