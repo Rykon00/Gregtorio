@@ -649,6 +649,33 @@ def draw_rocket(body, band):
     return img
 
 
+# --- issue #850 (the maintainer's option B): the front marker of the square machines that turn: a dark plate with a light
+# rim and an amber arrow pointing out of the machine's front; one 64 x 64 frame per direction (north, east, south, west,
+# the arrow turned clockwise), drawn at scale 0.5 on the front edge by prototypes/fork-rotated-graphics.lua
+MARKER = 64
+
+
+def draw_direction_marker():
+    """64 x 64 RGBA, north: the plate (x 8..55, y 18..45) and the arrow pointing up"""
+    big = 4   # drawn at 4x and scaled down for smooth edges
+    img = Image.new("RGBA", (MARKER * big, MARKER * big), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([8 * big, 18 * big, 56 * big - 1, 46 * big - 1], radius=5 * big, fill=(28, 30, 34, 225),
+                        outline=(196, 200, 206, 255), width=2 * big)
+    d.polygon([(32 * big, 21 * big), (17 * big, 41 * big), (47 * big, 41 * big)], fill=(255, 190, 56, 255),
+              outline=(120, 70, 10, 255))
+    return img.resize((MARKER, MARKER), Image.LANCZOS)
+
+
+def draw_direction_markers():
+    """the four directions side by side (256 x 64): north, east, south, west"""
+    north = draw_direction_marker()
+    sheet = Image.new("RGBA", (MARKER * 4, MARKER), (0, 0, 0, 0))
+    for i, angle in enumerate((0, -90, 180, 90)):   # PIL turns counter-clockwise
+        sheet.paste(north.rotate(angle), (MARKER * i, 0))
+    return sheet
+
+
 def save_if_changed(img, path):
     if path.exists():
         old = Image.open(path).convert("RGBA")
@@ -697,6 +724,8 @@ def drawn():
     #  issue #615: the rockets T1 to T5 (the hull grey to white, the band in the tier colour of HV, EV, IV, LuV, ZPM)
     for i, band in enumerate(((235, 140, 40), (150, 150, 160), (60, 110, 200), (200, 60, 200), (220, 220, 60)), 1):
         save_if_changed(draw_rocket((225, 225, 230, 255), band + (255,)), ICONS / f"tier-{i}-rocket.png")
+    #  issue #850: the front marker of the square machines that turn
+    save_if_changed(draw_direction_markers(), ENTITY / "direction-marker.png")
 
 
 def main():

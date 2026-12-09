@@ -2249,29 +2249,37 @@ def check_rotated_graphics(sec):
     and no direction_count), the picture no longer covers the tiles it takes (the Bricked Blast Furnace, 3x4). Such an
     entity fails unless it has the flag not-rotatable (then east is refused) or is in the allow-list
     FORK_ROTATED_GRAPHICS_OK of prototypes/fork-rotated-graphics.lua with its reason (section ROTATEGFXOK); an entry that is
-    no such entity fails too. Returns (info line, problems)."""
+    no such entity fails too. Issue #850: the square assembling machines and furnaces are placed too; one that turns
+    needs the front marker of prototypes/fork-rotated-graphics.lua (a working visualisation per direction). Returns
+    (info line, problems)."""
     if "ROTATE" not in sec:
         return "", ["no DEVCHECK-ROTATE section in the log (checkmod/control.lua did not run)"]
     per_direction = {r[1]: r[2] == "true" for r in sec.get("ROTATEGFX", []) if len(r) > 2}
     allow = {r[0]: (r[1] if len(r) > 1 else "") for r in sec.get("ROTATEGFXOK", [])}
     rows = [r + [""] * (8 - len(r)) for r in sec["ROTATE"]]
-    bad, locked = {}, []
+    bad, locked, square, marked = {}, [], 0, 0
     for etype, name, _created, w, h, flag, _supports, took in rows:
+        is_square = abs(float(w or 0) - float(h or 0)) <= 0.05
+        square += is_square
         if took in ("0", "not placed"):
-            if flag == "true":
+            if flag == "true" and not is_square:
                 locked.append(name)
             continue
         if not per_direction.get(name, False):
-            bad[name] = f"{etype} {name}: {w} x {h}, turns (direction {took} when placed facing east) with one picture"
+            bad[name] = (f"{etype} {name}: {w} x {h}, turns (direction {took} when placed facing east) with one picture"
+                         + (" (no front marker, issue #850)" if is_square else ""))
+        elif is_square:
+            marked += 1
     problems = [text for name, text in sorted(bad.items()) if name not in allow]
     problems += [f"{name}: in FORK_ROTATED_GRAPHICS_OK but it does not turn or has graphics per direction (remove the entry)"
                  for name in sorted(allow) if name not in bad]
     problems += [f"{name}: in FORK_ROTATED_GRAPHICS_OK without a reason" for name, why in sorted(allow.items())
                  if name in bad and not why.strip()]
     kept = sorted(n for n in bad if n in allow)
-    return (f"{len(rows)} entities with a box that is not square, {len(locked)} not rotatable"
+    return (f"{len(rows) - square} entities with a box that is not square, {len(locked)} not rotatable"
             + (f" ({', '.join(sorted(locked))})" if locked else "") + f", {len(bad)} turn with one picture, "
-            f"{len(kept)} kept on purpose" + (f" ({', '.join(kept)})" if kept else "")), problems
+            f"{len(kept)} kept on purpose" + (f" ({', '.join(kept)})" if kept else "")
+            + f"; {square} square crafting machines, {marked} of them turn with a front marker (issue #850)"), problems
 
 
 ROTATED_TURNS = (("east", "ROTATE_270"), ("south", "ROTATE_180"), ("west", "ROTATE_90"))
@@ -3438,8 +3446,9 @@ def check(a):
            "entity to FORK_PIPE_CONNECTIONS_INSIDE of prototypes/199-fork-finalize.lua with its reason)", pipe_inside)
     rot_info, rot_bad = check_rotated_graphics(sec)
     print(f"\nrotated graphics (issue #812): {rot_info}")
-    report("entities with a collision box that is not square that turn but have one picture (add the flag not-rotatable, "
-           "give them graphics per direction, or add the entity to FORK_ROTATED_GRAPHICS_OK of "
+    report("entities with a collision box that is not square, and square crafting machines (issue #850), that turn but "
+           "have one picture (add the flag not-rotatable, give them graphics per direction (a square one its front "
+           "marker), or add the entity to FORK_ROTATED_GRAPHICS_OK of "
            "prototypes/fork-rotated-graphics.lua with its reason)", rot_bad)
     mirror_info, not_mirrored = check_mirroring(sec)
     print(f"\nmirroring (issue #824): {mirror_info}")
@@ -3746,6 +3755,9 @@ def desync(a):
     state = {}
 
     def session(sock):
+        # (the socket's timeout is the 5 s of its connection: in heavy mode a command is answered after several saved
+        # and loaded ticks, about 4.6 s on the runtime map, and a slower tick made the read time out, issue #850)
+        sock.settimeout(120)
         tick = lambda: rcon(sock, 2, "/silent-command rcon.print(game.tick)", 90).strip()
         tick()     # (the first Lua command only warns that it disables achievements)
         start = int(tick() or 0)

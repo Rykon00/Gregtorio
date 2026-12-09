@@ -21,7 +21,10 @@
 --- source file -> { width, height, frame_count, line_length, x, y } of its frames (the sheet devcheck turns)
 FORK_ROTATED_GRAPHICS = { files = {}, machines = 0, skipped = {} }
 --- entity -> reason: the entities that may turn with one picture
-FORK_ROTATED_GRAPHICS_OK = {}
+FORK_ROTATED_GRAPHICS_OK = {
+	["cryogenic-plant"] = "issue #850: Space Age's machine with its own picture, as the base game's and Space Age's machines "
+		.. "without a front marker (only this mod's square machines draw one)",
+}
 
 local PREFIX = "__gregtorio-continued__/"
 local DIRECTIONS = { "east", "south", "west" }
@@ -127,3 +130,67 @@ for _ in pairs(FORK_ROTATED_GRAPHICS.files) do files = files + 1 end
 log("FORK-ROTATED-GRAPHICS: " .. FORK_ROTATED_GRAPHICS.machines .. " machines with a box that is not square draw "
 	.. files .. " pictures per direction (issue #812)"
 	.. (#FORK_ROTATED_GRAPHICS.skipped > 0 and "; not turned: " .. table.concat(FORK_ROTATED_GRAPHICS.skipped, ", ") or ""))
+
+--------------------------------------------------------------------------------
+--- FORK: FRONT MARKER OF THE SQUARE MACHINES THAT TURN (issue #850, the maintainer's option B)
+---
+--- A crafting machine with a square box keeps its picture when it is rotated (GT's front face on its tier hull, lit
+--- from the top left), but its pipe connections turn, so the player could not see which way it faced. Every such
+--- machine of this mod that turns (it has fluid boxes, or a fluid or heat energy source) gets a front marker: a small
+--- plate with an arrow on the edge it faces, one picture per direction (graphics/entity/fork/direction-marker.png,
+--- `tools/gen_icons.py --drawn`), drawn always as a working visualisation over the machine. The picture itself does not
+--- turn. devcheck's section ROTATE covers these machines too: one that turns with one picture fails unless it is in
+--- FORK_ROTATED_GRAPHICS_OK.
+--------------------------------------------------------------------------------
+
+FORK_ROTATED_GRAPHICS.marked = 0
+local MARKER = "__gregtorio-continued__/graphics/entity/fork/direction-marker.png"
+--- the frame of each direction in the sheet, and the plate's half depth (14 of the 64 px) and the inset from the edge
+local MARKER_FRAME = { north = 0, east = 1, south = 2, west = 3 }
+local PLATE_HALF, INSET = 14 / 64, 0.05
+
+local function turns(m)
+	for _, flag in pairs(m.flags or {}) do if flag == "not-rotatable" then return false end end
+	if m.fluid_boxes and next(m.fluid_boxes) then return true end
+	local es = m.energy_source
+	return es ~= nil and (es.type == "fluid" or es.type == "heat")
+end
+
+local function has_directions(gs)
+	for _, key in pairs({ "animation", "idle_animation" }) do
+		if gs[key] and is_four_way(gs[key]) then return true end
+	end
+	for _, v in pairs(gs.working_visualisations or {}) do
+		if v.north_animation or v.north_position then return true end
+	end
+	return false
+end
+
+for _, machine_type in pairs({ "assembling-machine", "furnace" }) do
+	for name, m in pairs(data.raw[machine_type] or {}) do
+		local box, gs = m.collision_box, m.graphics_set
+		--- (this mod's machines only: the base game's and Space Age's keep their own look, as for #824's mirroring)
+		local ours = not FORK_FOREIGN_MACHINES[machine_type .. "/" .. name]
+		if ours and box and gs and turns(m) and not FORK_ROTATED_GRAPHICS_OK[name] and not has_directions(gs) then
+			local a, b = box[1] or box.left_top, box[2] or box.right_bottom
+			local w, h = (b[1] or b.x) - (a[1] or a.x), (b[2] or b.y) - (a[2] or a.y)
+			if math.abs(w - h) < 0.05 then
+				--- a 3x3 machine draws the marker one tile wide; larger ones up to 2.5 tiles, a 1x1 one a third of a tile
+				local size = math.max(1 / 3, math.min(2.5, math.ceil(w) / 3))
+				local offset = h / 2 - INSET - PLATE_HALF * size
+				local v = { always_draw = true, render_layer = "object" }
+				for direction, frame in pairs(MARKER_FRAME) do
+					local shift = ({ north = { 0, -offset }, east = { offset, 0 }, south = { 0, offset },
+						west = { -offset, 0 } })[direction]
+					v[direction .. "_animation"] = { filename = MARKER, width = 64, height = 64, x = 64 * frame,
+						frame_count = 1, scale = 0.5 * size, shift = shift }
+				end
+				gs.working_visualisations = gs.working_visualisations or {}
+				table.insert(gs.working_visualisations, v)
+				FORK_ROTATED_GRAPHICS.marked = FORK_ROTATED_GRAPHICS.marked + 1
+			end
+		end
+	end
+end
+log("FORK-ROTATED-GRAPHICS: " .. FORK_ROTATED_GRAPHICS.marked
+	.. " square machines that turn draw a front marker (issue #850)")
