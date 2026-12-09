@@ -781,6 +781,7 @@ FORK_UNLOCK_TREE = { prerequisites = {
 	["ev-energy-hatches"] = { "platinum" },   -- fine-platinum-wire
 	["ev-machines"] = { "nichrome-coils" },   -- nichrome-wire
 	["extreme-entity-crushers"] = { "ev-energy-hatches" },   -- ev-energy-hatch
+	["extruder"] = { "kanthal" },   -- kanthal-dust: Eglin steel dust for the MV Semifluid Generator's large Eglin steel gear (issue #852)
 	["fusion-reactor-mk1"] = { "advanced-smds" },   -- zpm-circuit
 	["fusion-plasmas-mk2"] = { "nuclear-fuel-rods" },   -- plutonium-239-dust (issue #375: the naquadah transmutation)
 	["fusion-plasmas-mk5"] = { "reach-the-everglades" },   -- tellurium-dust (issue #397: lead plasma)
@@ -827,7 +828,7 @@ FORK_UNLOCK_TREE = { prerequisites = {
 	["radar"] = { "circuit-assembler" },   -- brass-rod
 	["reach-the-moon"] = { "ore-drilling-plant-mk1", "bauxite-slurry-process" },   -- machine ore-drilling-plant-mk1 (issue #335: the Moon's twins); bauxite-slurry (issue #556: before through Oil Processing, whose HV Cracker needed it)
 	["rare-earth-processing"] = { "ore-washing" },   -- rare-earth
-	["rhodium-plated-palladium"] = { "iv-machines" },   -- machine iv-fluid-extractor
+	["rhodium-plated-palladium"] = { "iv-machines", "palladium" },   -- machine iv-fluid-extractor; palladium-dust (issue #852)
 	["rocket-fuel"] = { "implosion-compressor" },   -- ammonia
 	["rtm-alloy-coils"] = { "ruthenium", "tungsten" },   -- ruthenium-dust; tungsten-dust
 	["ruthenium"] = { "epoxy-processing" },   -- salt-water
@@ -990,15 +991,6 @@ FORK_UNLOCK_TREE_GAPS = {
 	["uiv-components:umv-circuit"] = FIELD_GENERATOR,
 	["umv-components:uxv-circuit"] = FIELD_GENERATOR,
 }
---- issue #849: with the startup setting gregtorio-continued-recycling-recipes off, 158's nugget maceration and the tiny
---- piles that only went round in their material (dust -> 9 tiny piles -> dust) are gone; the rule then sees the dust where
---- the loop had stood in for its producer. Only in that load (an entry that matches nothing fails)
-if settings.startup["gregtorio-continued-recycling-recipes"] and settings.startup["gregtorio-continued-recycling-recipes"].value == false then
-	local NO_LOOP = "issue #849: with the recycling setting off; Eglin steel dust and rhodium-plated palladium dust come with "
-		.. "their technology before the dust they take, which the tiny pile loop hid"
-	FORK_UNLOCK_TREE_GAPS["extruder:kanthal-dust"] = NO_LOOP
-	FORK_UNLOCK_TREE_GAPS["rhodium-plated-palladium:palladium-dust"] = NO_LOOP
-end
 
 --- issue #556: machines a technology unlocks before any recipe they can run, kept on purpose: "<technology>:<machine>" ->
 --- reason; devcheck fails for any other such machine and for an entry that matches nothing
