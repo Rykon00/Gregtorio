@@ -443,7 +443,14 @@
   - 200 material parts (issues #118 and #145: the item group "Material parts", one row per form, the materials inside a
     row by the tier of the technology that unlocks their ingot (its highest science pack), else of any part; items only,
     the recipes keep their machine rows; devcheck warns for a material with no tier; loads after 199 so the final
-    unlocks count).
+    unlocks count)
+  - 201 machine families (issue #853: the recipe categories of this mod's crafting machines grouped into families
+    without the tier (`lv-lathe-recipes` ... `uxv-lathe-recipes` -> `lathe`, `steam-macerator-recipes` -> `macerator`;
+    the categories that exist before this mod, `FORK_FOREIGN_CATEGORIES` of data.lua, are left out), each with its icon
+    entity (the machine named after its lowest category, else the lowest machine that takes it) and its name
+    `[gregtorio-machine-family]` in `locale/en/fork.cfg`, given to me-network's `ME_NETWORK.set_machine_family` for the
+    machine line of an encoded ME pattern when me-network has it (me-network issue 850); devcheck fails for a category of
+    this mod's machine in no family and for a family without its name or icon (section MACHINEFAMILY); loads last).
   The phase plan is in `docs/ROADMAP.md`. Runtime fork code lives in `scripts/` and is required from `control.lua`
   (`fork-molds.lua`, `fork-victory.lua`, `fork-power.lua`, `fork-space-elevator.lua` (#302), `fork-electric-mine.lua` (#342: a Miner or Ore Drilling Plant that replaces a mine
   keeps its vein, from 163's mod data `fork-electric-mine`; event driven, `storage.fork_electric_mine`), `fork-portals.lua` (#501: the Nether Portal sends whoever steps onto it to the Nether and back at 1:8, makes the Nether's surface at the first use and the exit portal; #502: the Twilight Portal the same at 1:1 to the Twilight Forest, whose daytime it freezes at dusk; #503: the End Portal to The End's main island (exit portal at the origin) and back to the portal one came through (`storage.fork_portals.came_from`), night frozen; `on_player_changed_position`, remote `fork-portals.travel`, `storage.fork_portals`), `fork-ender.lua` (#504: Ender Chests (linked-container, link_id = the three-colour code) and Ender Tanks (levelled per force and code every 20 ticks) share their contents across surfaces; the code panel is a relative GUI beside the window; `storage.fork_ender`, remote `fork-ender`), `fork-ore-veins.lua` (#497: a chart tag with the vein's name when the chunk of a map vein's centre is charted, `storage.fork_ore_veins`, event driven), `fork-steam-boilers.lua` (#446: the solar boilers of 101 stop at night; every 120 ticks, `storage.fork_solar_boilers`), `fork-ore-furnaces.lua` (#560: the remote `migrate` that rebuilds the ore machines of old saves as furnaces; no events, no state), and `fork-me-handover.lua`: the one-time hand-over of the ME

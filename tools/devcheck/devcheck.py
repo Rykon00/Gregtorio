@@ -954,6 +954,25 @@ def check_cutting_fluid(m, sec):
            f"(FORK_CUTTING_NO_FLUID)", problems
 
 
+def check_machine_families(sec, keys):
+    """Issue #853 (prototypes/201-fork-machine-families.lua): every recipe category of a crafting machine of this mod
+    (not hidden, not a category that existed before the mod) belongs to a machine family, so an encoded ME pattern can
+    name its machine without a tier (me-network's ME_NETWORK.set_machine_family); every family has an icon entity and
+    its name `gregtorio-machine-family.<family>` in an English locale file (section MACHINEFAMILY). Returns (info line,
+    problems)."""
+    if "MACHINEFAMILY" not in sec:
+        return "", ["no DEVCHECK-MACHINEFAMILY section in the log (checkmod/data-final-fixes.lua did not run)"]
+    rows = [r + [""] * (4 - len(r)) for r in sec["MACHINEFAMILY"]]
+    families = {r[1]: (r[2], [c for c in r[3].split(",") if c]) for r in rows if r[0] == "family"}
+    missing = sorted({(r[2], r[1]) for r in rows if r[0] == "missing"})
+    problems = [f"{c} (taken by {machine}): a recipe category of this mod's machine in no family" for c, machine in missing]
+    problems += [f"{f}: a machine family without its name gregtorio-machine-family.{f} (locale/en/fork.cfg)"
+                 for f in sorted(families) if f"gregtorio-machine-family.{f}" not in keys]
+    problems += [f"{f}: a machine family without an icon entity" for f, (icon, _) in sorted(families.items()) if not icon]
+    cats = sum(len(c) for _, c in families.values())
+    return f"{len(families)} machine families of {cats} recipe categories", problems
+
+
 def check_electric_mine(m, sec):
     """Issue #335 (prototypes/163-fork-electric-mine.lua): every recipe of the Manual Mine and the Dig Site has an electric
     twin for the Ore Drilling Plants (the same results, Drilling Fluid and, issues #341 and #346, mining pipes as
@@ -3430,6 +3449,9 @@ def check(a):
     lens_info, lenses = check_engraver_lenses(m, sec)
     print(f"\nlaser engraver lenses (issue #325): {lens_info}")
     report("laser engraver recipes without a lens (prototypes/155-fork-ore-chain.lua)", lenses)
+    fam_info, families = check_machine_families(sec, locale_keys())
+    print(f"\nmachine families of the ME pattern tooltip (issue #853): {fam_info}")
+    report("machine families (prototypes/201-fork-machine-families.lua)", families)
     cut_info, cut_dry = check_cutting_fluid(m, sec)
     print(f"\ncutting machine fluids (issue #848): {cut_info}")
     report("cutting machine recipes without a fluid (prototypes/100-fork-fixes.lua)", cut_dry)
@@ -3603,7 +3625,7 @@ def check(a):
     ok = not (files or [s for s in sprites if not s.startswith("(")] or uncraft or menu or required or unresearchable
               or new_drafts or fluid_problems or locked or one_pack or fluid_steps or table_only or me_recipes or me_tab
               or extractor_split or ore_mixes or ore_chain or ore_baths or ore_o34 or ore_hammer
-              or circuit_icons or pgm_dusts or qft_focus or recycling or quiet or unused_parts or blocks or names or gaps or tree or vanilla or lenses or cut_dry or mine_twins
+              or circuit_icons or pgm_dusts or qft_focus or recycling or quiet or unused_parts or blocks or names or gaps or tree or vanilla or lenses or cut_dry or families or mine_twins
               or unplaceable or pipe_inside or rot_bad or not_mirrored or turned_bad or tool_chain or stale_unlocks or removed_keys or trigger_only or spoiling or classic_veins or early
               or furnace or research_counts or nyi_icons or gtnh_icons or overclock or maint or ebf_heat or radiation
               or steam or steam_first or nugget or steam_rates or boiler_output or vein_doc or renames or gtnh_numbers or parts_recycling or part_routes or part_crafting or chemistry or metallurgy
