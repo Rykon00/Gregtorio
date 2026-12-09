@@ -753,6 +753,12 @@ end
 for _, r in pairs({ "cracker-controller", "hv-cracker" }) do
 	move_unlock(r, "bauxite-slurry-process", "oil-processing")
 end
+--- issue #852 (the maintainer's decision): upstream's Eglin steel dust takes kanthal dust, which Kanthal makes in the MV mixer,
+--- so Eglin steel and the MV Semifluid Generator, whose large Eglin steel gear is its only use before the Large Sifter, come
+--- with Stainless Steel (after Kanthal Coils and Extruder, before the Large Sifter) instead of Extruder, which stays as it was
+for _, r in pairs({ "eglin-steel-dust", "eglin-steel-ingot", "large-eglin-steel-gear", "mv-semifluid-generator" }) do
+	move_unlock(r, "extruder", "stainless-steel")
+end
 --- the producer's technology as a prerequisite, where the producer is in another branch of no higher science (the
 --- technology: its new prerequisites; the comment: what the technology's recipes take from them, "machine" for the machine
 --- of a recipe category). Applied here, so the unlocks of 155 and 158 (unlock_after) see them, and once more by
@@ -781,7 +787,6 @@ FORK_UNLOCK_TREE = { prerequisites = {
 	["ev-energy-hatches"] = { "platinum" },   -- fine-platinum-wire
 	["ev-machines"] = { "nichrome-coils" },   -- nichrome-wire
 	["extreme-entity-crushers"] = { "ev-energy-hatches" },   -- ev-energy-hatch
-	["extruder"] = { "kanthal" },   -- kanthal-dust: Eglin steel dust for the MV Semifluid Generator's large Eglin steel gear (issue #852)
 	["fusion-reactor-mk1"] = { "advanced-smds" },   -- zpm-circuit
 	["fusion-plasmas-mk2"] = { "nuclear-fuel-rods" },   -- plutonium-239-dust (issue #375: the naquadah transmutation)
 	["fusion-plasmas-mk5"] = { "reach-the-everglades" },   -- tellurium-dust (issue #397: lead plasma)
