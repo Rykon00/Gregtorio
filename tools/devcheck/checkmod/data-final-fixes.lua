@@ -413,6 +413,31 @@ local cf = {}
 for name, reason in pairs(FORK_CUTTING_NO_FLUID or {}) do cf[#cf + 1] = name .. "\t" .. reason end
 section("CUTNOFLUIDOK", cf)
 
+--- Issue #853: the machine families of the ME pattern tooltip (FORK_MACHINE_FAMILIES of
+--- prototypes/201-fork-machine-families.lua; absent in older versions): "family", id, icon entity, categories; and
+--- "missing", machine, category for a category of a crafting machine of this mod (not hidden, not one that existed before
+--- the mod) that is in no family
+local mf = {}
+if FORK_MACHINE_FAMILIES then
+	for id, f in pairs(FORK_MACHINE_FAMILIES.families) do
+		mf[#mf + 1] = "family\t" .. id .. "\t" .. (f.icon_entity or "") .. "\t" .. table.concat(f.categories, ",")
+	end
+	for _, t in pairs({ "assembling-machine", "furnace" }) do
+		for name, p in pairs(data.raw[t] or {}) do
+			local hidden = p.hidden
+			for _, flag in pairs(p.flags or {}) do if flag == "hidden" then hidden = true end end
+			if not FORK_FOREIGN_MACHINES[t .. "/" .. name] and not hidden then
+				for _, c in pairs(p.crafting_categories or {}) do
+					if not FORK_FOREIGN_CATEGORIES[c] and not FORK_MACHINE_FAMILIES.of[c] then
+						mf[#mf + 1] = "missing\t" .. name .. "\t" .. c
+					end
+				end
+			end
+		end
+	end
+end
+section("MACHINEFAMILY", mf)
+
 --- Issue #335: the Manual Mine and Dig Site recipes, their electric twins (FORK_ELECTRIC_MINE.twins in
 --- prototypes/163-fork-electric-mine.lua; issue #337: FORK_ELECTRIC_MINE.miner_twins of the miners) and the ones without
 --- a twin on purpose (FORK_ELECTRIC_MINE_EXCLUDED); one row per name: name, "manual" or "-", the twin or "-", the
