@@ -3755,6 +3755,9 @@ def desync(a):
     state = {}
 
     def session(sock):
+        # (the socket's timeout is the 5 s of its connection: in heavy mode a command is answered after several saved
+        # and loaded ticks, about 4.6 s on the runtime map, and a slower tick made the read time out, issue #850)
+        sock.settimeout(120)
         tick = lambda: rcon(sock, 2, "/silent-command rcon.print(game.tick)", 90).strip()
         tick()     # (the first Lua command only warns that it disables achievements)
         start = int(tick() or 0)
