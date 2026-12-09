@@ -359,7 +359,9 @@ for t, ps in pairs(data.raw) do
 		if cb and p.selection_box then
 			local a, b = cb[1] or cb.left_top, cb[2] or cb.right_bottom
 			local w, h = (b[1] or b.x) - (a[1] or a.x), (b[2] or b.y) - (a[2] or a.y)
-			if math.abs(w - h) > 0.05 then rg[#rg + 1] = t .. "\t" .. n .. "\t" .. tostring(per_direction(p, 0)) end
+			if math.abs(w - h) > 0.05 or t == "assembling-machine" or t == "furnace" then   -- (issue #850: square ones too)
+				rg[#rg + 1] = t .. "\t" .. n .. "\t" .. tostring(per_direction(p, 0))
+			end
 		end
 	end
 end
