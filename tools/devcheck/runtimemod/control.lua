@@ -169,6 +169,8 @@ end
 --- Drilling rig output (issue #809): an MV Fluid Drilling Rig fills a storage tank through a pipe on its south edge.
 --- Turned machines (issue #812): the Bricked Blast Furnace and the MV Electric Blast Furnace facing each direction cover
 --- 3 x 4 or 4 x 3 tiles, inserters at their four sides reach them and the tiles around them are free.
+--- Machine families (issue #858): encoded patterns of LV and MV Lathe recipes name "Lathe" with the LV Lathe's icon, those
+--- of Steam and LV Macerator recipes "Macerator" with the Steam Macerator's icon (me-network's remotes).
 --- Victory: when the other tests have reported, `victory` is researched by script and must win the game.
 
 local VICTORY_DEADLINE = 1450
@@ -1814,6 +1816,68 @@ function water_pump_test()
 	if not good then log("DEVCHECK-RUNTIME-FAIL water pump test: a Steam Water Pump built has the recipe " .. name
 		.. " (locked " .. tostring(e.valid and e.recipe_locked) .. ")") end
 	log("DEVCHECK-RUNTIME-WATERPUMP " .. (good and "ok" or "failed") .. " (" .. name .. ", locked)")
+end
+
+--- Machine families (issue #858, the in-game check of #853): an encoded crafting pattern of a recipe of the LV Lathe and one of
+--- the MV Lathe name one machine, the family Lathe ([gregtorio-machine-family] lathe) with the LV Lathe's icon, without a
+--- tier; a pattern of a Steam Macerator recipe and one of an LV Macerator recipe both name Macerator with the Steam Macerator's
+--- icon. Read through me-network's remotes: the machine groups of a recipe (pattern_machines) and the description of the
+--- pattern stack (pattern_stack_def), which is the tooltip's text. me-network before 0.7.9 has neither: the test says so.
+local MF_CASES = {
+	{ category = "lv-lathe-recipes", family = "lathe", icon = "lv-lathe" },
+	{ category = "mv-lathe-recipes", family = "lathe", icon = "lv-lathe" },
+	{ category = "steam-macerator-recipes", family = "macerator", icon = "steam-macerator" },
+	{ category = "lv-macerator-recipes", family = "macerator", icon = "steam-macerator" },
+}
+
+--- does the LocalisedString `ls` hold `want` (a key or a piece of a plain string) anywhere?
+local function mf_holds(ls, want)
+	if type(ls) == "string" then return ls:find(want, 1, true) ~= nil end
+	if type(ls) ~= "table" then return false end
+	for _, v in pairs(ls) do if mf_holds(v, want) then return true end end
+	return false
+end
+
+function machine_family_test()
+	if storage.machine_family or game.tick < 60 then return end
+	storage.machine_family = true
+	local AC = "gregtorio-me-autocraft"
+	if not (remote.interfaces[AC] and remote.interfaces[AC].pattern_machines and remote.interfaces[AC].pattern_stack_def) then
+		log("DEVCHECK-RUNTIME-FAIL machine family test: me-network has no pattern_machines (a version before 0.7.9)")
+		log("DEVCHECK-RUNTIME-MACHINEFAMILY failed (me-network before 0.7.9)")
+		return
+	end
+	local problems, info = {}, {}
+	for _, c in ipairs(MF_CASES) do
+		local names = {}
+		for rn, r in pairs(prototypes.recipe) do
+			if not r.hidden then
+				for _, cat in pairs(r.categories) do if cat == c.category then names[#names + 1] = rn break end end
+			end
+		end
+		table.sort(names)
+		local rn = names[1]
+		if not rn then
+			problems[#problems + 1] = c.category .. ": no recipe"
+		else
+			local groups = remote.call(AC, "pattern_machines", rn)
+			local key = "gregtorio-machine-family." .. c.family
+			local g = groups[1]
+			if #groups ~= 1 or g.entity ~= c.icon or not mf_holds(g.name, key) then
+				problems[#problems + 1] = rn .. " (" .. c.category .. "): machines " .. serpent.line(groups) .. ", expected one group "
+					.. key .. " with the icon " .. c.icon
+			end
+			local stack = remote.call(AC, "pattern_stack_def", { kind = "crafting", recipe = rn })
+			local d = stack and stack.custom_description
+			if not (mf_holds(d, "fork-me-pattern.tip-machine") and mf_holds(d, "[entity=" .. c.icon .. "] ") and mf_holds(d, key)) then
+				problems[#problems + 1] = rn .. ": the pattern's tooltip lacks the line Machine: [entity=" .. c.icon .. "] " .. key
+					.. " (" .. serpent.line(d) .. ")"
+			end
+			info[#info + 1] = rn .. " -> " .. c.family
+		end
+	end
+	for _, p in pairs(problems) do log("DEVCHECK-RUNTIME-FAIL machine family test: " .. p) end
+	log("DEVCHECK-RUNTIME-MACHINEFAMILY " .. (#problems == 0 and "ok" or "failed") .. " (" .. table.concat(info, "; ") .. ")")
 end
 
 --- Drilling rig output (issue #809): an MV Fluid Drilling Rig on Nauvis running its water recipe, facing north, with a row of
@@ -3829,6 +3893,7 @@ script.on_nth_tick(10, function()
 	torch_test()
 	maintenance_test()
 	water_pump_test()
+	machine_family_test()
 	rig_test()
 	turn_test()
 	ebf_heat_test()
