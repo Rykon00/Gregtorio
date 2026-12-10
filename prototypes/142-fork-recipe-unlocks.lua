@@ -753,6 +753,12 @@ end
 for _, r in pairs({ "cracker-controller", "hv-cracker" }) do
 	move_unlock(r, "bauxite-slurry-process", "oil-processing")
 end
+--- issue #852 (the maintainer's decision): upstream's Eglin steel dust takes kanthal dust, which Kanthal makes in the MV mixer,
+--- so Eglin steel and the MV Semifluid Generator, whose large Eglin steel gear is its only use before the Large Sifter, come
+--- with Stainless Steel (after Kanthal Coils and Extruder, before the Large Sifter) instead of Extruder, which stays as it was
+for _, r in pairs({ "eglin-steel-dust", "eglin-steel-ingot", "large-eglin-steel-gear", "mv-semifluid-generator" }) do
+	move_unlock(r, "extruder", "stainless-steel")
+end
 --- the producer's technology as a prerequisite, where the producer is in another branch of no higher science (the
 --- technology: its new prerequisites; the comment: what the technology's recipes take from them, "machine" for the machine
 --- of a recipe category). Applied here, so the unlocks of 155 and 158 (unlock_after) see them, and once more by
@@ -827,7 +833,7 @@ FORK_UNLOCK_TREE = { prerequisites = {
 	["radar"] = { "circuit-assembler" },   -- brass-rod
 	["reach-the-moon"] = { "ore-drilling-plant-mk1", "bauxite-slurry-process" },   -- machine ore-drilling-plant-mk1 (issue #335: the Moon's twins); bauxite-slurry (issue #556: before through Oil Processing, whose HV Cracker needed it)
 	["rare-earth-processing"] = { "ore-washing" },   -- rare-earth
-	["rhodium-plated-palladium"] = { "iv-machines" },   -- machine iv-fluid-extractor
+	["rhodium-plated-palladium"] = { "iv-machines", "palladium" },   -- machine iv-fluid-extractor; palladium-dust (issue #852)
 	["rocket-fuel"] = { "implosion-compressor" },   -- ammonia
 	["rtm-alloy-coils"] = { "ruthenium", "tungsten" },   -- ruthenium-dust; tungsten-dust
 	["ruthenium"] = { "epoxy-processing" },   -- salt-water

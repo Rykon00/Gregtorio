@@ -10,7 +10,10 @@
     `gt-torch`, a lamp with a void energy source, always on, walkable, from the recipes `torch` (coal) and
     `torch-from-charcoal` of the technology Torches (vanilla's `lamp`); vanilla's electric lamp keeps its name Lamp with
     the LV assembler recipe `small-lamp-lv-assembler` (Automation 2), placed lamps of old saves become torches
-    (`migrations/2026-10-24-issue-555-torch.json`); graphics from `tools/gen_icons.py --drawn`)
+    (`migrations/2026-10-24-issue-555-torch.json`); graphics from `tools/gen_icons.py --drawn`; issue #848: GT's cutting
+    machine always takes a fluid, so the upstream cutting recipes without one get GT's water variant (`CUTTING_WATER`; the
+    bolts of 03's `make_bolt` and of 158 take rod + water themselves); devcheck fails for a cutting machine recipe without
+    a fluid unless it is in the allow-list `FORK_CUTTING_NO_FLUID` with its reason, section `CUTNOFLUIDOK`)
   - 101 machines (issue #446: the steam age of GTNH, the high pressure machines, the steam furnace, the lava and solar
     boilers; issue #613: section 2m' the Steam Water Pumps (moisture-dependent recipe set by scripts/fork-steam-boilers.lua),
     bartworks' Simple Stirling Water Pump at the start, the offshore pump as GT's Basic Pump on LV power; issue #447: the steam macerator's copies of the LV macerator recipes without byproducts,
@@ -440,7 +443,14 @@
   - 200 material parts (issues #118 and #145: the item group "Material parts", one row per form, the materials inside a
     row by the tier of the technology that unlocks their ingot (its highest science pack), else of any part; items only,
     the recipes keep their machine rows; devcheck warns for a material with no tier; loads after 199 so the final
-    unlocks count).
+    unlocks count)
+  - 201 machine families (issue #853: the recipe categories of this mod's crafting machines grouped into families
+    without the tier (`lv-lathe-recipes` ... `uxv-lathe-recipes` -> `lathe`, `steam-macerator-recipes` -> `macerator`;
+    the categories that exist before this mod, `FORK_FOREIGN_CATEGORIES` of data.lua, are left out), each with its icon
+    entity (the machine named after its lowest category, else the lowest machine that takes it) and its name
+    `[gregtorio-machine-family]` in `locale/en/fork.cfg`, given to me-network's `ME_NETWORK.set_machine_family` for the
+    machine line of an encoded ME pattern when me-network has it (me-network issue 850); devcheck fails for a category of
+    this mod's machine in no family and for a family without its name or icon (section MACHINEFAMILY); loads last).
   The phase plan is in `docs/ROADMAP.md`. Runtime fork code lives in `scripts/` and is required from `control.lua`
   (`fork-molds.lua`, `fork-victory.lua`, `fork-power.lua`, `fork-space-elevator.lua` (#302), `fork-electric-mine.lua` (#342: a Miner or Ore Drilling Plant that replaces a mine
   keeps its vein, from 163's mod data `fork-electric-mine`; event driven, `storage.fork_electric_mine`), `fork-portals.lua` (#501: the Nether Portal sends whoever steps onto it to the Nether and back at 1:8, makes the Nether's surface at the first use and the exit portal; #502: the Twilight Portal the same at 1:1 to the Twilight Forest, whose daytime it freezes at dusk; #503: the End Portal to The End's main island (exit portal at the origin) and back to the portal one came through (`storage.fork_portals.came_from`), night frozen; `on_player_changed_position`, remote `fork-portals.travel`, `storage.fork_portals`), `fork-ender.lua` (#504: Ender Chests (linked-container, link_id = the three-colour code) and Ender Tanks (levelled per force and code every 20 ticks) share their contents across surfaces; the code panel is a relative GUI beside the window; `storage.fork_ender`, remote `fork-ender`), `fork-ore-veins.lua` (#497: a chart tag with the vein's name when the chunk of a map vein's centre is charted, `storage.fork_ore_veins`, event driven), `fork-steam-boilers.lua` (#446: the solar boilers of 101 stop at night; every 120 ticks, `storage.fork_solar_boilers`), `fork-ore-furnaces.lua` (#560: the remote `migrate` that rebuilds the ore machines of old saves as furnaces; no events, no state), and `fork-me-handover.lua`: the one-time hand-over of the ME
@@ -537,7 +547,16 @@
   (the mod data `fork-mold-recipes` and `fork-gtnh-raised` do not count), repeated to a fixed point, with its recipes,
   their unlock effects and the dust piles only those recipes made (`FORK-UNUSED-PART` in the log); devcheck fails for a
   part that is unused after the load (section UNUSEDPARTS); `migrate` loads a save with removed parts in a chest and in
-  its ME network (GONEPARTS of `migratemod/`). The GT tables of 158, 157 and 168 are written from the
+  its ME network (GONEPARTS of `migratemod/`). Issue #849: 158's `<metal>-nugget-maceration` is GT's recycling too
+  (`FORK_GT_PARTS.recycling`: hidden in Factoriopedia, its unlocks hidden by `FORK_GT_PARTS.quiet_recycling()` after
+  `FORK_UNUSED_PARTS.run()`; with the recycling setting off it goes unless `FORK_GT_PARTS.recycling_kept` names why it
+  stays: its tiny pile has another use or a rename target, or no other recipe makes its dust at its technology or
+  before); `FORK_UNUSED_PARTS.base_forms()` hides from Factoriopedia every nugget and small or tiny dust pile whose
+  producers take only its own material (or recycle) and whose consumers give only its own material, with the recipes
+  between them, and removes such a form that nothing makes, and with the setting off one that only goes round
+  (ingot -> nuggets -> ingot, dust -> tiny piles -> dust; `FORK-BASE-FORM` in the log, counts in devcheck's section
+  BASEFORMS; `migrate` checks the removal with GONEFORMS of `migratemod/`, with `--set
+  gregtorio-continued-recycling-recipes=false`). The GT tables of 158, 157 and 168 are written from the
   pruned load, so run `check --gtnh-routes --gtnh-crafting --gtnh-metallurgy --gtnh-chemistry --gtnh-recycling
   --gtnh-numbers --radioactive` after a change that makes a part used or unused.
 - Cheap research: the startup setting `gregtorio-continued-one-pack-research` (default off) makes every technology with

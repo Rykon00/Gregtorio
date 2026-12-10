@@ -652,8 +652,8 @@ function create_metal_parts(def)
 		create_item{
 			name = material .. "-bolt",
 			category = "lv-cutting-machine-recipes",
-			energy_required = speed * 2,
-			ingredients = {{type = "item", name = material .. "-rod", amount = 1}},
+			energy_required = speed * 4,
+			ingredients = {{type = "item", name = material .. "-rod", amount = 1}, {type = "fluid", name = "water", amount = 0.4}},   -- (issue #848: GT's water cut)
 			results = {{type = "item", name = material .. "-bolt", amount = 4}},
 			order = "a[bolt]"
 		}

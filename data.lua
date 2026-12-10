@@ -19,6 +19,9 @@ FORK_FOREIGN_MACHINES = {}
 for _, t in pairs({ "assembling-machine", "furnace" }) do
 	for name, _ in pairs(data.raw[t] or {}) do FORK_FOREIGN_MACHINES[t .. "/" .. name] = true end
 end
+--- Fork: issue #853: the recipe categories that exist before this mod; 201 leaves them out of the machine families
+FORK_FOREIGN_CATEGORIES = {}
+for name, _ in pairs(data.raw["recipe-category"] or {}) do FORK_FOREIGN_CATEGORIES[name] = true end
 
 require("prototypes.03-helper-functions-module")
 require("prototypes.04-item-groups-module")
@@ -196,3 +199,5 @@ require("prototypes.199-fork-finalize")
 --- issue #118 and #145: the material parts in rows by form, the materials by the technology of their ingot (after the final recipes
 --- and unlocks of 199)
 require("prototypes.200-fork-material-parts")
+--- issue #853: the machine families of the ME pattern tooltip (after every file that makes a machine)
+require("prototypes.201-fork-machine-families")

@@ -421,6 +421,11 @@ local RM_AT = { -30.5, Y + 30.5 }
 --- gone from both and the network works (me-network drops an item that no longer exists from its storage)
 local GONE_PARTS = { ["antimony-rod"] = 9, ["steel-item-casing"] = 4, ["double-thorium-plate"] = 3 }
 local GONE_AT = { RM_AT[1] + 6, RM_AT[2] + 4 }
+--- Issue #849: with the startup setting gregtorio-continued-recycling-recipes off, the nuggets and tiny dust piles that only
+--- go round in their own material are gone (prototypes/fork-unused-parts.lua, base_forms); the old save has some in a
+--- chest, which keeps its iron plates; with the setting on (the default) they stay
+local GONE_FORMS_OFF = { ["tiny-pile-of-aluminium-dust"] = 7, ["tiny-pile-of-brass-dust"] = 5 }
+local FORMS_AT = { RM_AT[1] + 9, RM_AT[2] + 4 }
 
 local function gone_parts()
 	local t = {}
@@ -448,6 +453,16 @@ local function setup_removed()
 		pc.insert{ name = "iron-plate", count = 5 }
 		for name, n in pairs(gone_parts()) do pc.insert{ name = name, count = n } end
 		storage.gone_parts = { chest = pc, names = gone_parts() }
+	end
+	local forms = {}
+	for name, n in pairs(GONE_FORMS_OFF) do
+		if prototypes.item[name] then forms[name] = n end
+	end
+	if next(forms) then
+		local fc = s.create_entity{ name = "iron-chest", position = FORMS_AT, force = "player" }
+		fc.insert{ name = "iron-plate", count = 5 }
+		for name, n in pairs(forms) do fc.insert{ name = name, count = n } end
+		storage.gone_forms = { chest = fc, names = forms }
 	end
 	local items = {}
 	for old, new in pairs(RM_ITEMS) do
@@ -798,6 +813,35 @@ end
 --- with prototypes/data/item-renames.lua), none under the old names, and a circuit interface built on it writes their signals
 --- (the crash of me-network #503 was the first write of one)
 ME_LENSES = { 7, 3 }
+--- issue #849: the base forms of the old save after the update (gone with the recycling setting off, kept with it on)
+local function check_gone_forms()
+	local st = storage.gone_forms
+	if not st then
+		log("DEVCHECK-MIGRATE-GONEFORMS skipped (none of the forms in this version)")
+		return
+	end
+	local setting = settings.startup["gregtorio-continued-recycling-recipes"]
+	local off = setting ~= nil and setting.value == false
+	local problems = {}
+	local c = st.chest
+	local plates, have = 0, {}
+	for _, it in pairs(c.valid and c.get_inventory(defines.inventory.chest).get_contents() or {}) do
+		if st.names[it.name] then have[it.name] = it.count end
+		if it.name == "iron-plate" then plates = plates + it.count end
+	end
+	if not c.valid or plates ~= 5 then problems[#problems + 1] = "the chest: " .. plates .. " of 5 iron plates" end
+	for name, n in pairs(st.names) do
+		if off and (prototypes.item[name] or have[name]) then
+			problems[#problems + 1] = name .. " still exists with the recycling setting off"
+		elseif not off and have[name] ~= n then
+			problems[#problems + 1] = name .. ": " .. tostring(have[name]) .. " of " .. n .. " with the recycling setting on"
+		end
+	end
+	for _, p in pairs(problems) do log("DEVCHECK-MIGRATE-FAIL gone forms: " .. p) end
+	log("DEVCHECK-MIGRATE-GONEFORMS " .. (#problems == 0 and "ok" or "failed") .. " (" .. table_size(st.names)
+		.. " nuggets and dust piles in a chest, recycling setting " .. (off and "off: gone" or "on: kept") .. ")")
+end
+
 local function check_gone_parts()
 	local st = storage.gone_parts
 	if not st then
@@ -2382,6 +2426,7 @@ script.on_nth_tick(30, function(event)
 	check_items()
 	check_me_lenses()
 	check_gone_parts()
+	check_gone_forms()
 	if storage.state ~= "ready" then
 		log("DEVCHECK-MIGRATE-FLUIDS " .. (storage.state == "skipped" and "skipped" or "failed (" .. tostring(storage.state) .. ")"))
 		return

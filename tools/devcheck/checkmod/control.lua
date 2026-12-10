@@ -195,8 +195,27 @@ end
 --- Issue #812: an entity of this mod whose collision box is not square turns its box when a player rotates it; when its
 --- graphics have one direction only, the picture then no longer covers the tiles it takes (the Bricked Blast Furnace,
 --- 3x4). Every such entity is placed here facing east; devcheck.py fails when it took the direction and the data stage
---- (section ROTATEGFX of data-final-fixes.lua) found no graphics per direction.
+--- (section ROTATEGFX of data-final-fixes.lua) found no graphics per direction. Issue #850: the square assembling machines
+--- and furnaces of this mod are placed too; one that turns needs its front marker (graphics per direction) as well.
 --- type, name, created by, width, height, not-rotatable flag, supports_direction, direction it took facing east
+--- recipe category -> a recipe of it that takes or gives a fluid (issue #850)
+local fluid_recipe
+local function fluid_recipes()
+	local out = {}
+	for name, r in pairs(prototypes.recipe) do
+		local fluid = false
+		for _, list in pairs({ r.ingredients or {}, r.products or {} }) do
+			for _, x in pairs(list) do if x.type == "fluid" then fluid = true end end
+		end
+		if fluid then
+			for k, v in pairs(r.categories or {}) do
+				local c = type(k) == "string" and k or (type(v) == "string" and v or v.name)
+				out[c] = out[c] or name
+			end
+		end
+	end
+	return out
+end
 local function rotate_rows()
 	local rows = {}
 	local surface = game.surfaces[1]
@@ -207,12 +226,25 @@ local function rotate_rows()
 		for _, m in pairs(h.changed or {}) do if m == "gregtorio-continued" then ours = true end end
 		local cb = p.collision_box
 		local w, ht = cb.right_bottom.x - cb.left_top.x, cb.right_bottom.y - cb.left_top.y
-		if ours and math.abs(w - ht) > 0.05 and w > 0 and ht > 0 then
+		--- issue #850: the square crafting machines too (they keep their picture and draw a front marker per direction)
+		local crafting = p.type == "assembling-machine" or p.type == "furnace"
+		if ours and (math.abs(w - ht) > 0.05 or crafting) and w > 0 and ht > 0 then
 			x = x + 40
 			local took = "not placed"
 			local ok, e = pcall(surface.create_entity, { name = name, position = { 100000 + x, 100000 }, force = "player",
 				direction = defines.direction.east, raise_built = false, create_build_effect_smoke = false })
 			if ok and e and e.valid then
+				--- (issue #850: a machine whose fluid boxes are off without a fluid recipe turns only with one; furnaces pick
+				--- their recipe and are left as placed)
+				if e.direction ~= defines.direction.east and p.type == "assembling-machine" then
+					fluid_recipe = fluid_recipe or fluid_recipes()
+					for c in pairs(p.crafting_categories or {}) do
+						if fluid_recipe[c] and pcall(e.set_recipe, fluid_recipe[c]) then
+							pcall(function() e.direction = defines.direction.east end)
+							break
+						end
+					end
+				end
 				took = tostring(e.direction)
 				e.destroy()
 			end
