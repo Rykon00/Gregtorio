@@ -1,4 +1,8 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.5.19
+  Changes:
+    - The ME Preservation Storage Cell of ME Network (its issue 854, for items that spoil) stays out of Gregtorio (issue #861): nothing spoils in Gregtorio (issue #602), so its technology is switched off and the cell cannot be made. It has a GT recipe in the MV Assembling Machine (a 16k storage component, a basic storage housing and 4 stainless steel plates) in case Gregtorio ever brings spoiling back.
+---------------------------------------------------------------------------------------------------
 Version: 0.5.18
 Date: 2026-12-10
   Balancing:
