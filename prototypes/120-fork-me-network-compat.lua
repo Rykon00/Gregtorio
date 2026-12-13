@@ -352,6 +352,31 @@ for _, c in ipairs(BIG_CELLS) do
 	}
 	data.raw.recipe[cell].auto_recycle = false
 end
+--- Issue #861 (me-network 0.7.10, its issue #854): the ME Preservation Storage Cell stores only items that spoil, counted by
+--- their freshness. Gregtorio has no such item (issue #602: GT New Horizons has no spoiling, the Gleba chain is deleted in
+--- data-final-fixes.lua and the UV science pack does not spoil; devcheck fails for a reachable item that spoils), so the cell
+--- would never hold anything. It gets the 16k cell's GT recipe (its component and housing in the MV assembler, with the
+--- stainless steel of the ME Network technology), so that it is a GT recipe should it ever be unlocked, and stays locked
+--- (FORK_RECIPES_LOCKED, 142); its technology is switched off. FORK_ME_TECHS_DISABLED (name -> reason) names the
+--- technologies of me-network that Gregtorio switches off on purpose: me-network's devcheck reports them instead of failing
+--- for a technology that cannot be researched. me-network before 0.7.10 has neither
+FORK_ME_TECHS_DISABLED = {}
+if data.raw["item-with-tags"]["me-preservation-storage-cell"] then
+	recipe_of{
+		name = "me-preservation-storage-cell",
+		category = "mv-assembling-machine-recipes",
+		item_row = true,
+		energy_required = 10,
+		ingredients = I{ "me-16k-storage-component", 1, "basic-storage-housing", 1, "stainless-steel-plate", 4 },
+	}
+	data.raw.recipe["me-preservation-storage-cell"].auto_recycle = false      -- a recycler would void the contents
+	local t = data.raw.technology["me-preservation-storage"]
+	if t then
+		t.enabled, t.hidden, t.effects = false, true, {}
+		FORK_ME_TECHS_DISABLED["me-preservation-storage"] = "unlocks only the ME Preservation Storage Cell, which stores items "
+			.. "that spoil; nothing in Gregtorio spoils (issue #602)"
+	end
+end
 --- issue #454: the Singularity cell, GTNH's Digital Singularity ME Storage Cell (SpaceAssemblerRecipes.java:425-433, the
 --- space assembler's module tier 1, UHV, 10 s). The recipe here is the base: issue #485 replaces it in 162 with GTNH's, in the
 --- Space Elevator Assembler Module (162 loads after the space elevator it needs)

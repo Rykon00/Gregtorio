@@ -1026,3 +1026,10 @@ FORK_RECIPES_LOCKED = {
 	--- source in it, which Gregtorio does not have (the vanilla armour and equipment technologies are disabled)
 	["me-wireless-module"] = "armour equipment; Gregtorio has no armour with an equipment grid (the Wireless ME Terminal item does the same)",
 }
+--- issue #861 (me-network 0.7.10, its issue #854): the ME Preservation Storage Cell stores items that spoil, and Gregtorio has
+--- none (issue #602: GT New Horizons has no spoiling; the Gleba chain is deleted, the UV science pack does not spoil). Its GT
+--- recipe is in 120, its technology is switched off there (FORK_ME_TECHS_DISABLED). Only when the loaded me-network has it
+if data.raw.recipe["me-preservation-storage-cell"] then
+	FORK_RECIPES_LOCKED["me-preservation-storage-cell"] = "stores items that spoil, and nothing in Gregtorio spoils (issue "
+		.. "#602); its technology is switched off (FORK_ME_TECHS_DISABLED)"
+end
