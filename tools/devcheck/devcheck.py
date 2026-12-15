@@ -883,7 +883,7 @@ RECYCLING = "gregtorio-continued-recycling-recipes"   # issue #844
 def check_overclocking(sec):
     """Issue #616 (prototypes/fork-gt-overclocking.lua, section OVERCLOCK): with the setting on, every electric crafting
     machine with a crafting speed of 2 or more draws its power times 2^floor(log2(speed)) (GT's 4x power per tier) and the
-    others are left; with it off, none is changed. Returns (info line, problems)."""
+    others are left (issue #864: a multiblock whose speed holds GT's parallels by its tier's speed, FORK_MACHINE_TIER_SPEED); with it off, none is changed. Returns (info line, problems)."""
     rows = sec.get("OVERCLOCK", [])
     if not rows:
         return "no section OVERCLOCK (older version)", []
@@ -891,10 +891,11 @@ def check_overclocking(sec):
     problems, changed = [], 0
     for r in rows[1:]:
         name, speed, factor = r[0], float(r[1]), float(r[2])
-        want = 2 ** math.floor(math.log2(speed) + 1e-9) if on and speed >= 2 else 1
+        tier = float(r[3]) if len(r) > 3 else speed   # issue #864: a parallel multiblock's tier speed
+        want = 2 ** math.floor(math.log2(tier) + 1e-9) if on and tier >= 2 else 1
         changed += factor != 1
         if abs(factor - want) > 1e-9:
-            problems.append(f"{name}: crafting speed {speed:g}, power factor {factor:g}, expected {want:g}")
+            problems.append(f"{name}: crafting speed {speed:g} (tier speed {tier:g}), power factor {factor:g}, expected {want:g}")
     return f"setting {'on' if on else 'off'}: {changed} of {len(rows) - 1} electric crafting machines draw more power", problems
 
 

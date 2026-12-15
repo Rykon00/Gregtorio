@@ -222,7 +222,8 @@ for name, reason in pairs(FORK_TRIGGER_ONLY_ITEMS or {}) do to[#to + 1] = name .
 section("TRIGGERONLYOK", to)
 
 --- Issue #616: the machines GT overclocking changed (prototypes/fork-gt-overclocking.lua) with their factor, and every
---- electric crafting machine with its crafting speed; the first row says whether the setting is on (absent in older versions)
+--- electric crafting machine with its crafting speed (and, issue #864, its tier's speed: a multiblock's crafting speed holds
+--- GT's parallels, FORK_MACHINE_TIER_SPEED); the first row says whether the setting is on (absent in older versions)
 local oc = {}
 if FORK_GT_OVERCLOCKING then
 	oc[1] = "setting\t" .. tostring(FORK_GT_OVERCLOCKING.on)
@@ -230,6 +231,7 @@ if FORK_GT_OVERCLOCKING then
 		for name, e in pairs(data.raw[t] or {}) do
 			if e.energy_source and e.energy_source.type == "electric" then
 				oc[#oc + 1] = name .. "\t" .. tostring(e.crafting_speed or 1) .. "\t" .. tostring(FORK_GT_OVERCLOCKING.changed[name] or 1)
+					.. "\t" .. tostring((FORK_MACHINE_TIER_SPEED or {})[name] or e.crafting_speed or 1)
 			end
 		end
 	end
