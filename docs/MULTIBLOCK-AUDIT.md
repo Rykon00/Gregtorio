@@ -183,7 +183,7 @@ Gregtorio has had GT's IV industrial multiblocks since upstream (`IV_MULTIBLOCKS
 section 4). Until 0.5.19 each was a flat `crafting_speed = 32`, twice an IV machine, while their descriptions promised
 several recipes at once. Since #864 each takes GT's parallels and speed bonus at IV (voltage tier 5) with its base
 structure and no upgrades (the lowest casing, magnet, sawblade, coil and laser hatch the structure takes; the machines that
-speed up while running at their running speed), by the rule of the Nuclear Salt Processing Plant: crafting speed =
+speed up while running at their starting values), by the rule of the Nuclear Salt Processing Plant: crafting speed =
 `IV_SPEED` x speed bonus x parallels, power = the IV machine's x parallels (GT's EU modifiers are left out). N parallels
 and N times the speed give the same throughput in Factorio, and Factorio 2.1 finishes more than one craft a tick (probed:
 2000 crafts in 60 ticks at speed 1000 and 0.5 s), so nothing is capped by the tick rate. With GT overclocking on they pay
@@ -197,7 +197,7 @@ GT5-Unofficial 1e285a77d4 unless named.
 | Industrial Material Press | MTEIndustrialBendingMachine (GT++'s old Material Press, split into it and MTEIndustrialFormingPress) | 6 per voltage tier: 30 | 6 | 180 |
 | Large Electric Compressor | compressor/MTEIndustrialCompressor | 2 per voltage tier: 10 | 2 | 20 |
 | Magnetic Flux Exhibitor | MTEIndustrialElectromagneticSeparator | iron magnet: 8 | 1.1 | 8.8 |
-| Fluid Shaper | MTEMassSolidifier | 10 per voltage tier: 50 | 1, up to 3 while running: 3 | 150 |
+| Fluid Shaper | MTEMassSolidifier | 10 per voltage tier: 50 | 1 at the start (up to 3 while running) | 50 |
 | Industrial Cutting Factory | MTEIndustrialCuttingMachine | tungsten titanium carbide sawblade, 2 per voltage tier: 10 | 2.5 | 25 |
 | Industrial Chemical Bath | MTEIndustrialChemicalBath | 4 per voltage tier: 20 | 5 | 100 |
 | Industrial Electrolyzer | MTEIndustrialElectrolyzer | 4 per voltage tier: 20 | 2.8 | 56 |
@@ -205,7 +205,7 @@ GT5-Unofficial 1e285a77d4 unless named.
 | Large Fluid Extractor | MTELargeFluidExtractor | 8 per solenoid tier, IV solenoids: 40 (MV 16, HV 24, EV 32) | 1.5 + 0.1 per coil tier above cupronickel: 1.5 | 60 (24, 36, 48) |
 | Hyper-Intensity Laser Engraver | MTEIndustrialLaserEngraver | cube root of the laser source's amps, IV 256 A: 6 | 3.5 | 21 |
 | Industrial Extrusion Machine | MTEIndustrialExtruder | 6 per voltage tier: 30 | 3.5 | 105 |
-| Industrial Centrifuge | MTEIndustrialCentrifuge | 4 to 8 per voltage tier with momentum: 40 | 2 to 3 with momentum: 3 | 120 |
+| Industrial Centrifuge | MTEIndustrialCentrifuge | 4 per voltage tier without momentum: 20 (up to 40) | 2 without momentum (up to 3) | 40 |
 | Industrial Mixing Machine | MTEIndustrialMixer | 8 per voltage tier: 40 | 1 + (item pipe casing tier + 1): 3 | 120 |
 | TurboCan Pro | MTEMultiCanner | 8 per voltage tier: 40 | 2 | 80 |
 | Zyngen | gtPlusPlus/.../processing/MTEIndustrialAlloySmelter | voltage tier x coil level (cupronickel 1): 5 | 1 + 0.05 per coil level: 1.05 | 5.25 |

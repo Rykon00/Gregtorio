@@ -2284,7 +2284,7 @@ for _, base in pairs(IV_UPGRADE_MACHINES) do fork_make_tier_machine(base, "ev", 
 ---    x the parallels (GT's EU/t of one recipe per parallel; the speed bonus shortens a run at the same EU/t). GT's numbers
 ---    of the base structure at IV (voltage tier 5), no upgrades: the lowest item pipe casing (tin, tier 1), pipe casing,
 ---    magnet, sawblade, coil (cupronickel) and laser source hatch (IV 256 A) the structure takes; machines that speed up
----    while running (centrifuge momentum, Mass Solidifier) at their running speed. GT's EU modifiers are left out.
+---    while running (centrifuge momentum, Mass Solidifier) at their starting values (the maintainer's decision on #866). GT's EU modifiers are left out.
 ---    Factorio 2.1 finishes more than one craft per tick (probed: 2000 crafts in 60 ticks at speed 1000 and 0.5 s), so
 ---    no speed here is capped by the tick rate. FORK_MACHINE_TIER_SPEED (machine -> its tier's speed) lets GT
 ---    overclocking (fork-gt-overclocking.lua) charge by the tier, not by the parallels.
@@ -2299,7 +2299,7 @@ local IV_MULTIBLOCKS = {
 	{ "iv-industrial-material-press",       "ev-bending-machine",  { "bending-machine-recipes" },  30, 6,    "MTEIndustrialBendingMachine (6 per voltage tier, 600 %; GT++'s old Material Press, now this and MTEIndustrialFormingPress)" },
 	{ "iv-large-electric-compressor",       "ev-compressor",       { "compressor-recipes" },       10, 2,    "compressor/MTEIndustrialCompressor (2 per voltage tier, 200 %)" },
 	{ "iv-magnetic-flux-exhibiter",         "ev-polarizer",        { "polarizer-recipes" },        8,  1.1,  "MTEIndustrialElectromagneticSeparator (iron magnet: 8, 110 %)" },
-	{ "iv-fluid-shaper",                    "ev-fluid-solidifier", { "fluid-solidifier-recipes" }, 50, 3,    "MTEMassSolidifier (10 per voltage tier, up to 300 % while running)" },
+	{ "iv-fluid-shaper",                    "ev-fluid-solidifier", { "fluid-solidifier-recipes" }, 50, 1,    "MTEMassSolidifier (10 per voltage tier, 100 % at the start, up to 300 % while running)" },
 	{ "iv-industrial-cutting-factory",      "ev-cutting-machine",  { "cutting-machine-recipes" },  10, 2.5,  "MTEIndustrialCuttingMachine (tungsten titanium carbide sawblade: 2 per voltage tier, 250 %)" },
 	{ "iv-chemical-bath-plant",             "ev-chemical-bath",    { "chemical-bath-recipes" },    20, 5,    "MTEIndustrialChemicalBath (4 per voltage tier, 500 %)" },
 	{ "iv-industrial-electrolyzer",         "ev-electrolyzer",     { "electrolyzer-recipes" },     20, 2.8,  "MTEIndustrialElectrolyzer (4 per voltage tier, 280 %)" },
@@ -2307,7 +2307,7 @@ local IV_MULTIBLOCKS = {
 	{ "iv-large-extractor",                 "ev-extractor",        { "extractor-recipes" },        40, 1.5,  "MTELargeFluidExtractor (8 per solenoid tier, IV solenoid; 150 % + 10 % per coil tier above cupronickel)" },
 	{ "iv-hyper-intensity-laser-engraver",  "ev-laser-engraver",   { "laser-engraver-recipes" },   6,  3.5,  "MTEIndustrialLaserEngraver (cube root of the laser source's amps, 256 A: 6; 350 %)" },
 	{ "iv-industrial-extrusion-machine",    "ev-extruder",         { "extruder-recipes" },         30, 3.5,  "MTEIndustrialExtruder (6 per voltage tier, 350 %)" },
-	{ "iv-industrial-centrifuge",           "ev-centrifuge",       { "centrifuge-recipes" },       40, 3,    "MTEIndustrialCentrifuge (4 to 8 per voltage tier, 200 % to 300 % with its momentum)" },
+	{ "iv-industrial-centrifuge",           "ev-centrifuge",       { "centrifuge-recipes" },       20, 2,    "MTEIndustrialCentrifuge (4 per voltage tier, 200 % without momentum; up to 8 and 300 % with it)" },
 	{ "iv-industrial-mixer",                "ev-mixer",            { "mixer-recipes" },            40, 3,    "MTEIndustrialMixer (8 per voltage tier, 100 % + 100 % per item pipe casing tier + 100 %)" },
 	{ "iv-turbocan-pro",                    "ev-canning-machine",  { "canning-machine-recipes" },  40, 2,    "MTEMultiCanner (8 per voltage tier, 200 %)" },
 	{ "iv-zyngen",                          "ev-alloy-smelter",    { "alloy-smelter-recipes" },    5,  1.05, "gtPlusPlus/xmod/gregtech/common/tileentities/machines/multi/processing/MTEIndustrialAlloySmelter (voltage tier x coil level, cupronickel 1; 100 % + 5 % per coil level)" },
