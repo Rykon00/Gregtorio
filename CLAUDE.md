@@ -32,7 +32,8 @@
     cannot run; old saves: the engine deletes a machine whose type changed, so the JSON migration makes them hidden
     `legacy-<name>` assemblers and `scripts/fork-ore-furnaces.lua` rebuilds them; issue #864: section 4's IV multiblocks (`IV_MULTIBLOCKS`) and the Large Sifter take GT's parallels x speed bonus
     at their tier as crafting speed and the parallels as power factor, GT class named per row; `FORK_MACHINE_TIER_SPEED`
-    names such a machine's tier speed for GT overclocking)
+    names such a machine's tier speed for GT overclocking; issue #867: their power is the IV machine of the family x the
+    parallels, `FORK_IV_MULTIBLOCKS` is devcheck's section IVMULTIBLOCK, which fails for a speed or power off that rule)
   - 102 resources
   - 103 QoL techs (re-gates the vanilla inserter, belt and worker robot techs of issue #29 onto Gregtorio techs, GT
     recipes for bulk/stack inserters and express/turbo belts)
