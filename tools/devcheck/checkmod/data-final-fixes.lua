@@ -238,6 +238,21 @@ if FORK_GT_OVERCLOCKING then
 end
 section("OVERCLOCK", oc)
 
+--- Issue #867: the IV industrial multiblocks of prototypes/101-fork-machines.lua section 4 (FORK_IV_MULTIBLOCKS) with their
+--- crafting speed, power, GT's parallels and speed bonus, the power of the IV machine of their family and the factor of
+--- GT overclocking
+local ivm = {}
+for name, d in pairs(FORK_IV_MULTIBLOCKS or {}) do
+	local e = data.raw["assembling-machine"][name] or data.raw["furnace"][name]
+	if e then
+		ivm[#ivm + 1] = table.concat({ name, tostring(e.crafting_speed), tostring(e.energy_usage), tostring(d.iv_power),
+			tostring(d.parallels), tostring(d.bonus), tostring(FORK_GT_OVERCLOCKING and FORK_GT_OVERCLOCKING.changed[name] or 1) }, "\t")
+	else
+		ivm[#ivm + 1] = name .. "\tmissing"
+	end
+end
+section("IVMULTIBLOCK", ivm)
+
 --- Issue #618: every crafting machine with whether it is a crafting multiblock (FORK_MAINTENANCE.multiblocks), whether it allows
 --- the module category maintenance and whether prototypes/fork-maintenance.lua listed it; the first row: the setting
 local mt = {}

@@ -2291,6 +2291,8 @@ for _, base in pairs(IV_UPGRADE_MACHINES) do fork_make_tier_machine(base, "ev", 
 --------------------------------------------------------------------------------
 
 FORK_MACHINE_TIER_SPEED = FORK_MACHINE_TIER_SPEED or {}
+--- issue #867: machine -> its parallels, speed bonus and the IV machine's power, devcheck's section IVMULTIBLOCK
+FORK_IV_MULTIBLOCKS = {}
 
 local IV_MULTIBLOCKS = {
 	-- item/entity                          source (fluid ports)   category family               parallels speed  GT class (GT5-Unofficial, src/main/java/gregtech/common/tileentities/machines/multi/ unless named)
@@ -2319,16 +2321,21 @@ for _, mb in pairs(IV_MULTIBLOCKS) do
 		local categories = {}
 		for _, fam in pairs(families) do add_unique(categories, tier_categories(fam, "iv")) end
 		local src = data.raw["assembling-machine"][source]
+		--- issue #867: the IV machine of the family (fork_make_tier_machine above: the EV machine's power x 2), not the EV
+		--- machine's x 4, which was twice an IV machine's
+		local iv = data.raw["assembling-machine"][(source:gsub("^ev%-", "iv-"))]
+		local iv_power = iv and iv.energy_usage or (src and scale_energy(src.energy_usage, 2)) or EU16_IV
 		clone_machine{
 			name = name, source = source, categories = categories,
 			crafting_speed = IV_SPEED * bonus * parallels,
-			energy_usage = scale_energy(src and scale_energy(src.energy_usage, 4) or EU16_IV, parallels),
+			energy_usage = scale_energy(iv_power, parallels),
 			fast_replaceable_group = "fr-" .. name,
 			icon = data.raw.item[name].icon,
 			sprite = { name, 1 },
 		}
 		set_place_result(name, name)
 		FORK_MACHINE_TIER_SPEED[name] = IV_SPEED
+		FORK_IV_MULTIBLOCKS[name] = { parallels = parallels, bonus = bonus, iv_power = iv_power }
 	else
 		log("FORK-MACHINE: missing IV multiblock item: " .. name)
 	end
