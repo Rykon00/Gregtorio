@@ -1,4 +1,17 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.5.20
+Date: 2026-12-17
+  Balancing:
+    - The 17 IV multiblocks (Industrial Maceration Stack, Industrial Wire Factory, Industrial Material Press, Large Electric Compressor, Magnetic Flux Exhibitor, Fluid Shaper, Industrial Cutting Factory, Industrial Chemical Bath, Industrial Electrolyzer, Industrial Precision Lathe, Large Fluid Extractor, Hyper-Intensity Laser Engraver, Industrial Extrusion Machine, Industrial Centrifuge, Industrial Mixing Machine, TurboCan Pro, Zyngen) work like GT New Horizons' parallels (issue #864, reported by Sunken). Their descriptions promised several recipes at once, but each was only twice as fast as an IV machine. Now each takes GT's parallels and speed bonus at IV with its base structure: N parallels at a speed bonus of S make it as fast as N x S IV machines, at the power of N IV machines. The Industrial Maceration Stack works like 16 IV macerators (10 parallels at 1.6 times the speed), the Industrial Material Press like 180 IV bending machines, the Industrial Mixing Machine like 120, the Industrial Centrifuge like 40 and the Fluid Shaper like 50 (GT's values at the start: no momentum, no speed-up), the Large Fluid Extractor like 60 IV fluid extractors (24, 36 and 48 with MV, HV and EV solenoids), the Zyngen like 5.25 IV alloy smelters (cupronickel coils). Every description names its numbers. They draw much more power: N times the power of the IV machine of their family (the Industrial Material Press 30 times an IV bending machine's, about 230 MW at full speed), so plan their energy hatches and generators for it.
+    - The Large Sifter works like GT New Horizons' (issue #864): 12 parallels at HV and 5 times the speed, so it is as fast as 60 HV sifting machines at 12 times their power (it was as fast as one).
+    - With GT overclocking on, these multiblocks and the Nuclear Salt Processing Plant pay the overclock of their tier, not of their parallels (an IV multiblock 16 times its power, as an IV machine).
+  Bugfixes:
+    - The MV, HV and EV Chemical Baths use the light MV hull like the other machines of their tiers, not the grey LV one (issue #865, reported by Sunken).
+    - The descriptions of the Industrial Material Press and the Magnetic Flux Exhibitor named recipes they do not run: they run the bending machine and the polarizer recipes.
+    - The Multi Smelter's description says what it does: 64 items of one kind in each run, in the time of one furnace recipe.
+  Info:
+    - Requires ME Network 0.7.11 (its autocrafting runs Bio Diesel and Glycerol in the large chemical reactors through a pattern provider and shares the crafts out evenly between two of them: issues 861 and 870 of ME Network).
+---------------------------------------------------------------------------------------------------
 Version: 0.5.19
 Date: 2026-12-13
   Changes:

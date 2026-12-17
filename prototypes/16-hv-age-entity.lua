@@ -534,7 +534,7 @@ create_item{
 
 
 --- HV CHEMICAL BATH
-make_electric_machine("hv-chemical-bath", "hv-chemical-bath", "lv-chemical-bath", { "lv-chemical-bath-recipes", "mv-chemical-bath-recipes", "hv-chemical-bath-recipes" }, "fr-chemical-bath", EU12_HV, 4, 3, 0.5, 3, 3, {
+make_electric_machine("hv-chemical-bath", "hv-chemical-bath", "mv-chemical-bath", { "lv-chemical-bath-recipes", "mv-chemical-bath-recipes", "hv-chemical-bath-recipes" }, "fr-chemical-bath", EU12_HV, 4, 3, 0.5, 3, 3, {
     fluid_port(-1, -1, "input", defines.direction.north),
     fluid_port( 1, -1, "input", defines.direction.north)  
 })

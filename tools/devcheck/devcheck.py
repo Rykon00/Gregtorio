@@ -880,10 +880,38 @@ RADIATION = "gregtorio-continued-radiation"   # issue #621
 RECYCLING = "gregtorio-continued-recycling-recipes"   # issue #844
 
 
+def energy_watts(text):
+    """a Factorio energy string ("5.12MW") in watts"""
+    m = re.fullmatch(r"([\d.]+(?:[eE][+-]?\d+)?)\s*([kMGT]?)W", text.strip())
+    return float(m.group(1)) * {"": 1, "k": 1e3, "M": 1e6, "G": 1e9, "T": 1e12}[m.group(2)] if m else None
+
+
+def check_iv_multiblocks(sec):
+    """Issue #867 (prototypes/101-fork-machines.lua section 4, section IVMULTIBLOCK): an IV industrial multiblock with N
+    parallels at a speed bonus of S crafts at IV_SPEED x S x N and draws the power of N IV machines of its family (times
+    the GT overclocking factor). Returns (info line, problems)."""
+    rows = sec.get("IVMULTIBLOCK", [])
+    if not rows:
+        return "no section IVMULTIBLOCK (older version)", []
+    problems = []
+    for r in rows:
+        if len(r) < 7:
+            problems.append(f"{r[0]}: no machine")
+            continue
+        name, speed, power, iv_power = r[0], float(r[1]), energy_watts(r[2]), energy_watts(r[3])
+        parallels, bonus, factor = float(r[4]), float(r[5]), float(r[6])
+        if abs(speed - 16 * bonus * parallels) > 1e-6 * speed:
+            problems.append(f"{name}: crafting speed {speed:g}, expected 16 x {bonus:g} x {parallels:g}")
+        if power is None or iv_power is None or abs(power - iv_power * parallels * factor) > 0.01 * power:
+            problems.append(f"{name}: power {r[2]}, expected {parallels:g} x the IV machine's {r[3]}"
+                            + (f" x {factor:g} (GT overclocking)" if factor != 1 else ""))
+    return f"{len(rows)} IV multiblocks", problems
+
+
 def check_overclocking(sec):
     """Issue #616 (prototypes/fork-gt-overclocking.lua, section OVERCLOCK): with the setting on, every electric crafting
     machine with a crafting speed of 2 or more draws its power times 2^floor(log2(speed)) (GT's 4x power per tier) and the
-    others are left; with it off, none is changed. Returns (info line, problems)."""
+    others are left (issue #864: a multiblock whose speed holds GT's parallels by its tier's speed, FORK_MACHINE_TIER_SPEED); with it off, none is changed. Returns (info line, problems)."""
     rows = sec.get("OVERCLOCK", [])
     if not rows:
         return "no section OVERCLOCK (older version)", []
@@ -891,10 +919,11 @@ def check_overclocking(sec):
     problems, changed = [], 0
     for r in rows[1:]:
         name, speed, factor = r[0], float(r[1]), float(r[2])
-        want = 2 ** math.floor(math.log2(speed) + 1e-9) if on and speed >= 2 else 1
+        tier = float(r[3]) if len(r) > 3 else speed   # issue #864: a parallel multiblock's tier speed
+        want = 2 ** math.floor(math.log2(tier) + 1e-9) if on and tier >= 2 else 1
         changed += factor != 1
         if abs(factor - want) > 1e-9:
-            problems.append(f"{name}: crafting speed {speed:g}, power factor {factor:g}, expected {want:g}")
+            problems.append(f"{name}: crafting speed {speed:g} (tier speed {tier:g}), power factor {factor:g}, expected {want:g}")
     return f"setting {'on' if on else 'off'}: {changed} of {len(rows) - 1} electric crafting machines draw more power", problems
 
 
@@ -3407,6 +3436,9 @@ def check(a):
     oc_info, overclock = check_overclocking(sec)
     print(f"\nGT overclocking (issue #616): {oc_info}")
     report("machines whose power does not follow the GT overclocking setting (prototypes/fork-gt-overclocking.lua)", overclock)
+    ivm_info, ivm = check_iv_multiblocks(sec)
+    print(f"\nIV multiblocks (issue #867): {ivm_info}")
+    report("IV multiblocks whose speed or power does not follow their parallels (prototypes/101-fork-machines.lua section 4)", ivm)
     heat_info, ebf_heat = check_ebf_heat(m, sec, getattr(a, "gtnh_heat", False))
     print(f"\nblast furnace heat (issue #620): {heat_info}")
     report("blast furnaces and recipes whose heat is missing or out of reach (prototypes/fork-ebf-heat.lua)", ebf_heat)
@@ -3627,7 +3659,7 @@ def check(a):
               or extractor_split or ore_mixes or ore_chain or ore_baths or ore_o34 or ore_hammer
               or circuit_icons or pgm_dusts or qft_focus or recycling or quiet or unused_parts or blocks or names or gaps or tree or vanilla or lenses or cut_dry or families or mine_twins
               or unplaceable or pipe_inside or rot_bad or not_mirrored or turned_bad or tool_chain or stale_unlocks or removed_keys or trigger_only or spoiling or classic_veins or early
-              or furnace or research_counts or nyi_icons or gtnh_icons or overclock or maint or ebf_heat or radiation
+              or furnace or research_counts or nyi_icons or gtnh_icons or overclock or ivm or maint or ebf_heat or radiation
               or steam or steam_first or nugget or steam_rates or boiler_output or vein_doc or renames or gtnh_numbers or parts_recycling or part_routes or part_crafting or chemistry or metallurgy
               or tick_clashes or png_trns)
     print("\nRESULT:", "OK" if ok else "PROBLEMS FOUND")

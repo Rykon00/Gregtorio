@@ -248,7 +248,9 @@ do
 	local m = clone_machine{
 		name = "hv-large-sifter", source = "ev-macerator", keep_fluids = false, size = { 5, 3 },
 		categories = tier_categories("sifter-recipes", "iv"),
-		crafting_speed = 4, energy_usage = EU16_HV,
+		--- issue #864: GT's Large Sifter (gregtech/common/tileentities/machines/multi/MTEIndustrialSifter.java): 4 parallels
+		--- per voltage tier, 500 % speed; at HV (tier 3) 12 parallels, so 60 HV sifting machines (section 4's rule)
+		crafting_speed = HV_SPEED * 5 * 12, energy_usage = scale_energy(EU16_HV, 12),
 		fast_replaceable_group = "fr-large-sifter",
 		icon = ICON_PATH .. "large-sifter.png",
 	}
@@ -261,6 +263,8 @@ do
 		}
 	end
 	set_place_result("hv-large-sifter", "hv-large-sifter")
+	FORK_MACHINE_TIER_SPEED = FORK_MACHINE_TIER_SPEED or {}
+	FORK_MACHINE_TIER_SPEED["hv-large-sifter"] = HV_SPEED
 end
 
 
@@ -2274,45 +2278,64 @@ for _, base in pairs(IV_UPGRADE_MACHINES) do fork_make_tier_machine(base, "ev", 
 
 --------------------------------------------------------------------------------
 --- 4) IV MULTIBLOCKS (GT++ industrial machines), items from 20-iv-age-entity.lua
----    Process all recipes of their machine family up to IV, twice as fast as IV.
+---    Process all recipes of their machine family up to IV. Issue #864: GT runs N recipes at once (parallels) at a speed
+---    bonus; in Factorio N parallels and N times the crafting speed give the same throughput, so (as the Nuclear Salt
+---    Processing Plant of 164) crafting speed = IV_SPEED x GT's speed bonus x GT's parallels at IV, power = the IV machine's
+---    x the parallels (GT's EU/t of one recipe per parallel; the speed bonus shortens a run at the same EU/t). GT's numbers
+---    of the base structure at IV (voltage tier 5), no upgrades: the lowest item pipe casing (tin, tier 1), pipe casing,
+---    magnet, sawblade, coil (cupronickel) and laser source hatch (IV 256 A) the structure takes; machines that speed up
+---    while running (centrifuge momentum, Mass Solidifier) at their starting values (the maintainer's decision on #866). GT's EU modifiers are left out.
+---    Factorio 2.1 finishes more than one craft per tick (probed: 2000 crafts in 60 ticks at speed 1000 and 0.5 s), so
+---    no speed here is capped by the tick rate. FORK_MACHINE_TIER_SPEED (machine -> its tier's speed) lets GT
+---    overclocking (fork-gt-overclocking.lua) charge by the tier, not by the parallels.
 --------------------------------------------------------------------------------
 
+FORK_MACHINE_TIER_SPEED = FORK_MACHINE_TIER_SPEED or {}
+--- issue #867: machine -> its parallels, speed bonus and the IV machine's power, devcheck's section IVMULTIBLOCK
+FORK_IV_MULTIBLOCKS = {}
+
 local IV_MULTIBLOCKS = {
-	-- item/entity                          source (fluid ports)   category family
-	{ "iv-industrial-maceration-stack",     "ev-macerator",        { "macerator-recipes" } },
-	{ "iv-industrial-wire-factory",         "ev-wiremill",         { "wiremill-recipes" } },
-	{ "iv-industrial-material-press",       "ev-bending-machine",  { "bending-machine-recipes" } },
-	{ "iv-large-electric-compressor",       "ev-compressor",       { "compressor-recipes" } },
-	{ "iv-magnetic-flux-exhibiter",         "ev-polarizer",        { "polarizer-recipes" } },
-	{ "iv-fluid-shaper",                    "ev-fluid-solidifier", { "fluid-solidifier-recipes" } },
-	{ "iv-industrial-cutting-factory",      "ev-cutting-machine",  { "cutting-machine-recipes" } },
-	{ "iv-chemical-bath-plant",             "ev-chemical-bath",    { "chemical-bath-recipes" } },
-	{ "iv-industrial-electrolyzer",         "ev-electrolyzer",     { "electrolyzer-recipes" } },
-	{ "iv-industrial-precision-lathe",      "ev-lathe",            { "lathe-recipes" } },
-	{ "iv-large-extractor",                 "ev-extractor",        { "extractor-recipes" } },
-	{ "iv-hyper-intensity-laser-engraver",  "ev-laser-engraver",   { "laser-engraver-recipes" } },
-	{ "iv-industrial-extrusion-machine",    "ev-extruder",         { "extruder-recipes" } },
-	{ "iv-industrial-centrifuge",           "ev-centrifuge",       { "centrifuge-recipes" } },
-	{ "iv-industrial-mixer",                "ev-mixer",            { "mixer-recipes" } },
-	{ "iv-turbocan-pro",                    "ev-canning-machine",  { "canning-machine-recipes" } },
-	{ "iv-zyngen",                          "ev-alloy-smelter",    { "alloy-smelter-recipes" } },
+	-- item/entity                          source (fluid ports)   category family               parallels speed  GT class (GT5-Unofficial, src/main/java/gregtech/common/tileentities/machines/multi/ unless named)
+	{ "iv-industrial-maceration-stack",     "ev-macerator",        { "macerator-recipes" },        10, 1.6,  "MTEIndustrialMacerator (2 per voltage tier, 160 %)" },
+	{ "iv-industrial-wire-factory",         "ev-wiremill",         { "wiremill-recipes" },         20, 1.5,  "MTEIndustrialWireMill (4 per voltage tier, 100 % + 50 % per item pipe casing tier)" },
+	{ "iv-industrial-material-press",       "ev-bending-machine",  { "bending-machine-recipes" },  30, 6,    "MTEIndustrialBendingMachine (6 per voltage tier, 600 %; GT++'s old Material Press, now this and MTEIndustrialFormingPress)" },
+	{ "iv-large-electric-compressor",       "ev-compressor",       { "compressor-recipes" },       10, 2,    "compressor/MTEIndustrialCompressor (2 per voltage tier, 200 %)" },
+	{ "iv-magnetic-flux-exhibiter",         "ev-polarizer",        { "polarizer-recipes" },        8,  1.1,  "MTEIndustrialElectromagneticSeparator (iron magnet: 8, 110 %)" },
+	{ "iv-fluid-shaper",                    "ev-fluid-solidifier", { "fluid-solidifier-recipes" }, 50, 1,    "MTEMassSolidifier (10 per voltage tier, 100 % at the start, up to 300 % while running)" },
+	{ "iv-industrial-cutting-factory",      "ev-cutting-machine",  { "cutting-machine-recipes" },  10, 2.5,  "MTEIndustrialCuttingMachine (tungsten titanium carbide sawblade: 2 per voltage tier, 250 %)" },
+	{ "iv-chemical-bath-plant",             "ev-chemical-bath",    { "chemical-bath-recipes" },    20, 5,    "MTEIndustrialChemicalBath (4 per voltage tier, 500 %)" },
+	{ "iv-industrial-electrolyzer",         "ev-electrolyzer",     { "electrolyzer-recipes" },     20, 2.8,  "MTEIndustrialElectrolyzer (4 per voltage tier, 280 %)" },
+	{ "iv-industrial-precision-lathe",      "ev-lathe",            { "lathe-recipes" },            8,  4,    "MTEMultiLathe (8 per pipe casing tier, 400 %)" },
+	{ "iv-large-extractor",                 "ev-extractor",        { "extractor-recipes" },        40, 1.5,  "MTELargeFluidExtractor (8 per solenoid tier, IV solenoid; 150 % + 10 % per coil tier above cupronickel)" },
+	{ "iv-hyper-intensity-laser-engraver",  "ev-laser-engraver",   { "laser-engraver-recipes" },   6,  3.5,  "MTEIndustrialLaserEngraver (cube root of the laser source's amps, 256 A: 6; 350 %)" },
+	{ "iv-industrial-extrusion-machine",    "ev-extruder",         { "extruder-recipes" },         30, 3.5,  "MTEIndustrialExtruder (6 per voltage tier, 350 %)" },
+	{ "iv-industrial-centrifuge",           "ev-centrifuge",       { "centrifuge-recipes" },       20, 2,    "MTEIndustrialCentrifuge (4 per voltage tier, 200 % without momentum; up to 8 and 300 % with it)" },
+	{ "iv-industrial-mixer",                "ev-mixer",            { "mixer-recipes" },            40, 3,    "MTEIndustrialMixer (8 per voltage tier, 100 % + 100 % per item pipe casing tier + 100 %)" },
+	{ "iv-turbocan-pro",                    "ev-canning-machine",  { "canning-machine-recipes" },  40, 2,    "MTEMultiCanner (8 per voltage tier, 200 %)" },
+	{ "iv-zyngen",                          "ev-alloy-smelter",    { "alloy-smelter-recipes" },    5,  1.05, "gtPlusPlus/xmod/gregtech/common/tileentities/machines/multi/processing/MTEIndustrialAlloySmelter (voltage tier x coil level, cupronickel 1; 100 % + 5 % per coil level)" },
 }
 
 for _, mb in pairs(IV_MULTIBLOCKS) do
-	local name, source, families = mb[1], mb[2], mb[3]
+	local name, source, families, parallels, bonus = mb[1], mb[2], mb[3], mb[4], mb[5]
 	if data.raw.item[name] then
 		local categories = {}
 		for _, fam in pairs(families) do add_unique(categories, tier_categories(fam, "iv")) end
 		local src = data.raw["assembling-machine"][source]
+		--- issue #867: the IV machine of the family (fork_make_tier_machine above: the EV machine's power x 2), not the EV
+		--- machine's x 4, which was twice an IV machine's
+		local iv = data.raw["assembling-machine"][(source:gsub("^ev%-", "iv-"))]
+		local iv_power = iv and iv.energy_usage or (src and scale_energy(src.energy_usage, 2)) or EU16_IV
 		clone_machine{
 			name = name, source = source, categories = categories,
-			crafting_speed = 32,
-			energy_usage = src and scale_energy(src.energy_usage, 4) or EU16_IV,
+			crafting_speed = IV_SPEED * bonus * parallels,
+			energy_usage = scale_energy(iv_power, parallels),
 			fast_replaceable_group = "fr-" .. name,
 			icon = data.raw.item[name].icon,
 			sprite = { name, 1 },
 		}
 		set_place_result(name, name)
+		FORK_MACHINE_TIER_SPEED[name] = IV_SPEED
+		FORK_IV_MULTIBLOCKS[name] = { parallels = parallels, bonus = bonus, iv_power = iv_power }
 	else
 		log("FORK-MACHINE: missing IV multiblock item: " .. name)
 	end

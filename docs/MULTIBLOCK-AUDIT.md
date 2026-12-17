@@ -177,6 +177,43 @@ Each runs the recipe map of a machine Gregtorio has: **leave**.
 | Large Scale Auto-Assembler (GT++ `MTEAutoCrafter`), Windmill (bartworks), Amazon Warehousing Depot (`MTEIndustrialPackager`) | assembler, macerator, packager | assembling machine, macerator; no packager (`docs/MACHINE-AUDIT.md`: nothing to pack) |
 | the steam multiblocks: Steam Grinder, Squasher, Presser, Fuser, Hearth, Separator, Blender, Purifier, Water Pump (`.../multi/steam/`) | macerator, compressor, hammer, alloy smelter, furnace, centrifuge, mixer, washer | the steam machines and furnaces; centrifuge, mixer and ore washer start at LV in Gregtorio (a design choice) |
 
+### The IV industrial multiblocks: GT's parallels (issue #864)
+
+Gregtorio has had GT's IV industrial multiblocks since upstream (`IV_MULTIBLOCKS`, `prototypes/101-fork-machines.lua`
+section 4). Until 0.5.19 each was a flat `crafting_speed = 32`, twice an IV machine, while their descriptions promised
+several recipes at once. Since #864 each takes GT's parallels and speed bonus at IV (voltage tier 5) with its base
+structure and no upgrades (the lowest casing, magnet, sawblade, coil and laser hatch the structure takes; the machines that
+speed up while running at their starting values), by the rule of the Nuclear Salt Processing Plant: crafting speed =
+`IV_SPEED` x speed bonus x parallels, power = the IV machine's x parallels (GT's EU modifiers are left out). N parallels
+and N times the speed give the same throughput in Factorio, and Factorio 2.1 finishes more than one craft a tick (probed:
+2000 crafts in 60 ticks at speed 1000 and 0.5 s), so nothing is capped by the tick rate. With GT overclocking on they pay
+their tier's overclock (`FORK_MACHINE_TIER_SPEED`). Classes in `gregtech/common/tileentities/machines/multi/` of
+GT5-Unofficial 1e285a77d4 unless named.
+
+| Gregtorio machine | GT class | Parallels at IV | Speed bonus | Works like this many IV machines |
+|---|---|---|---|---|
+| Industrial Maceration Stack | MTEIndustrialMacerator | 2 per voltage tier: 10 | 1.6 | 16 |
+| Industrial Wire Factory | MTEIndustrialWireMill | 4 per voltage tier: 20 | 1 + 0.5 per item pipe casing tier (tin): 1.5 | 30 |
+| Industrial Material Press | MTEIndustrialBendingMachine (GT++'s old Material Press, split into it and MTEIndustrialFormingPress) | 6 per voltage tier: 30 | 6 | 180 |
+| Large Electric Compressor | compressor/MTEIndustrialCompressor | 2 per voltage tier: 10 | 2 | 20 |
+| Magnetic Flux Exhibitor | MTEIndustrialElectromagneticSeparator | iron magnet: 8 | 1.1 | 8.8 |
+| Fluid Shaper | MTEMassSolidifier | 10 per voltage tier: 50 | 1 at the start (up to 3 while running) | 50 |
+| Industrial Cutting Factory | MTEIndustrialCuttingMachine | tungsten titanium carbide sawblade, 2 per voltage tier: 10 | 2.5 | 25 |
+| Industrial Chemical Bath | MTEIndustrialChemicalBath | 4 per voltage tier: 20 | 5 | 100 |
+| Industrial Electrolyzer | MTEIndustrialElectrolyzer | 4 per voltage tier: 20 | 2.8 | 56 |
+| Industrial Precision Lathe | MTEMultiLathe | 8 per pipe casing tier (tin): 8 | 4 | 32 |
+| Large Fluid Extractor | MTELargeFluidExtractor | 8 per solenoid tier, IV solenoids: 40 (MV 16, HV 24, EV 32) | 1.5 + 0.1 per coil tier above cupronickel: 1.5 | 60 (24, 36, 48) |
+| Hyper-Intensity Laser Engraver | MTEIndustrialLaserEngraver | cube root of the laser source's amps, IV 256 A: 6 | 3.5 | 21 |
+| Industrial Extrusion Machine | MTEIndustrialExtruder | 6 per voltage tier: 30 | 3.5 | 105 |
+| Industrial Centrifuge | MTEIndustrialCentrifuge | 4 per voltage tier without momentum: 20 (up to 40) | 2 without momentum (up to 3) | 40 |
+| Industrial Mixing Machine | MTEIndustrialMixer | 8 per voltage tier: 40 | 1 + (item pipe casing tier + 1): 3 | 120 |
+| TurboCan Pro | MTEMultiCanner | 8 per voltage tier: 40 | 2 | 80 |
+| Zyngen | gtPlusPlus/.../processing/MTEIndustrialAlloySmelter | voltage tier x coil level (cupronickel 1): 5 | 1 + 0.05 per coil level: 1.05 | 5.25 |
+| Large Sifter (HV) | MTEIndustrialSifter | 4 per voltage tier, at HV: 12 | 5 | 60 HV sifting machines |
+
+The Multi Smelter is left as it is: its own recipes smelt 64 items of one kind in the time of one furnace recipe
+(`155-fork-ore-chain.lua`, issue #207).
+
 ### The Industrial Coke Oven's own recipes (issue #367)
 
 Most of `industrialCokeOvenRecipes` is shared with the pyrolyse oven (`addTo(pyrolyseRecipes, industrialCokeOvenRecipes)`

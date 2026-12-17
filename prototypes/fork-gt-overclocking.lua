@@ -10,7 +10,9 @@
 --- speed of 2 or more (the tier's speed: MV 2, HV 4, ... MAX 8192) draws its power times 2^floor(log2(speed)), so its
 --- power quadruples per tier. Steam and burner machines, generators and the other entity types stay; so do the
 --- generators' outputs, which are sized for the perfect overclock (the setting makes every machine from MV up dearer:
---- an HV machine 4 times, an IV machine 16 times, a UV machine 128 times). Required from data-final-fixes.lua after every
+--- an HV machine 4 times, an IV machine 16 times, a UV machine 128 times). A multiblock whose crafting speed holds GT's
+--- parallels (issue #864: the IV industrial multiblocks, the Large Sifter, the Nuclear Salt Processing Plant) names its
+--- tier's speed in FORK_MACHINE_TIER_SPEED, and the factor is taken from that. Required from data-final-fixes.lua after every
 --- file that makes or changes a machine. FORK_GT_OVERCLOCKING.changed (machine -> factor) is devcheck's section
 --- OVERCLOCK.
 --------------------------------------------------------------------------------
@@ -28,7 +30,7 @@ end
 if FORK_GT_OVERCLOCKING.on then
 	for _, t in pairs({ "assembling-machine", "furnace" }) do
 		for name, e in pairs(data.raw[t] or {}) do
-			local speed = e.crafting_speed or 1
+			local speed = (FORK_MACHINE_TIER_SPEED or {})[name] or e.crafting_speed or 1
 			local w = watts(e.energy_usage)
 			if e.energy_source and e.energy_source.type == "electric" and speed >= 2 and w then
 				local factor = 2 ^ math.floor(math.log(speed, 2) + 1e-9)

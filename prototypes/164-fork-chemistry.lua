@@ -2269,6 +2269,7 @@ machine{
 	} },
 }
 data.raw["assembling-machine"][NSPP].crafting_categories = { "reactor-processing-unit-recipes", "cold-trap-recipes" }
+FORK_MACHINE_TIER_SPEED[NSPP] = IV_SPEED   -- (GT overclocking charges by the tier, not the parallels; issue #864)
 for _, r in pairs(RECIPES) do fork_add_unlock(SALTS, r) end
 
 
@@ -5643,7 +5644,10 @@ do
 		local e = table.deepcopy(large)
 		e.name = name
 		e.minable.result = name
+		--- GT's parallels are 8 per solenoid tier (issue #864: the IV one's speed and power are 40 parallels in 101)
 		e.crafting_speed = large.crafting_speed * SPEED_OF[t] / 5
+		e.energy_usage = string.format("%.6gMW", watts_of(large.energy_usage) * SPEED_OF[t] / 5 / 1e6)
+		FORK_MACHINE_TIER_SPEED[name] = FORK_MACHINE_TIER_SPEED["iv-large-extractor"]
 		e.next_upgrade = nil
 		e.localised_name = { "entity-name." .. name }
 		data:extend({ e })

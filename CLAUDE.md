@@ -30,7 +30,10 @@
     the fluid in it; devcheck fails for two recipes with the same inputs in a furnace machine's categories unless the
     group is in the allow-list `FORK_FURNACE_SAME_INPUTS` with the recipe that wins, and for a recipe there a furnace
     cannot run; old saves: the engine deletes a machine whose type changed, so the JSON migration makes them hidden
-    `legacy-<name>` assemblers and `scripts/fork-ore-furnaces.lua` rebuilds them)
+    `legacy-<name>` assemblers and `scripts/fork-ore-furnaces.lua` rebuilds them; issue #864: section 4's IV multiblocks (`IV_MULTIBLOCKS`) and the Large Sifter take GT's parallels x speed bonus
+    at their tier as crafting speed and the parallels as power factor, GT class named per row; `FORK_MACHINE_TIER_SPEED`
+    names such a machine's tier speed for GT overclocking; issue #867: their power is the IV machine of the family x the
+    parallels, `FORK_IV_MULTIBLOCKS` is devcheck's section IVMULTIBLOCK, which fails for a speed or power off that rule)
   - 102 resources
   - 103 QoL techs (re-gates the vanilla inserter, belt and worker robot techs of issue #29 onto Gregtorio techs, GT
     recipes for bulk/stack inserters and express/turbo belts)
@@ -594,7 +597,7 @@
 - GT overclocking (issue #616): the startup setting `gregtorio-continued-gt-overclocking` (default off) makes every
   electric assembling machine and furnace with a crafting speed of 2 or more draw its power times 2^floor(log2(speed)),
   so the power quadruples per tier (GT's overclock: a recipe costs twice its energy per tier above its own) instead of
-  doubling (`prototypes/fork-gt-overclocking.lua`, required from `data-final-fixes.lua` after the machines; section
+  doubling (issue #864: a multiblock in `FORK_MACHINE_TIER_SPEED` by its tier's speed, not its parallels) (`prototypes/fork-gt-overclocking.lua`, required from `data-final-fixes.lua` after the machines; section
   OVERCLOCK). `devcheck.py all` loads `check` and `runtime` once more with it on.
 - Blast furnace heat (issue #620, `prototypes/fork-ebf-heat.lua` in data-final-fixes before fork-maintenance,
   `scripts/fork-ebf-heat.lua`): the 12 heating coil blocks become `module`s (category `heating-coil`, same names) and
