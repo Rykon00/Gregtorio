@@ -205,6 +205,8 @@ local function tests_running()
 	check(storage.wireless and storage.wireless.done, "wireless")
 	check(storage.player_paths and storage.player_paths.done, "player paths")
 	check(storage.battery and storage.battery.done, "battery buffers")
+	check(storage.gencircuit and storage.gencircuit.done, "generator circuit")
+	check(storage.gencircuit2 and storage.gencircuit2.done, "generator circuit 2")
 	return running
 end
 
@@ -2772,6 +2774,806 @@ function ender_test()
 		tostring(bp["tagged-ender-chest"]), tostring(bp["tagged-ender-tank"]), tostring(bp["old-ender-chest"])))
 end
 
+--- Generator circuit connection (issue #871, scripts/fork-generator-circuit.lua), on a surface of its own:
+---   * every generator prototype gets a proxy when built, and a red wire from a constant combinator reaches it;
+---   * Enable if: an LV Combustion Generator under load with signal-A = 10 and the condition A > 50 is stopped ("Disabled
+---     by control behavior") and burns nothing, with A = 100 it burns fuel again; only the wired generators are polled;
+---   * Read fuel: the Basic Nuclear Reactor sends its fuel rods; an inserter wired to it with `rod < 1` puts in one rod,
+---     not a stack; a steam turbine sends its steam;
+---   * fork-power's fuel check: a fuel-checked generator stopped by its condition stays stopped when its fuel arrives
+---     (both reasons), and runs once the condition is true;
+---   * the panel (issue #651's stand-in) sets the condition; a settings paste copies it;
+---   * a blueprint carries the proxy, its wire and the settings tag; built again the copy has them; an upgrade (fast
+---     replace) keeps proxy, wire and settings; a removed generator takes its proxy along; a generator whose record and
+---     proxy are lost (a save from before) gets them back in on_configuration_changed.
+local GC_WAIT = { 90, 240, 420, 600 }
+local GC_COND_OFF = { first = { type = "virtual", name = "signal-A" }, comparator = ">", constant = 50 }
+
+local function gc_fuel_for(gen_name)
+	local cats = prototypes.entity[gen_name].burner_prototype.fuel_categories
+	local function has(t, c) return t[c] ~= nil or (function() for _, v in pairs(t) do if v == c then return true end end end)() end
+	for name, it in pairs(prototypes.item) do
+		for k, v in pairs(it.fuel_categories or {}) do
+			local c = type(k) == "string" and k or v
+			if has(cats, c) and not it.hidden then return name end
+		end
+	end
+	error("no fuel for " .. gen_name)
+end
+
+local function gc_wire(a, b)
+	local ca = a.get_wire_connector(defines.wire_connector_id.circuit_red, true)
+	return ca.connect_to(b.get_wire_connector(defines.wire_connector_id.circuit_red, true), false)
+end
+
+local function gc_cc(s, pos, count)
+	local cc = s.create_entity{ name = "constant-combinator", position = pos, force = "player" }
+	local sec = cc.get_or_create_control_behavior().add_section()
+	sec.set_slot(1, { value = { type = "virtual", name = "signal-A", quality = "normal" }, min = count })
+	return cc, sec
+end
+
+local function gc_load(s, x, y, watts)
+	local eei = s.create_entity{ name = "electric-energy-interface", position = { x, y }, force = "player" }
+	eei.power_production = 0
+	eei.power_usage = watts / 60
+	eei.electric_buffer_size = math.max(1e8, 2 * watts / 60)
+	s.create_entity{ name = "substation", position = { x + 3, y }, force = "player" }
+	return eei
+end
+
+function setup_gencircuit_test(_)
+	local fails, gc = {}, { problems = {} }
+	storage.gencircuit = gc
+	local ok, err = pcall(function()
+		local s = game.create_surface("devcheck-gencircuit")
+		s.request_to_generate_chunks({ 0, 0 }, 6)
+		s.force_generate_chunk_requests()
+		local tiles = {}
+		for x = -20, 180 do for y = -20, 160 do tiles[#tiles + 1] = { name = "landfill", position = { x, y } } end end
+		s.set_tiles(tiles)
+		for _, e in pairs(s.find_entities{ { -20, -20 }, { 180, 160 } }) do e.destroy() end
+		gc.s = s
+		local function problem(p) gc.problems[#gc.problems + 1] = p end
+		-- every generator prototype: built, a proxy, a wire reaches it
+		gc.step = "every generator prototype: built, a proxy, a wire reaches it"
+		local names, x, y = {}, 0, 100
+		for name, p in pairs(prototypes.get_entity_filtered{ { filter = "type", type = { "generator", "burner-generator" } } }) do
+			if not p.hidden and p.items_to_place_this and #p.items_to_place_this > 0 then names[#names + 1] = name end
+		end
+		table.sort(names)
+		gc.all, gc.wired_all = 0, 0
+		for _, name in ipairs(names) do
+			local g = s.create_entity{ name = name, position = { x, y }, force = "player", raise_built = true }
+			if not g then
+				problem("could not build " .. name)
+			else
+				gc.all = gc.all + 1
+				local proxy = remote.call("fork-generator-circuit", "proxy", g)
+				if not (proxy and proxy.valid) then
+					problem(name .. " has no circuit connection")
+				else
+					local cc = s.create_entity{ name = "constant-combinator", position = { proxy.position.x + 1.5, proxy.position.y + 1.5 },
+						force = "player" }
+					if gc_wire(cc, proxy) then gc.wired_all = gc.wired_all + 1 else problem("no red wire reaches " .. name) end
+				end
+			end
+			x = x + 14
+			if x > 170 then x = 0; y = y + 14 end
+		end
+		-- enable/disable: an LV Combustion Generator under load
+		gc.step = "enable/disable: an LV Combustion Generator under load"
+		local gen_name = "lv-combustion-generator"
+		local g = s.create_entity{ name = gen_name, position = { 0, 0 }, force = "player", raise_built = true }
+		local fuel = gc_fuel_for(gen_name)
+		g.insert{ name = fuel, count = 10 }
+		gc_load(s, 0, 6, prototypes.entity[gen_name].get_max_power_output() * 60)
+		local cc, sec = gc_cc(s, { 3, -3 }, 10)
+		gc_wire(cc, remote.call("fork-generator-circuit", "proxy", g))
+		remote.call("fork-generator-circuit", "set_settings", g, { enable = true, cond = GC_COND_OFF })
+		gc.gen, gc.fuel, gc.sec = g, fuel, sec
+		-- the panel through issue #651's stand-in: A > 50
+		gc.step = "the panel through issue #651's stand-in: A > 50"
+		local g2 = s.create_entity{ name = gen_name, position = { 10, 0 }, force = "player", raise_built = true }
+		local set = remote.call("fork-generator-circuit", "stand_in_panel", g2, 1100, {
+			{ "enable", "state", true }, { "first", "elem_value", { type = "virtual", name = "signal-A" } },
+			{ "comparator", "selected_index", 2 }, { "constant", "text", "50" }, { "read-fuel", "state", true } })
+		gc.panel = set and set.enable and set.read_fuel and set.cond.first and set.cond.first.name == "signal-A"
+			and set.cond.comparator == ">" and set.cond.constant == 50
+		-- a settings paste
+		gc.step = "a settings paste"
+		local g3 = s.create_entity{ name = gen_name, position = { 20, 0 }, force = "player", raise_built = true }
+		remote.call("fork-generator-circuit", "paste", g2, g3)
+		local pasted = remote.call("fork-generator-circuit", "settings", g3)
+		gc.paste = pasted and pasted.enable and pasted.cond.constant == 50
+		-- read fuel: the Basic Nuclear Reactor and an inserter that keeps one rod in it
+		gc.step = "read fuel: the Basic Nuclear Reactor and an inserter that keeps one rod in it"
+		local r = s.create_entity{ name = "basic-nuclear-reactor", position = { 40.5, 0.5 }, force = "player", raise_built = true }
+		local rod = gc_fuel_for("basic-nuclear-reactor")
+		remote.call("fork-generator-circuit", "set_settings", r, { read_fuel = true })
+		local chest = s.create_entity{ name = "wooden-chest", position = { 40.5, 3.5 }, force = "player" }
+		chest.insert{ name = rod, count = 10 }
+		local ins_name = prototypes.entity["inserter"] and "inserter" or "fast-inserter"
+		local ins
+		for _, dir in pairs({ defines.direction.north, defines.direction.south }) do
+			ins = s.create_entity{ name = ins_name, position = { 40.5, 2.5 }, direction = dir, force = "player" }
+			if ins.drop_position.y < ins.position.y then break end
+			ins.destroy()
+			ins = nil
+		end
+		local icb = ins.get_or_create_control_behavior()
+		icb.circuit_enable_disable = true
+		icb.circuit_condition = { first_signal = { type = "item", name = rod }, comparator = "<", constant = 1 }
+		gc_wire(ins, remote.call("fork-generator-circuit", "proxy", r))
+		local src = s.create_entity{ name = "electric-energy-interface", position = { 44, 6 }, force = "player" }
+		s.create_entity{ name = "substation", position = { 42, 4 }, force = "player" }
+		gc.reactor, gc.rod, gc.chest, gc.src = r, rod, chest, src
+		-- the fuel check: a fuel-checked fluid generator, empty, condition false; its fuel comes later
+		gc.step = "the fuel check: a fuel-checked fluid generator, empty, condition false; its fuel comes later"
+		local fp = prototypes.mod_data["fork-power"]
+		local fname, ffuel
+		for n, list in pairs(fp and fp.data.fuels or {}) do
+			if prototypes.entity[n] and list[1] then fname, ffuel = n, list[1] break end
+		end
+		gc.fcheck_name = fname
+		if fname then
+			local f = s.create_entity{ name = fname, position = { 80, 0 }, force = "player", raise_built = true }
+			local fcc, fsec = gc_cc(s, { 86, -6 }, 10)
+			gc_wire(fcc, remote.call("fork-generator-circuit", "proxy", f))
+			remote.call("fork-generator-circuit", "set_settings", f, { enable = true, cond = GC_COND_OFF })
+			gc_load(s, 80, 12, 1e9)
+			gc.fgen, gc.ffuel, gc.fsec = f, ffuel, fsec
+		end
+		-- read fuel of a steam turbine
+		gc.step = "read fuel of a steam turbine"
+		local turbine
+		for _, n in ipairs(names) do
+			if prototypes.entity[n].type == "generator" and n:find("steam") then turbine = n break end
+		end
+		if turbine then
+			local t = s.create_entity{ name = turbine, position = { 120, 0 }, force = "player", raise_built = true }
+			t.insert_fluid{ name = "steam", amount = 50, temperature = 165 }
+			local tcc = gc_cc(s, { 124, -4 }, 0)
+			gc_wire(tcc, remote.call("fork-generator-circuit", "proxy", t))
+			remote.call("fork-generator-circuit", "set_settings", t, { read_fuel = true })
+			gc.turbine = t
+			-- turned: the connection goes to the new corner of its box
+			gc.step = "turn"
+			if t.rotate() then remote.call("fork-generator-circuit", "turned", t) end
+			local tp, box = remote.call("fork-generator-circuit", "proxy", t), t.selection_box
+			gc.turned_inside = tp.position.x > box.left_top.x and tp.position.x < box.right_bottom.x
+				and tp.position.y > box.left_top.y and tp.position.y < box.right_bottom.y
+		end
+		-- blueprint, upgrade, removal, lost record
+		gc.step = "blueprint"
+		local b = s.create_entity{ name = gen_name, position = { 0, 40 }, force = "player", raise_built = true }
+		local bcc = gc_cc(s, { 3, 37 }, 10)
+		gc_wire(bcc, remote.call("fork-generator-circuit", "proxy", b))
+		remote.call("fork-generator-circuit", "set_settings", b, { enable = true, cond = GC_COND_OFF, read_power = true })
+		local inv = game.create_inventory(1)
+		inv.insert{ name = "blueprint", count = 1 }
+		local bp = inv[1]
+		local mapping = bp.create_blueprint{ surface = s, force = "player", area = { { -2, 36 }, { 5, 42 } } }
+		remote.call("fork-generator-circuit", "tag_blueprint", bp, mapping)
+		local ents = bp.get_blueprint_entities() or {}
+		gc.bp_proxy, gc.bp_tag = false, false
+		for _, be in pairs(ents) do
+			if be.name == "generator-circuit-connector" then gc.bp_proxy = true end
+			if be.name == gen_name and be.tags and be.tags.fork_generator_circuit then gc.bp_tag = true end
+		end
+		local ghosts = bp.build_blueprint{ surface = s, force = "player", position = { 1.5, 61 },
+			build_mode = defines.build_mode.forced, raise_built = true }
+		gc.bp_ghosts = #ghosts
+		for _, gh in pairs(ghosts) do
+			if gh.valid then gh.revive{ raise_revive = true } end
+		end
+		inv.destroy()
+		local copy = s.find_entities_filtered{ name = gen_name, area = { { -3, 55 }, { 6, 66 } } }[1]
+		gc.copy = copy
+		-- upgrade: the blueprint's original replaced by the next tier
+		gc.step = "upgrade: the blueprint's original replaced by the next tier"
+		local next_name = prototypes.entity[gen_name].next_upgrade and prototypes.entity[gen_name].next_upgrade.name
+		gc.old_proxy = remote.call("fork-generator-circuit", "proxy", b).unit_number
+		if next_name then
+			local up = s.create_entity{ name = next_name, position = b.position, force = "player", fast_replace = true,
+				spill = false, raise_built = true }
+			gc.upgraded = up
+		end
+		-- removal
+		gc.step = "removal"
+		local m = s.create_entity{ name = gen_name, position = { 40, 40 }, force = "player", raise_built = true }
+		gc.removed_proxy = remote.call("fork-generator-circuit", "proxy", m)
+		m.destroy{ raise_destroy = true }
+		-- a generator of an older save: no record, no proxy
+		gc.step = "a generator of an older save: no record, no proxy"
+		local o = s.create_entity{ name = gen_name, position = { 60, 40 }, force = "player", raise_built = true }
+		remote.call("fork-generator-circuit", "forget", o)
+		gc.lost_before = remote.call("fork-generator-circuit", "has_record", o)
+		remote.call("fork-generator-circuit", "configuration_changed")
+		gc.lost = o
+		gc.phase, gc.tick = 1, game.tick
+	end)
+	if not ok then fails[#fails + 1] = "generator circuit test (" .. tostring(gc.step) .. "): " .. tostring(err) end
+	return fails
+end
+
+local function gc_burn_state(g)
+	local b = g.burner
+	return g.get_fuel_inventory().get_item_count() .. "/" .. (b and b.remaining_burning_fuel or 0)
+end
+
+function gencircuit_test()
+	local gc = storage.gencircuit
+	if not gc or gc.done or not gc.tick then return end
+	local function expect(ok, what) if not ok then gc.problems[#gc.problems + 1] = what end end
+	local function status_key(e)
+		local cs = e.custom_status
+		return cs and type(cs.label) == "table" and cs.label[1] or tostring(cs and cs.label)
+	end
+	local dt = game.tick - gc.tick
+	if gc.phase == 1 and dt >= GC_WAIT[1] then
+		gc.phase = 2
+		expect(gc.panel, "the panel did not set the condition")
+		expect(gc.paste, "the settings paste did not copy the settings")
+		local g = gc.gen
+		expect(g.disabled_by_script, "the generator with A = 10 and A > 50 runs")
+		expect(status_key(g) == "entity-status.disabled-by-control-behavior", "its status is " .. tostring(status_key(g)))
+		gc.burn_at_stop = gc_burn_state(g)
+		-- read fuel
+		local r = gc.reactor
+		local inslot = r.get_fuel_inventory().get_item_count(gc.rod)
+		gc.reactor_slot = inslot
+		gc.chest_left = gc.chest.get_item_count(gc.rod)
+		local proxy = remote.call("fork-generator-circuit", "proxy", r)
+		--- (the network shows a write one tick later: the test reads what the proxy sends right after a look)
+		remote.call("fork-generator-circuit", "poll", r)
+		gc.reactor_signal = 0
+		for _, f in pairs(proxy.get_control_behavior().get_section(1).filters) do
+			if f.value and f.value.name == gc.rod then gc.reactor_signal = f.min end
+		end
+		expect(gc.reactor_signal == inslot, "the reactor sends " .. tostring(gc.reactor_signal) .. " rods, its slot holds " .. inslot)
+		if gc.turbine then
+			local tp = remote.call("fork-generator-circuit", "proxy", gc.turbine)
+			gc.steam_signal = tp.get_signal({ type = "fluid", name = "steam" }, defines.wire_connector_id.circuit_red)
+			expect((gc.steam_signal or 0) > 0, gc.turbine.name .. " sends " .. tostring(gc.steam_signal) .. " steam")
+		end
+		-- fuel check and circuit: both stop it; the fuel arrives now
+		if gc.fgen then
+			local f = gc.fgen
+			expect(f.disabled_by_script, gc.fcheck_name .. " without fuel and with a false condition runs")
+			local got = f.insert_fluid{ name = gc.ffuel, amount = 100 }
+			expect(got > 0, gc.fcheck_name .. " takes no " .. gc.ffuel)
+		end
+		-- blueprint, upgrade, removal, lost record
+		expect(gc.turned_inside ~= false, "the turned turbine's circuit connection is outside its box")
+		expect(gc.bp_proxy, "the blueprint has no circuit connection")
+		expect(gc.bp_tag, "the blueprint's generator has no settings tag")
+		local copy = gc.copy
+		expect(copy and copy.valid, "no generator was built from the blueprint")
+		if copy and copy.valid then
+			local cs = remote.call("fork-generator-circuit", "settings", copy)
+			expect(cs and cs.enable and cs.read_power and cs.cond.constant == 50, "the copy's settings are " .. serpent.line(cs))
+			local st = remote.call("fork-generator-circuit", "poll", copy)
+			expect(st and st.wired, "the copy's circuit connection has no wire")
+			expect(copy.disabled_by_script, "the copy with A = 10 and A > 50 runs")
+		end
+		local up = gc.upgraded
+		expect(up and up.valid, "no upgraded generator")
+		if up and up.valid then
+			local p = remote.call("fork-generator-circuit", "proxy", up)
+			expect(p and p.unit_number == gc.old_proxy, "the upgrade has another circuit connection")
+			local st = remote.call("fork-generator-circuit", "poll", up)
+			expect(st and st.wired, "the upgrade's circuit connection lost its wire")
+			local us = remote.call("fork-generator-circuit", "settings", up)
+			expect(us and us.enable and us.read_power, "the upgrade lost its settings: " .. serpent.line(us))
+			expect(up.disabled_by_script, "the upgrade with A = 10 and A > 50 runs")
+		end
+		expect(not (gc.removed_proxy and gc.removed_proxy.valid), "a removed generator left its circuit connection")
+		expect(not gc.lost_before, "the forgotten generator still has a record")
+		local lp = remote.call("fork-generator-circuit", "proxy", gc.lost)
+		expect(lp and lp.valid, "a generator of an older save got no circuit connection")
+		local c = remote.call("fork-generator-circuit", "counts")
+		gc.counts = c
+		expect(c.orphans == 0, c.orphans .. " circuit connections wait for a generator")
+	elseif gc.phase == 2 and dt >= GC_WAIT[2] then
+		gc.phase = 3
+		local g = gc.gen
+		gc.burn_stopped = gc_burn_state(g)
+		expect(gc.burn_stopped == gc.burn_at_stop, "the stopped generator burnt fuel: " .. gc.burn_at_stop .. " -> " .. gc.burn_stopped)
+		gc.sec.set_slot(1, { value = { type = "virtual", name = "signal-A", quality = "normal" }, min = 100 })
+		remote.call("fork-generator-circuit", "set_settings", g, { enable = true, cond = GC_COND_OFF, read_power = true })
+		if gc.fgen then
+			local f = gc.fgen
+			expect(f.disabled_by_script, gc.fcheck_name .. " runs on its fuel though its condition is false")
+			expect(status_key(f) == "entity-status.disabled-by-control-behavior", gc.fcheck_name .. " shows "
+				.. tostring(status_key(f)))
+			gc.fsec.set_slot(1, { value = { type = "virtual", name = "signal-A", quality = "normal" }, min = 100 })
+		end
+	elseif gc.phase == 3 and dt >= GC_WAIT[3] then
+		gc.phase = 4
+		local g = gc.gen
+		expect(not g.disabled_by_script, "the generator with A = 100 and A > 50 is stopped")
+		gc.burn_running = gc_burn_state(g)
+		expect(gc.burn_running ~= gc.burn_stopped, "the running generator burnt nothing: " .. gc.burn_running)
+		-- read power output: signal-P in kW, at most the generator's maximum
+		gc.kw = 0
+		for _, f in pairs(remote.call("fork-generator-circuit", "proxy", g).get_control_behavior().get_section(1).filters) do
+			if f.value and f.value.name == "signal-P" then gc.kw = f.min end
+		end
+		local max_kw = g.prototype.get_max_power_output() * 60 / 1000
+		gc.max_kw = max_kw
+		expect(gc.kw > 0 and gc.kw <= max_kw * 1.01 + 1, "the running generator sends " .. gc.kw .. " kW, its maximum is "
+			.. max_kw .. " kW")
+		if gc.fgen then
+			expect(not gc.fgen.disabled_by_script, gc.fcheck_name .. " with fuel and a true condition is stopped ("
+				.. tostring(status_key(gc.fgen)) .. ")")
+		end
+	elseif gc.phase == 4 and dt >= GC_WAIT[4] then
+		gc.done = true
+		local r = gc.reactor
+		local inslot = r.get_fuel_inventory().get_item_count(gc.rod)
+		expect(inslot == 1, "after " .. dt .. " ticks the reactor holds " .. inslot .. " rods, not 1")
+		local c = gc.counts or {}
+		for _, p in pairs(gc.problems) do log("DEVCHECK-RUNTIME-FAIL generator circuit test: " .. p) end
+		log("DEVCHECK-RUNTIME-GENCIRCUIT " .. (#gc.problems == 0 and "ok" or "failed") .. string.format(" (%d of %d "
+			.. "generators wired; stopped by A > 50, fuel %s kept, burnt on to %s, %s of %s kW sent; reactor %d rod in the slot, signal %s; "
+			.. "steam signal %s; %s stopped by circuit and fuel check, runs with both met; panel %s, paste %s; blueprint "
+			.. "%d ghosts; upgrade kept the connection; %d records, %d wired)", gc.wired_all, gc.all, tostring(gc.burn_at_stop),
+			tostring(gc.burn_running), tostring(gc.kw), tostring(gc.max_kw), inslot, tostring(gc.reactor_signal), tostring(gc.steam_signal),
+			tostring(gc.fcheck_name), tostring(gc.panel), tostring(gc.paste), gc.bp_ghosts or 0, c.gens or 0, c.wired or 0))
+	end
+end
+
+--- Task-Ingame #872 (issue #871): what GENCIRCUIT leaves, on a surface of its own (no new local of this chunk: the helpers above).
+---   * every generator prototype: its circuit connection exactly at the bottom right corner of its selection box (half a tile in),
+---     inside the box, one per generator; the window gets one panel per window type it may be (entity_with_energy_source_gui,
+---     generic_on_off_entity_gui), each anchored to the right of that type and filtered to the generator's name; every generator
+---     allows copy and paste (the game raises the settings paste only then);
+---   * every upgrade (next_upgrade) of a wired generator with settings, as a fast replace: the same connection, its wire and its
+---     settings;
+---   * blueprints: pasted over the wired original (no second connection, the wire kept); a player's paste with the generator in
+---     the inventory (the generator built first with its tags, then the paste over it: one connection, wired to the combinator,
+---     the settings of the blueprint); cut and paste (the original removed with its connection, the copy wired with the settings);
+---   * mining the connection with a full inventory: the generator stays with its settings and its connection comes back within
+---     WIRE_TICKS (2 s); with room the generator is mined and no connection is left;
+---   * a turned and a mirrored steam turbine (not square): the connection at the new corner with its wire;
+---   * the use case from Discord: a backup generator enabled by `A < 30` from an accumulator (charge in A): stopped at a full
+---     accumulator, running at an empty one;
+---   * read fuel with a fast and a bulk inserter (`fuel < 1`): the fast inserter keeps one rod; the bulk one puts in its hand
+---     (as a vanilla burner would get), with a hand size override of 1 one rod;
+---   * read power of a steam turbine at a steady load: the signal is the turbine's energy_generated_last_tick in kW.
+local GC2_STEAM_T = 165
+
+function setup_gencircuit2_test(_)
+	local fails, gc = {}, { problems = {}, notes = {} }
+	storage.gencircuit2 = gc
+	local R = "fork-generator-circuit"
+	local function problem(p) gc.problems[#gc.problems + 1] = p end
+	local ok, err = pcall(function()
+		local s = game.create_surface("devcheck-gencircuit2")
+		s.request_to_generate_chunks({ 0, 0 }, 7)
+		s.force_generate_chunk_requests()
+		local tiles = {}
+		for x = -20, 220 do for y = -20, 200 do tiles[#tiles + 1] = { name = "landfill", position = { x, y } } end end
+		s.set_tiles(tiles)
+		for _, e in pairs(s.find_entities{ { -20, -20 }, { 220, 200 } }) do e.destroy() end
+		gc.s = s
+		local function proxies_in(e)
+			return s.find_entities_filtered{ name = "generator-circuit-connector", area = e.selection_box }
+		end
+		local function wired(p)
+			local c = p and p.valid and p.get_wire_connector(defines.wire_connector_id.circuit_red, false)
+			return c ~= nil and c.connection_count > 0
+		end
+		gc.proxies_in, gc.wired = nil, nil
+		--- every generator prototype: the corner, one connection, the panel anchors, copy and paste
+		gc.step = "corner"
+		local names = {}
+		for name, p in pairs(prototypes.get_entity_filtered{ { filter = "type", type = { "generator", "burner-generator" } } }) do
+			if not p.hidden and p.items_to_place_this and #p.items_to_place_this > 0 then names[#names + 1] = name end
+		end
+		table.sort(names)
+		gc.names = #names
+		local x, y = 0, 120
+		for _, name in ipairs(names) do
+			local g = s.create_entity{ name = name, position = { x, y }, force = "player", raise_built = true }
+			if g then
+				local p = remote.call(R, "proxy", g)
+				local b = g.selection_box
+				if not (p and p.valid) then
+					problem(name .. " has no circuit connection")
+				else
+					local want = { x = b.right_bottom.x - 0.5, y = b.right_bottom.y - 0.5 }
+					if math.abs(p.position.x - want.x) > 0.01 or math.abs(p.position.y - want.y) > 0.01 then
+						problem(name .. ": the connection is at " .. serpent.line(p.position) .. ", not the corner " .. serpent.line(want))
+					end
+					local pb = p.selection_box
+					if pb.left_top.x < b.left_top.x - 1e-6 or pb.left_top.y < b.left_top.y - 1e-6 or pb.right_bottom.x > b.right_bottom.x + 1e-6
+						or pb.right_bottom.y > b.right_bottom.y + 1e-6 then
+						problem(name .. ": the connection's box reaches out of the generator's")
+					end
+					if #proxies_in(g) ~= 1 then problem(name .. ": " .. #proxies_in(g) .. " connections in its box") end
+				end
+				if not prototypes.entity[name].allow_copy_paste then problem(name .. " does not allow copy and paste") end
+				local anchors = remote.call(R, "panel_anchors", g, 1201) or {}
+				local types = {}
+				for _, a in pairs(anchors) do
+					if a.name ~= name or a.position ~= defines.relative_gui_position.right then
+						problem(name .. ": a panel anchor " .. serpent.line(a))
+					end
+					types[a.gui] = (types[a.gui] or 0) + 1
+				end
+				if #anchors ~= 2 or types[defines.relative_gui_type.entity_with_energy_source_gui] ~= 1
+					or types[defines.relative_gui_type.generic_on_off_entity_gui] ~= 1 then
+					problem(name .. ": the panel anchors " .. serpent.line(anchors))
+				end
+				--- issue #875: a generator without a window of its own gets the panel as a window (a click on the connection
+				--- or on the generator); one with a window opens it, the panel beside it
+				local own = prototypes.entity[name].type ~= "generator"
+				--- without a wire no panel (as beside a window); then a constant combinator wired to the connection
+				local cc
+				local px = remote.call(R, "proxy", g)
+				if not own and px and px.valid then
+					for _, via in ipairs({ "proxy", "click" }) do
+						local w = remote.call(R, "stand_in_window", g, 1202, via, {}) or {}
+						if w.window then problem(name .. " (" .. via .. "): a window without a wire") end
+					end
+					cc = s.create_entity{ name = "constant-combinator", position = { px.position.x + 1.5, px.position.y + 1.5 }, force = "player" }
+					if not (cc and px.get_wire_connector(defines.wire_connector_id.circuit_red, true)
+						.connect_to(cc.get_wire_connector(defines.wire_connector_id.circuit_red, true), false)) then
+						problem(name .. ": could not wire the connection")
+					end
+				end
+				for _, via in ipairs({ "proxy", "click" }) do
+					local w = remote.call(R, "stand_in_window", g, 1202, via, { { "read-fuel", "state", true } }) or {}
+					if own then
+						if w.window or (via == "proxy" and not w.entity) then
+							problem(name .. " (" .. via .. "): " .. serpent.line({ window = w.window, entity = w.entity }))
+						end
+					elseif not (w.window and w.opened and w.relative == 0 and w.s and w.s.read_fuel == true) then
+						problem(name .. " (" .. via .. "): no window of its own " .. serpent.line({ w.window, w.opened, w.relative,
+							w.s and w.s.read_fuel }))
+					else
+						gc.windows = (gc.windows or 0) + 1
+						remote.call(R, "stand_in_window", g, 1202, via, { { "read-fuel", "state", false } })
+					end
+				end
+				if cc and cc.valid then cc.destroy() end
+			else
+				problem("could not build " .. name)
+			end
+			x = x + 14
+			if x > 200 then x = 0; y = y + 14 end
+		end
+		--- every upgrade, as a fast replace
+		gc.step = "upgrades"
+		gc.upgrades = {}
+		x, y = 0, 0
+		for _, name in ipairs(names) do
+			local nu = prototypes.entity[name].next_upgrade
+			if nu then
+				local g = s.create_entity{ name = name, position = { x, y }, force = "player", raise_built = true }
+				local p = remote.call(R, "proxy", g)
+				local cc = gc_cc(s, { p.position.x + 1.5, p.position.y + 1.5 }, 10)
+				gc_wire(cc, p)
+				remote.call(R, "set_settings", g, { enable = true, cond = GC_COND_OFF, read_power = true })
+				local up = s.create_entity{ name = nu.name, position = g.position, direction = g.direction, force = "player",
+					fast_replace = true, spill = false, raise_built = true }
+				gc.upgrades[#gc.upgrades + 1] = { from = name, to = nu.name, up = up, proxy = p.unit_number }
+				x = x + 14
+				if x > 200 then x = 0; y = y + 14 end
+			end
+		end
+		--- blueprints of an LV Combustion Generator with its combinator
+		local gen_name = "lv-combustion-generator"
+		local function wired_gen(pos)
+			local g = s.create_entity{ name = gen_name, position = pos, force = "player", raise_built = true }
+			local p = remote.call(R, "proxy", g)
+			local cc = gc_cc(s, { p.position.x + 1.5, p.position.y + 1.5 }, 10)
+			gc_wire(cc, p)
+			remote.call(R, "set_settings", g, { enable = true, cond = GC_COND_OFF, read_fuel = true })
+			return g, cc
+		end
+		local function blueprint_of(g)
+			local inv = game.create_inventory(1)
+			inv.insert{ name = "blueprint", count = 1 }
+			local bp = inv[1]
+			local b = g.selection_box
+			local mapping = bp.create_blueprint{ surface = s, force = "player", area = { { b.left_top.x - 1, b.left_top.y - 1 },
+				{ b.right_bottom.x + 3, b.right_bottom.y + 3 } } }
+			remote.call(R, "tag_blueprint", bp, mapping)
+			return inv, bp
+		end
+		--- over the wired original
+		gc.step = "blueprint over the original"
+		local o, occ = wired_gen({ 100, 60 })
+		local inv, bp = blueprint_of(o)
+		local ghosts = bp.build_blueprint{ surface = s, force = "player", position = o.position, raise_built = true }
+		for _, gh in pairs(ghosts) do if gh.valid then gh.revive{ raise_revive = true } end end
+		inv.destroy()
+		gc.over = { g = o, cc = occ, ghosts = #ghosts }
+		--- a player's paste with the generator in the inventory: the generator is built first (on_built_entity with its tags) and
+		--- gets a new connection; the paste then finds the connection standing (no ghost of it) and wires the combinator's ghost to it
+		gc.step = "a player's paste"
+		local o2 = wired_gen({ 120, 60 })
+		inv, bp = blueprint_of(o2)
+		local tags
+		for i, be in pairs(bp.get_blueprint_entities() or {}) do
+			if be.name == gen_name then tags = be.tags end
+		end
+		local hg = s.create_entity{ name = gen_name, position = { 140, 60 }, force = "player" }
+		remote.call(R, "built", hg, tags)
+		ghosts = bp.build_blueprint{ surface = s, force = "player", position = { 140, 60 }, build_mode = defines.build_mode.forced,
+			raise_built = true }
+		gc.hand_ghosts = {}
+		for _, gh in pairs(ghosts) do
+			if gh.valid then
+				gc.hand_ghosts[#gc.hand_ghosts + 1] = gh.ghost_name
+				gh.revive{ raise_revive = true }
+			end
+		end
+		gc.hand = hg
+		inv.destroy()
+
+		--- cut and paste
+		gc.step = "cut and paste"
+		local o3, o3cc = wired_gen({ 160, 60 })
+		inv, bp = blueprint_of(o3)
+		local cut_proxy = remote.call(R, "proxy", o3)
+		o3.destroy{ raise_destroy = true }
+		o3cc.destroy()
+		gc.cut_proxy = cut_proxy
+		ghosts = bp.build_blueprint{ surface = s, force = "player", position = { 180, 60 }, build_mode = defines.build_mode.forced,
+			raise_built = true }
+		for _, gh in pairs(ghosts) do if gh.valid then gh.revive{ raise_revive = true } end end
+		inv.destroy()
+		gc.cut = s.find_entities_filtered{ name = gen_name, area = { { 176, 55 }, { 186, 66 } } }[1]
+		--- mining the connection: a full inventory, then one with room
+		gc.step = "mining"
+		local m = wired_gen({ 0, 90 })
+		local ch = s.create_entity{ name = "character", position = { 0, 95 }, force = "player" }
+		local main = ch.get_main_inventory()
+		local filler = prototypes.item["wood"] and "wood" or "iron-plate"
+		for i = 1, #main do main[i].set_stack{ name = filler, count = prototypes.item[filler].stack_size } end
+		local mp = remote.call(R, "proxy", m)
+		remote.call(R, "pre_mined", mp, 1202, ch)
+		if mp.valid then mp.destroy() end                            -- (the game ends the proxy's mining)
+		gc.full = { g = m, ch = ch, at = game.tick }
+		local m2 = wired_gen({ 20, 90 })
+		local ch2 = s.create_entity{ name = "character", position = { 20, 95 }, force = "player" }
+		local mp2 = remote.call(R, "proxy", m2)
+		remote.call(R, "pre_mined", mp2, 1203, ch2)
+		if mp2.valid then mp2.destroy() end
+		gc.room = { g = m2, ch = ch2, area = { { 16, 86 }, { 26, 96 } } }
+		--- turned and mirrored: a steam turbine
+		gc.step = "turn and mirror"
+		local turbine
+		for _, n in ipairs(names) do
+			local b = prototypes.entity[n].selection_box
+			if prototypes.entity[n].type == "generator" and math.abs((b.right_bottom.x - b.left_top.x) - (b.right_bottom.y - b.left_top.y)) > 0.5 then
+				turbine = n break
+			end
+		end
+		if turbine then
+			local t = s.create_entity{ name = turbine, position = { 60, 90 }, force = "player", raise_built = true }
+			local tcc = gc_cc(s, { 66, 86 }, 0)
+			gc_wire(tcc, remote.call(R, "proxy", t))
+			local function at_corner(what)
+				local p, b = remote.call(R, "proxy", t), t.selection_box
+				local okc = p and p.valid and math.abs(p.position.x - (b.right_bottom.x - 0.5)) < 0.01
+					and math.abs(p.position.y - (b.right_bottom.y - 0.5)) < 0.01
+				if not okc then problem(what .. ": the connection of " .. turbine .. " is not at the new corner") end
+				if not wired(p) then problem(what .. ": the connection of " .. turbine .. " lost its wire") end
+				if #proxies_in(t) ~= 1 then problem(what .. ": " .. #proxies_in(t) .. " connections in its box") end
+			end
+			if t.rotate() then remote.call(R, "turned", t) end
+			at_corner("turned")
+			local mok = pcall(function() t.mirroring = not t.mirroring end)
+			if mok then
+				remote.call(R, "turned", t)
+				at_corner("mirrored")
+				gc.notes[#gc.notes + 1] = turbine .. " turned and mirrored"
+			else
+				gc.notes[#gc.notes + 1] = turbine .. " turned (mirroring not writable by script)"
+			end
+		else
+			gc.notes[#gc.notes + 1] = "no generator that is not square"
+		end
+		--- Discord: a backup generator enabled by A < 30 from an accumulator
+		gc.step = "accumulator"
+		local acc_name
+		for n, p in pairs(prototypes.get_entity_filtered{ { filter = "type", type = "accumulator" } }) do
+			if not p.hidden and p.items_to_place_this and #p.items_to_place_this > 0 and (not acc_name or n < acc_name) then acc_name = n end
+		end
+		if acc_name then
+			local bg = s.create_entity{ name = gen_name, position = { 100, 90 }, force = "player", raise_built = true }
+			bg.insert{ name = gc_fuel_for(gen_name), count = 10 }
+			gc_load(s, 100, 96, prototypes.entity[gen_name].get_max_power_output() * 60)
+			local acc = s.create_entity{ name = acc_name, position = { 110, 80 }, force = "player" }   -- (on no network: its charge stays)
+			local acb = acc.get_or_create_control_behavior()
+			pcall(function() acb.read_charge = true end)
+			acb.output_signal = { type = "virtual", name = "signal-A" }
+			acc.energy = acc.electric_buffer_size
+			gc_wire(acc, remote.call(R, "proxy", bg))
+			remote.call(R, "set_settings", bg, { enable = true, cond = { first = { type = "virtual", name = "signal-A" }, comparator = "<",
+				constant = 30 } })
+			gc.backup, gc.acc = bg, acc
+		end
+		--- read fuel: a fast and a bulk inserter (and the bulk one with a hand size override of 1)
+		gc.step = "inserters"
+		gc.reactors = {}
+		local rod = gc_fuel_for("basic-nuclear-reactor")
+		local rx = 0
+		--- (the rods come once the wires are seen: up to WIRE_TICKS after wiring the generator has no signal; the last fast inserter
+		--- gets its rods at once, as a player who wires and fills in one go: what it puts in then is reported)
+		for _, spec in ipairs({ { "fast-inserter" }, { "bulk-inserter" }, { "bulk-inserter", 1 }, { "fast-inserter", nil, true } }) do
+			if prototypes.entity[spec[1]] then
+				local r = s.create_entity{ name = "basic-nuclear-reactor", position = { rx + 0.5, 150.5 }, force = "player", raise_built = true }
+				remote.call(R, "set_settings", r, { read_fuel = true })
+				local chest = s.create_entity{ name = "wooden-chest", position = { rx + 0.5, 153.5 }, force = "player" }
+				if spec[3] then chest.insert{ name = rod, count = 10 } end
+				local ins
+				for _, dir in pairs({ defines.direction.north, defines.direction.south }) do
+					ins = s.create_entity{ name = spec[1], position = { rx + 0.5, 152.5 }, direction = dir, force = "player" }
+					if ins.drop_position.y < ins.position.y then break end
+					ins.destroy()
+					ins = nil
+				end
+				if spec[2] then ins.inserter_stack_size_override = spec[2] end
+				local icb = ins.get_or_create_control_behavior()
+				icb.circuit_enable_disable = true
+				icb.circuit_condition = { first_signal = { type = "item", name = rod }, comparator = "<", constant = 1 }
+				gc_wire(ins, remote.call(R, "proxy", r))
+				s.create_entity{ name = "electric-energy-interface", position = { rx + 4, 156 }, force = "player" }
+				s.create_entity{ name = "substation", position = { rx + 2, 154 }, force = "player" }
+				gc.reactors[#gc.reactors + 1] = { r = r, name = spec[1] .. (spec[2] and " (hand size " .. spec[2] .. ")" or "")
+					.. (spec[3] and " (filled at once)" or ""), rod = rod, chest = chest, at_once = spec[3] }
+				rx = rx + 20
+			end
+		end
+		--- read power of a steam turbine at a steady load
+		gc.step = "read power"
+		if turbine and prototypes.entity["infinity-pipe"] then
+			local t = s.create_entity{ name = turbine, position = { 160, 120 + 60 }, force = "player", raise_built = true }
+			for _, c in pairs(t.get_fluid_box_pipe_connections(1) or {}) do
+				if c.target_position and not gc.inf then
+					local ip = s.create_entity{ name = "infinity-pipe", position = c.target_position, force = "player" }
+					if ip then
+						ip.set_infinity_pipe_filter{ name = "steam", percentage = 1, temperature = GC2_STEAM_T, mode = "exactly" }
+						gc.inf = ip
+					end
+				end
+			end
+			gc_load(s, 154, 186, prototypes.entity[turbine].get_max_power_output() * 60 / 2)
+			local pcc = gc_cc(s, { 166, 176 }, 0)
+			gc_wire(pcc, remote.call(R, "proxy", t))
+			remote.call(R, "set_settings", t, { read_power = true })
+			gc.pturbine = t
+		end
+		gc.phase, gc.tick = 1, game.tick
+	end)
+	if not ok then fails[#fails + 1] = "generator circuit test 2 (" .. tostring(gc.step) .. "): " .. tostring(err) end
+	return fails
+end
+
+function gencircuit2_test()
+	local gc = storage.gencircuit2
+	if not gc or gc.done or not gc.tick then return end
+	local R = "fork-generator-circuit"
+	local function expect(ok, what) if not ok then gc.problems[#gc.problems + 1] = what end end
+	local s = gc.s
+	local function proxies_in(e) return s.find_entities_filtered{ name = "generator-circuit-connector", area = e.selection_box } end
+	local function wired(p)
+		local c = p and p.valid and p.get_wire_connector(defines.wire_connector_id.circuit_red, false)
+		return c ~= nil and c.connection_count > 0
+	end
+	local function sent(p, name)
+		for _, f in pairs(p.get_control_behavior().get_section(1).filters) do
+			if f.value and f.value.name == name then return f.min end
+		end
+		return 0
+	end
+	local dt = game.tick - gc.tick
+	if gc.phase == 1 and dt >= 30 then
+		gc.phase = 2
+		--- the upgrades
+		gc.n_up = #gc.upgrades
+		for _, u in pairs(gc.upgrades) do
+			local up = u.up
+			if not (up and up.valid) then
+				expect(false, u.from .. " -> " .. u.to .. ": no upgraded generator")
+			else
+				local p = remote.call(R, "proxy", up)
+				expect(p and p.unit_number == u.proxy, u.from .. " -> " .. u.to .. ": another connection")
+				expect(wired(p), u.from .. " -> " .. u.to .. ": the connection lost its wire")
+				expect(#proxies_in(up) == 1, u.from .. " -> " .. u.to .. ": " .. #proxies_in(up) .. " connections in its box")
+				local st = remote.call(R, "settings", up)
+				expect(st and st.enable and st.read_power and st.cond.constant == 50, u.from .. " -> " .. u.to .. ": settings " .. serpent.line(st))
+			end
+		end
+		--- blueprints
+		local o = gc.over.g
+		expect(#proxies_in(o) == 1, "a blueprint over the wired original: " .. #proxies_in(o) .. " connections")
+		expect(wired(remote.call(R, "proxy", o)), "a blueprint over the wired original: the wire is gone")
+		local h = gc.hand
+		expect(h and h.valid, "a player's paste: no generator")
+		if h and h.valid then
+			expect(#proxies_in(h) == 1, "a player's paste: " .. #proxies_in(h) .. " connections")
+			expect(wired(remote.call(R, "proxy", h)), "a player's paste: the connection has no wire")
+			local st = remote.call(R, "settings", h)
+			expect(st and st.enable and st.read_fuel and st.cond.constant == 50, "a player's paste: settings " .. serpent.line(st))
+		end
+		expect(not (gc.cut_proxy and gc.cut_proxy.valid), "cut: the original's connection is left")
+		local c = gc.cut
+		expect(c and c.valid, "cut and paste: no generator")
+		if c and c.valid then
+			expect(#proxies_in(c) == 1 and wired(remote.call(R, "proxy", c)), "cut and paste: the copy's connection " .. #proxies_in(c))
+			local st = remote.call(R, "settings", c)
+			expect(st and st.enable and st.read_fuel, "cut and paste: settings " .. serpent.line(st))
+		end
+		--- mining with room: the generator is in the inventory, no connection left
+		local rm = gc.room
+		expect(not rm.g.valid, "mining the connection with room did not mine the generator")
+		expect(rm.ch.get_main_inventory().get_item_count("lv-combustion-generator") == 1, "the mined generator is not in the inventory")
+		expect(#s.find_entities_filtered{ name = "generator-circuit-connector", area = rm.area } == 0, "a connection is left after mining")
+		--- the accumulator full: the backup generator stopped
+		if gc.backup then
+			expect(gc.backup.disabled_by_script, "the backup generator runs at a full accumulator (A = "
+				.. tostring(remote.call(R, "proxy", gc.backup).get_signal({ type = "virtual", name = "signal-A" },
+				defines.wire_connector_id.circuit_red)) .. ")")
+			gc.acc.energy = 0
+		end
+	elseif gc.phase == 2 and dt >= 140 then
+		gc.phase = 3
+		--- mining with a full inventory: the generator stays, its connection is back (WIRE_TICKS = 120)
+		local f = gc.full
+		expect(f.g.valid, "mining the connection with a full inventory removed the generator")
+		if f.g.valid then
+			local p = remote.call(R, "proxy", f.g)
+			expect(p and p.valid and #proxies_in(f.g) == 1, "the connection did not come back within " .. (game.tick - f.at) .. " ticks")
+			local st = remote.call(R, "settings", f.g)
+			expect(st and st.enable and st.read_fuel, "the generator lost its settings after a failed mining: " .. serpent.line(st))
+		end
+		expect(f.ch.get_main_inventory().get_item_count("lv-combustion-generator") == 0, "a full inventory got the generator")
+		if gc.backup then
+			expect(not gc.backup.disabled_by_script, "the backup generator is stopped at an empty accumulator")
+		end
+		--- the wires of the reactors are seen by now: their chests get their rods
+		for _, r in pairs(gc.reactors) do
+			if not r.at_once then r.chest.insert{ name = r.rod, count = 10 } end
+		end
+	elseif gc.phase == 3 and dt >= 600 then
+		gc.done = true
+		local parts = {}
+		for _, r in pairs(gc.reactors) do
+			local n = r.r.get_fuel_inventory().get_item_count(r.rod)
+			parts[#parts + 1] = r.name .. " " .. n
+			if r.at_once then
+				gc.notes[#gc.notes + 1] = "a fast inserter filled before the wire was seen put " .. n .. " rods in"
+			elseif r.name == "fast-inserter" or r.name:find("hand size 1", 1, true) then
+				expect(n == 1, r.name .. ": the reactor holds " .. n .. " rods, not 1")
+			else
+				expect(n >= 1, r.name .. ": the reactor holds no rod")
+			end
+		end
+		gc.inserters = table.concat(parts, ", ")
+		local t = gc.pturbine
+		if t and t.valid then
+			remote.call(R, "poll", t)
+			local kw, egl = sent(remote.call(R, "proxy", t), "signal-P"), t.energy_generated_last_tick * 60 / 1000
+			gc.power = string.format("%d kW sent, %.1f kW generated", kw, egl)
+			expect(egl > 0 and math.abs(kw - egl) <= math.max(1, egl * 0.01), "read power: " .. gc.power)
+		end
+		for _, p in pairs(gc.problems) do log("DEVCHECK-RUNTIME-FAIL generator circuit test 2: " .. p) end
+		log("DEVCHECK-RUNTIME-GENCIRCUIT2 " .. (#gc.problems == 0 and "ok" or "failed") .. string.format(" (%d generators: the corner, one "
+			.. "connection, two panel anchors, copy and paste; " .. (gc.windows or 0) .. " panels as a window of its own while wired, none without a wire (issue #875); %d upgrades kept connection, wire and settings; blueprint over the original "
+			.. "(%d ghosts), a player's paste (ghosts: %s), cut and paste; mining with a full inventory and with room; %s; the backup generator by "
+			.. "accumulator charge; reactors: %s; %s)", gc.names or 0, gc.n_up or 0, gc.over and gc.over.ghosts or 0,
+			table.concat(gc.hand_ghosts or {}, " "),
+			table.concat(gc.notes, ", "), tostring(gc.inserters), tostring(gc.power)))
+	end
+end
+
 function setup_battery_test(s)
 	local fails, bb = {}, {}
 	storage.battery = bb
@@ -3901,6 +4703,8 @@ script.on_nth_tick(10, function()
 	wireless_test()
 	player_test()
 	battery_test()
+	gencircuit_test()
+	gencircuit2_test()
 	veins_test()
 	classic_test()
 	drill_test()
@@ -3993,6 +4797,8 @@ script.on_init(function()
 	for _, f in pairs(setup_wireless_test(s)) do fails[#fails + 1] = f end
 	for _, f in pairs(setup_player_test(s)) do fails[#fails + 1] = f end
 	for _, f in pairs(setup_battery_test(s)) do fails[#fails + 1] = f end
+	for _, f in pairs(setup_gencircuit_test(s)) do fails[#fails + 1] = f end
+	for _, f in pairs(setup_gencircuit2_test(s)) do fails[#fails + 1] = f end
 	for _, f in pairs(setup_veins_test()) do fails[#fails + 1] = f end
 	for _, f in pairs(setup_classic_test(s)) do fails[#fails + 1] = f end
 	for _, f in pairs(setup_drill_test(s)) do fails[#fails + 1] = f end

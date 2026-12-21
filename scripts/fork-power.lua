@@ -7,7 +7,8 @@
 --- segment) is checked: a wrong fluid stops the generator (disabled_by_script, status "Wrong fuel:
 --- <fluid>") and the fluid stays where it is; an empty generator is stopped as well (status "No
 --- fuel"), so a wrong fluid that arrives later is never burnt. As soon as an accepted fuel is in
---- it, it runs again. Only generators stopped by this script are switched back on. New generators
+--- it, it runs again. The stop is this check's reason `fuel` in scripts/fork-stop.lua (issue #871): a generator
+--- another script stops too (the circuit condition of scripts/fork-generator-circuit.lua) runs only when both let it. New generators
 --- are checked when they are built, existing ones after every configuration change (and once in
 --- saves from before the fuel check).
 --- Window: a running generator whose fuel runs out and is replaced by a wrong fluid within one
@@ -68,8 +69,10 @@
 --- number (the entity). Rebuilt
 --- from the map on configuration changes.
 local M = {}
+local fork_stop = require("scripts.fork-stop")   -- issue #871
 
 local INTERVAL = 10
+local FUEL = "fuel"                     -- the fork-stop reason of the fuel check
 local CHECKS_PER_STEP = 200
 local MIN_INSERT = 1e-6                 -- insert_fluid refuses tiny amounts; less stays owed
 local NO_FUEL = ""                      -- `stopped` reason of an empty generator (else the fluid name)
@@ -171,25 +174,29 @@ local function check(g)
 	elseif not allowed[fluid] then
 		reason = fluid
 	end
+	--- (issue #871: through scripts/fork-stop.lua, so the circuit condition of scripts/fork-generator-circuit.lua and this
+	--- check each keep their own reason: a fuel that arrives never starts a generator the circuit has stopped; a stop of
+	--- an older save, noted in g.stopped only, is handed to fork-stop by the second test)
 	if reason == nil then
 		if g.stopped then
-			e.disabled_by_script = false
-			e.custom_status = nil
+			fork_stop.set(e, FUEL, nil)
 			g.stopped = nil
+			M.refresh(e)
 		end
-	elseif g.stopped ~= reason then
-		if not g.stopped and e.disabled_by_script then return show_working(g) end    -- stopped by someone else
-		e.disabled_by_script = true
+	elseif g.stopped ~= reason or not fork_stop.stopped(e, FUEL) then
+		local status
 		if reason == NO_FUEL then
-			e.custom_status = { diode = defines.entity_status_diode.yellow, label = { "entity-status.fork-no-fuel" } }
+			status = { diode = defines.entity_status_diode.yellow, label = { "entity-status.fork-no-fuel" } }
 		else
 			local proto = prototypes.fluid[reason]
-			e.custom_status = {
+			status = {
 				diode = defines.entity_status_diode.red,
 				label = { "entity-status.fork-wrong-fuel", proto and proto.localised_name or reason },
 			}
 		end
+		fork_stop.set(e, FUEL, status)
 		g.stopped = reason
+		M.refresh(e)
 	end
 	show_working(g)
 end
@@ -223,6 +230,7 @@ local function check_step(st)
 			check(g)
 		else
 			gens[id] = nil
+			fork_stop.forget(id)   -- (its fuel reason)
 		end
 	end
 	st.cursor = key
@@ -239,6 +247,13 @@ local function upgrade_turbine(t)
 	local out = t.fluid and cooled_of[t.fluid]
 	if out and (t.debt or 0) > 0 then t.owed[out] = t.debt end
 	t.debt = nil
+end
+
+--- issue #871: a turbine that a script stopped or started (fork-stop) counts its energy from now on, not from the next step
+function M.refresh(entity)
+	local st = storage.fork_power
+	local t = st and st.turbines[entity.unit_number]
+	if t then t.on = t.fluid ~= nil and not entity.disabled_by_script end
 end
 
 local function register_turbine(st, entity)
@@ -420,10 +435,7 @@ function M.on_configuration_changed()
 			st.generators[id] = nil
 		elseif not fuels_of[g.entity.name] then
 			--- no fuel list anymore: switch it back on if this script stopped it
-			if g.stopped then
-				g.entity.disabled_by_script = false
-				g.entity.custom_status = nil
-			end
+			if g.stopped then fork_stop.set(g.entity, FUEL, nil) end
 			st.generators[id] = nil
 		end
 	end
