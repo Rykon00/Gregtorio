@@ -493,14 +493,14 @@ function M.on_turned(event)
 	if rec and rec.proxy and rec.proxy.valid then rec.proxy.teleport(corner(e)) end
 end
 
---- mining the proxy mines its generator
-function M.on_pre_mined(event)
+--- mining the proxy mines its generator (`player`: issue #651's stand-in for the event's player, devcheck)
+function M.on_pre_mined(event, player)
 	local e = event.entity
 	if not (e and e.valid and e.name == PROXY) then return end
 	local st = state()
 	local id = st.proxies[e.unit_number]
 	local rec = id and st.gens[id]
-	local player = event.player_index and game.get_player(event.player_index)
+	player = player or (event.player_index and game.get_player(event.player_index))
 	if rec and rec.entity.valid and player then
 		st.proxies[e.unit_number] = nil
 		rec.proxy = nil
@@ -773,6 +773,21 @@ remote.add_interface("fork-generator-circuit", {
 		st.gens[entity.unit_number], st.wired[entity.unit_number] = nil, nil
 	end,
 	has_record = function(entity) return state().gens[entity.unit_number] ~= nil end,
+	--- Task-Ingame #872: a build event with blueprint tags (a player's build raises on_built_entity with them); a proxy mined by
+	--- a stand-in player of index `index` with `character` (its inventory decides whether the generator can be mined)
+	built = function(entity, tags) M.on_built(entity, tags) end,
+	pre_mined = function(proxy, index, character) M.on_pre_mined({ entity = proxy }, stand_in.player(index, character)) end,
+	--- Task-Ingame #872: the anchors of the panels `entity`'s window gets (one per window type), for a stand-in player
+	panel_anchors = function(entity, index)
+		local rec = rec_of(entity)
+		if not rec then return nil end
+		local player = stand_in.player(index, nil)
+		local out = {}
+		for i, f in ipairs(M.open_panel(player, rec)) do out[i] = f.anchor end
+		close_panels(player)
+		state().open[index] = nil
+		return out
+	end,
 	configuration_changed = function() M.on_configuration_changed() end,
 	turned = function(entity) M.on_turned{ entity = entity } end,
 	--- issue #651: a stand-in player of index `index` opens `entity`'s panel and changes elements: `changes` is a list

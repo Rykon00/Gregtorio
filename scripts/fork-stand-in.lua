@@ -10,7 +10,7 @@ local M = {}
 --- a GUI element: add, destroy, its children by name, the fields the scripts set and read
 local function element(spec, parent)
 	local el = { type = spec.type, name = spec.name, caption = spec.caption, items = spec.items,
-		selected_index = spec.selected_index, tags = spec.tags, valid = true, parent = parent, children = {},
+		selected_index = spec.selected_index, tags = spec.tags, anchor = spec.anchor, valid = true, parent = parent, children = {},
 		stand_in = true }
 	el.add = function(s)
 		local child = element(s, el)
@@ -37,6 +37,8 @@ function M.player(index, character)
 		surface = character and character.surface, position = character and character.position,
 		gui = { relative = element({ type = "flow", name = "relative" }) },
 		teleport = function(position, surface) return character.teleport(position, surface) end,
+		--- (Task-Ingame #872: LuaControl.mine_entity of the character, false without one)
+		mine_entity = function(entity, force) return character ~= nil and character.mine_entity(entity, force) or false end,
 	}
 end
 
