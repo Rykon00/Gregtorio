@@ -114,6 +114,10 @@ script.on_event(defines.events.on_gui_selection_state_changed, function(event)
 end)
 script.on_event({ defines.events.on_gui_checked_state_changed, defines.events.on_gui_elem_changed,
   defines.events.on_gui_text_changed }, fork_gencircuit.on_gui_event)
+--- issue #875: the circuit panel of a generator without a window, as a window of its own (a click on the generator, the
+--- window's close button)
+script.on_event("fork-gencircuit-open", function(event) fork_gencircuit.on_open_input(event) end)
+script.on_event(defines.events.on_gui_click, fork_gencircuit.on_gui_click)
 script.on_event(defines.events.on_entity_settings_pasted, function(event)
   fork_ender.on_entity_settings_pasted(event)
   fork_gencircuit.on_entity_settings_pasted(event)
