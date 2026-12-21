@@ -597,11 +597,22 @@ end
 --- The panel
 --------------------------------------------------------------------------------
 
+--- issue #875: the panel as a window of its own, for a generator without a window (type "generator": Factorio 2.1 opens
+--- none for it, so no relative GUI can show)
+local WINDOW = PANEL .. "window"
+
 local function close_panels(player)
 	for i = 1, #WINDOWS do
 		local f = player.gui.relative[PANEL .. i]
 		if f then f.destroy() end
 	end
+	local w = player.gui.screen and player.gui.screen[WINDOW]
+	if w then w.destroy() end
+end
+
+--- issue #875: does the generator open a window of its own (a burner generator does, a fluid generator does not)
+function M.has_window(entity)
+	return entity.type ~= "generator"
 end
 
 local function comparator_index(cmp)
@@ -611,53 +622,89 @@ local function comparator_index(cmp)
 	return 1
 end
 
+--- the panel's elements in `frame` (its "inner" frame) for the settings `s`
+local function add_inner(frame, s)
+	local inner = frame.add{ type = "frame", name = "inner", direction = "vertical",
+		style = "inside_shallow_frame_with_padding" }
+	inner.add{ type = "checkbox", name = PREFIX .. "enable", state = s.enable,
+		caption = { "gui-control-behavior-modes.enable-if" },
+		tooltip = { "gui-control-behavior-modes.enable-if-description" } }
+	local row = inner.add{ type = "flow", name = "condition", direction = "horizontal" }
+	row.add{ type = "choose-elem-button", name = PREFIX .. "first", elem_type = "signal", signal = s.cond.first,
+		enabled = s.enable }
+	row.add{ type = "drop-down", name = PREFIX .. "comparator", items = COMPARATORS,
+		selected_index = comparator_index(s.cond.comparator), enabled = s.enable,
+		style = "circuit_condition_comparator_dropdown" }
+	row.add{ type = "choose-elem-button", name = PREFIX .. "second", elem_type = "signal", signal = s.cond.second,
+		enabled = s.enable, tooltip = { "fork-gencircuit.second-tooltip" } }
+	row.add{ type = "textfield", name = PREFIX .. "constant", text = tostring(s.cond.constant or 0), numeric = true,
+		allow_negative = true, enabled = s.enable and s.cond.second == nil, style = "very_short_number_textfield" }
+	inner.add{ type = "line", name = "line" }
+	inner.add{ type = "checkbox", name = PREFIX .. "read-fuel", state = s.read_fuel,
+		caption = { "fork-gencircuit.read-fuel" }, tooltip = { "fork-gencircuit.read-fuel-description" } }
+	local prow = inner.add{ type = "flow", name = "power", direction = "horizontal" }
+	prow.add{ type = "checkbox", name = PREFIX .. "read-power", state = s.read_power,
+		caption = { "fork-gencircuit.read-power" }, tooltip = { "fork-gencircuit.read-power-description" } }
+	prow.add{ type = "choose-elem-button", name = PREFIX .. "power-signal", elem_type = "signal",
+		signal = s.power_signal, enabled = s.read_power }
+end
+
 --- one panel per window type it may sit at; returns the panels
 function M.open_panel(player, rec)
 	close_panels(player)
-	local e, s = rec.entity, rec.s
+	local e = rec.entity
 	local frames = {}
 	for i, window in ipairs(WINDOWS) do
 		local frame = player.gui.relative.add{ type = "frame", name = PANEL .. i, direction = "vertical",
 			caption = { "gui-control-behavior.circuit-connection" },
 			anchor = { gui = window, position = defines.relative_gui_position.right, name = e.name } }
-		local inner = frame.add{ type = "frame", name = "inner", direction = "vertical",
-			style = "inside_shallow_frame_with_padding" }
-		inner.add{ type = "checkbox", name = PREFIX .. "enable", state = s.enable,
-			caption = { "gui-control-behavior-modes.enable-if" },
-			tooltip = { "gui-control-behavior-modes.enable-if-description" } }
-		local row = inner.add{ type = "flow", name = "condition", direction = "horizontal" }
-		row.add{ type = "choose-elem-button", name = PREFIX .. "first", elem_type = "signal", signal = s.cond.first,
-			enabled = s.enable }
-		row.add{ type = "drop-down", name = PREFIX .. "comparator", items = COMPARATORS,
-			selected_index = comparator_index(s.cond.comparator), enabled = s.enable,
-			style = "circuit_condition_comparator_dropdown" }
-		row.add{ type = "choose-elem-button", name = PREFIX .. "second", elem_type = "signal", signal = s.cond.second,
-			enabled = s.enable, tooltip = { "fork-gencircuit.second-tooltip" } }
-		row.add{ type = "textfield", name = PREFIX .. "constant", text = tostring(s.cond.constant or 0), numeric = true,
-			allow_negative = true, enabled = s.enable and s.cond.second == nil, style = "very_short_number_textfield" }
-		inner.add{ type = "line", name = "line" }
-		inner.add{ type = "checkbox", name = PREFIX .. "read-fuel", state = s.read_fuel,
-			caption = { "fork-gencircuit.read-fuel" }, tooltip = { "fork-gencircuit.read-fuel-description" } }
-		local prow = inner.add{ type = "flow", name = "power", direction = "horizontal" }
-		prow.add{ type = "checkbox", name = PREFIX .. "read-power", state = s.read_power,
-			caption = { "fork-gencircuit.read-power" }, tooltip = { "fork-gencircuit.read-power-description" } }
-		prow.add{ type = "choose-elem-button", name = PREFIX .. "power-signal", elem_type = "signal",
-			signal = s.power_signal, enabled = s.read_power }
+		add_inner(frame, rec.s)
 		frames[i] = frame
 	end
 	state().open[player.index] = e.unit_number
 	return frames
 end
 
-function M.on_gui_opened(event)
+--- issue #875: the panel as a window of its own (title bar with the generator's name, drag and close), opened as the
+--- player's opened GUI so E and Escape close it; returns the window
+function M.open_window(player, rec)
+	close_panels(player)
+	local e = rec.entity
+	local frame = player.gui.screen.add{ type = "frame", name = WINDOW, direction = "vertical" }
+	local bar = frame.add{ type = "flow", name = "titlebar", direction = "horizontal" }
+	bar.drag_target = frame
+	bar.add{ type = "label", name = "title", style = "frame_title", ignored_by_interaction = true,
+		caption = { "", { "gui-control-behavior.circuit-connection" }, ": ", e.localised_name } }
+	local drag = bar.add{ type = "empty-widget", name = "drag", style = "draggable_space_header" }
+	drag.drag_target = frame
+	drag.style.horizontally_stretchable = true
+	drag.style.height = 24
+	drag.style.minimal_width = 24
+	bar.add{ type = "sprite-button", name = WINDOW .. "-close", style = "close_button", sprite = "utility/close",
+		tooltip = { "gui.close-instruction" } }
+	add_inner(frame, rec.s)
+	frame.auto_center = true
+	state().open[player.index] = e.unit_number
+	player.opened = frame
+	return frame
+end
+
+function M.on_gui_opened(event, player)
 	local e = event.entity
 	if not (e and e.valid) then return end
-	local player = game.get_player(event.player_index)
+	player = player or game.get_player(event.player_index)
 	if not player then return end
 	if e.name == PROXY then
-		--- the proxy's window is the generator's
+		--- the proxy's window is the generator's; a generator without a window (issue #875) gets the panel as one, as the
+		--- panel beside a window only while a wire is connected
 		local rec = rec_of(e)
-		if rec and rec.entity.valid then player.opened = rec.entity end
+		if not (rec and rec.entity.valid) then return end
+		if M.has_window(rec.entity) then
+			player.opened = rec.entity
+		else
+			player.opened = nil
+			if is_wired(e) then M.open_window(player, rec) end
+		end
 		return
 	end
 	if not names()[e.name] then return end
@@ -676,11 +723,41 @@ function M.on_gui_closed(event)
 	if storage.fork_gencircuit then storage.fork_gencircuit.open[event.player_index] = nil end
 end
 
+--- issue #875: a click on a generator without a window (the game's "open" control with the generator selected) opens
+--- the panel as a window; the window's close button
+--- (`stand_in`: a stand-in player of the tests, which has no cursor and reaches everything; a LuaPlayer errors on a key it
+--- does not have, so the flag cannot be read from it)
+function M.on_open_input(event, stand_in_player)
+	local player = stand_in_player or game.get_player(event.player_index)
+	if not player then return end
+	local e = player.selected
+	if not (e and e.valid and names()[e.name] and not M.has_window(e)) then return end
+	if not stand_in_player then
+		if player.cursor_stack and player.cursor_stack.valid_for_read or player.cursor_ghost then return end
+		if not player.can_reach_entity(e) then return end
+	end
+	local rec = rec_of(e)
+	if rec and rec.proxy and rec.proxy.valid and is_wired(rec.proxy) then M.open_window(player, rec) end
+end
+
+function M.on_gui_click(event)
+	local el = event.element
+	if not (el and el.valid and el.name == WINDOW .. "-close") then return end
+	local player = game.get_player(event.player_index)
+	if player and player.opened == el.parent.parent then player.opened = nil end
+	if el.valid then
+		local w = el.parent.parent
+		if w and w.valid then w.destroy() end
+	end
+end
+
 --- the panel's elements of a player (all panels: one per window type), by element name
 local function panel_elements(player, name)
 	local out = {}
-	for i = 1, #WINDOWS do
-		local f = player.gui.relative[PANEL .. i]
+	local frames = {}
+	for i = 1, #WINDOWS do frames[#frames + 1] = player.gui.relative[PANEL .. i] end
+	frames[#frames + 1] = player.gui.screen and player.gui.screen[WINDOW]      -- (issue #875)
+	for _, f in pairs(frames) do
 		if f and f.valid then
 			local inner = f.inner
 			local el = inner[name] or inner.condition[name] or inner.power[name]
@@ -784,6 +861,38 @@ remote.add_interface("fork-generator-circuit", {
 		local player = stand_in.player(index, nil)
 		local out = {}
 		for i, f in ipairs(M.open_panel(player, rec)) do out[i] = f.anchor end
+		close_panels(player)
+		state().open[index] = nil
+		return out
+	end,
+	--- issue #875: a stand-in player of index `index` opens `entity`'s circuit panel by a click on its connection (`via`
+	--- "proxy") or on the generator ("click"), then changes elements as stand_in_panel does: { window (the window of its
+	--- own opened), opened (the window is the player's opened GUI), entity (the generator is the opened GUI), relative
+	--- (relative panels), title, s (the settings after) }
+	stand_in_window = function(entity, index, via, changes)
+		local rec = rec_of(entity)
+		if not rec then return nil end
+		local player = stand_in.player(index, nil)
+		if via == "proxy" then
+			M.on_gui_opened({ entity = rec.proxy }, player)
+		else
+			player.selected = entity
+			M.on_open_input({}, player)
+		end
+		local w = player.gui.screen[WINDOW]
+		local out = { window = w ~= nil, opened = w ~= nil and player.opened == w, entity = player.opened == entity,
+			relative = #player.gui.relative.children, title = w and w.titlebar.title.caption }
+		if w then
+			for _, c in pairs(changes or {}) do
+				local inner = w.inner
+				local el = inner[PREFIX .. c[1]] or inner.condition[PREFIX .. c[1]] or inner.power[PREFIX .. c[1]]
+				if el then
+					el[c[2]] = c[3]
+					M.changed(player, el)
+				end
+			end
+		end
+		out.s = rec.s
 		close_panels(player)
 		state().open[index] = nil
 		return out

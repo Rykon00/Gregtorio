@@ -3207,6 +3207,38 @@ function setup_gencircuit2_test(_)
 					or types[defines.relative_gui_type.generic_on_off_entity_gui] ~= 1 then
 					problem(name .. ": the panel anchors " .. serpent.line(anchors))
 				end
+				--- issue #875: a generator without a window of its own gets the panel as a window (a click on the connection
+				--- or on the generator); one with a window opens it, the panel beside it
+				local own = prototypes.entity[name].type ~= "generator"
+				--- without a wire no panel (as beside a window); then a constant combinator wired to the connection
+				local cc
+				local px = remote.call(R, "proxy", g)
+				if not own and px and px.valid then
+					for _, via in ipairs({ "proxy", "click" }) do
+						local w = remote.call(R, "stand_in_window", g, 1202, via, {}) or {}
+						if w.window then problem(name .. " (" .. via .. "): a window without a wire") end
+					end
+					cc = s.create_entity{ name = "constant-combinator", position = { px.position.x + 1.5, px.position.y + 1.5 }, force = "player" }
+					if not (cc and px.get_wire_connector(defines.wire_connector_id.circuit_red, true)
+						.connect_to(cc.get_wire_connector(defines.wire_connector_id.circuit_red, true), false)) then
+						problem(name .. ": could not wire the connection")
+					end
+				end
+				for _, via in ipairs({ "proxy", "click" }) do
+					local w = remote.call(R, "stand_in_window", g, 1202, via, { { "read-fuel", "state", true } }) or {}
+					if own then
+						if w.window or (via == "proxy" and not w.entity) then
+							problem(name .. " (" .. via .. "): " .. serpent.line({ window = w.window, entity = w.entity }))
+						end
+					elseif not (w.window and w.opened and w.relative == 0 and w.s and w.s.read_fuel == true) then
+						problem(name .. " (" .. via .. "): no window of its own " .. serpent.line({ w.window, w.opened, w.relative,
+							w.s and w.s.read_fuel }))
+					else
+						gc.windows = (gc.windows or 0) + 1
+						remote.call(R, "stand_in_window", g, 1202, via, { { "read-fuel", "state", false } })
+					end
+				end
+				if cc and cc.valid then cc.destroy() end
 			else
 				problem("could not build " .. name)
 			end
@@ -3534,7 +3566,7 @@ function gencircuit2_test()
 		end
 		for _, p in pairs(gc.problems) do log("DEVCHECK-RUNTIME-FAIL generator circuit test 2: " .. p) end
 		log("DEVCHECK-RUNTIME-GENCIRCUIT2 " .. (#gc.problems == 0 and "ok" or "failed") .. string.format(" (%d generators: the corner, one "
-			.. "connection, two panel anchors, copy and paste; %d upgrades kept connection, wire and settings; blueprint over the original "
+			.. "connection, two panel anchors, copy and paste; " .. (gc.windows or 0) .. " panels as a window of its own while wired, none without a wire (issue #875); %d upgrades kept connection, wire and settings; blueprint over the original "
 			.. "(%d ghosts), a player's paste (ghosts: %s), cut and paste; mining with a full inventory and with room; %s; the backup generator by "
 			.. "accumulator charge; reactors: %s; %s)", gc.names or 0, gc.n_up or 0, gc.over and gc.over.ghosts or 0,
 			table.concat(gc.hand_ghosts or {}, " "),

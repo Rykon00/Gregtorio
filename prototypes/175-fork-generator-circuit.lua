@@ -56,6 +56,15 @@ data:extend{
 		place_result = NAME,
 		stack_size = 50,
 	},
+	--- issue #875: the game's "open" control (left click by default), so a click on a generator without a window of its
+	--- own (type "generator") opens the circuit panel as a window
+	{
+		type = "custom-input",
+		name = "fork-gencircuit-open",
+		key_sequence = "",
+		linked_game_control = "open-gui",
+		consuming = "none",
+	},
 	--- the tip that tells about it
 	{
 		type = "tips-and-tricks-item",

@@ -11,7 +11,7 @@ local M = {}
 local function element(spec, parent)
 	local el = { type = spec.type, name = spec.name, caption = spec.caption, items = spec.items,
 		selected_index = spec.selected_index, tags = spec.tags, anchor = spec.anchor, valid = true, parent = parent, children = {},
-		stand_in = true }
+		stand_in = true, style = {} }   -- (issue #875: a style's fields are set, never read)
 	el.add = function(s)
 		local child = element(s, el)
 		el.children[#el.children + 1] = child
@@ -35,7 +35,7 @@ function M.player(index, character)
 	return {
 		index = index, valid = true, stand_in = true, character = character,
 		surface = character and character.surface, position = character and character.position,
-		gui = { relative = element({ type = "flow", name = "relative" }) },
+		gui = { relative = element({ type = "flow", name = "relative" }), screen = element({ type = "flow", name = "screen" }) },
 		teleport = function(position, surface) return character.teleport(position, surface) end,
 		--- (Task-Ingame #872: LuaControl.mine_entity of the character, false without one)
 		mine_entity = function(entity, force) return character ~= nil and character.mine_entity(entity, force) or false end,
