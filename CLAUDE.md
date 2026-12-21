@@ -461,7 +461,7 @@
   me-network calls in its `on_init`; keep its table list and fingerprint function equal to me-network's
   `scripts/fork-me-handover.lua`). Everything else of the ME network (runtime, graphics, locale, its tests,
   `docs/AE2.md`, `docs/ME-REWORK.md`) is in the me-network repository; an ME change goes there, Gregtorio only changes
-  the compat file when a recipe or a tier changes. Tick intervals in use: `on_nth_tick` 5 (molds), 12 (#499: the Ore Drilling Plants' Drilling Fluid, `fork-ore-drills.lua`, `storage.fork_ore_drills`), 24 (solar boilers), 20 (#504: the Ender Tanks); issue #642: the molds, the plants and the solar boilers are checked in shares through `scripts/fork-batch.lua` (each entity once per 30, 60 and 120 ticks, a cursor beside its table in storage), so a megabase pays about the same every few ticks instead of one spike per period (3000 mold machines: 11 ms spikes -> 4 ms, 15 % more script time on average); a new periodic check over many entities does the same, and reads mod data once (its `data` builds the table on every read); `on_tick`
+  the compat file when a recipe or a tier changes. Tick intervals in use: `on_nth_tick` 3 (#871: the generators' circuit connections, `fork-generator-circuit.lua`), 5 (molds), 12 (#499: the Ore Drilling Plants' Drilling Fluid, `fork-ore-drills.lua`, `storage.fork_ore_drills`), 24 (solar boilers), 20 (#504: the Ender Tanks); issue #642: the molds, the plants and the solar boilers are checked in shares through `scripts/fork-batch.lua` (each entity once per 30, 60 and 120 ticks, a cursor beside its table in storage), so a megabase pays about the same every few ticks instead of one spike per period (3000 mold machines: 11 ms spikes -> 4 ms, 15 % more script time on average); a new periodic check over many entities does the same, and reads mod data once (its `data` builds the table on every read); `on_tick`
   (fork-power: turbine energy every tick, fuel check, output hatches and the supercapacitor loss every 10th tick);
   registrations for the same interval (or a second `on_tick`) overwrite each other, so a new periodic task picks a free
   interval or runs from the handler that has it (issue #765: fork-wireless's 60-tick handler also calls
@@ -636,8 +636,19 @@
   (`disabled_by_script`, custom status) until one is in the slot; remote `fork-maintenance` (`state`, `set_left`) for the
   runtime's maintenance test. `devcheck.py all`'s overclocking stage loads it on too.
 - Stopping a machine from a script: `scripts/fork-stop.lua` (`set(entity, reason, status)`, status nil takes the reason
-  back): the machine runs again only when no reason is left. The molds, the maintenance and the space elevator use it;
-  a new script that sets `disabled_by_script` on assembling machines should too.
+  back): the machine runs again only when no reason is left. The molds, the maintenance, the space elevator, fork-power's
+  fuel check (reason `fuel`, issue #871) and the generators' circuit condition (reason `circuit`) use it; a new script
+  that sets `disabled_by_script` on a machine or generator should too.
+- Generator circuit connection (issue #871, `prototypes/175-fork-generator-circuit.lua`, `scripts/fork-generator-circuit.lua`):
+  Factorio 2.1 cannot wire `burner-generator` and `generator`, so every shown generator gets a proxy (a hidden constant
+  combinator without collision, flag `player-creation` so blueprints keep it, its hidden item only for that) at the
+  bottom right corner of its selection box; its window opens the generator's, mining it mines the generator. The panel
+  is a relative GUI at `entity_with_energy_source_gui` and `generic_on_off_entity_gui` (filtered to the generator's name;
+  2.1 has no generator window type), shown while a wire is connected. Settings are the generator's blueprint tag
+  `fork_generator_circuit`; a proxy ghost is revived at once and waits as an orphan for its generator. `on_nth_tick` 3:
+  the wired generators every 6 ticks, every generator's wires every 120 (fork-batch). `energy_generated_last_tick`
+  exists only for `generator`: a burner generator's power is its fuel energy's drop between two looks. Runtime test
+  GENCIRCUIT.
 - Generators (`generator` prototypes that burn fluids by fuel value, 136) are demand driven; an
   input-output fluid box keeps part of its fluid in the pipeline segment (`get_fluid_count` reports
   only the entity's part; since Factorio 2.1 `get_fluid_segment_fluid` is the whole segment with that part, where 2.0's

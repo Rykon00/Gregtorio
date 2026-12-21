@@ -128,6 +128,11 @@ local function check_power()
 		expect(cs and type(cs.label) == "table" and cs.label[1] == "entity-status.fork-wrong-fuel",
 			"reactor status " .. serpent.line(cs))
 		expect(math.abs(left - p.steam) < 1e-6, "the reactor holds " .. left .. " steam of " .. p.steam)
+		--- issue #871: a generator of an older save gets its circuit connection when the save loads
+		if prototypes.entity["generator-circuit-connector"] then
+			local n = #r.surface.find_entities_filtered{ name = "generator-circuit-connector", area = r.selection_box }
+			expect(n == 1, "the reactor has " .. n .. " circuit connections, not 1")
+		end
 	end
 	for _, m in pairs(problems) do log("DEVCHECK-MIGRATE-FAIL power: " .. m) end
 	log("DEVCHECK-MIGRATE-POWER " .. (#problems == 0 and "ok" or "failed") .. string.format(" (steam %.1f of %.1f)", left, p.steam))
