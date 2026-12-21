@@ -1,8 +1,11 @@
 ---------------------------------------------------------------------------------------------------
 Version: 0.5.21
+Date: 2026-12-21
   Features:
     - Generators can be wired to the circuit network (issue #871, asked for by Sunken): every combustion and semifluid generator, gas and steam turbine, rocket engine, the Basic Nuclear Reactor, the naquadah reactors and the large plasma, steam and naquadah turbines has a circuit connection at the bottom right corner of its box for red and green wires. With a wire connected, the generator's window shows the panel "Circuit connection" with vanilla's modes: "Enable if" stops the generator (no fuel burnt, no power) while the condition is false, e.g. a nuclear reactor as backup that runs only while the accumulators are below 30 %; "Read fuel" sends the items in the fuel and burnt result slots, or the fluid of a fluid generator, so an inserter with the condition "fuel < 1" puts in one fuel item at a time instead of a full stack; "Read power output" sends the power of the last tick in kW. Blueprints, copy and paste, settings paste and upgrades keep the connection, its wires and its settings; generators of existing saves get their connection when the save loads. A stopped generator shows "Disabled by control behavior"; the fuel check of the large turbines and reactors keeps working beside it.
     - The generators without a window of their own (steam engines and turbines, plasma generators and turbines, the large naquadah reactors) show the panel "Circuit connection" as a window of its own when their circuit connection or the generator is clicked while a wire is connected (issue #875); Factorio opens no window for them, so the panel could not show there.
+  Info:
+    - Requires ME Network 0.7.13 (its Crafting Jobs tab groups the jobs, keeps them in place and shows each in one line; items stored by hand no longer count as the outputs of a processing pattern).
 ---------------------------------------------------------------------------------------------------
 Version: 0.5.20
 Date: 2026-12-17
