@@ -27,6 +27,8 @@ local fork_portals = require("scripts.fork-portals")
 local fork_ender = require("scripts.fork-ender")
 --- Fork: the ore machines of old saves rebuilt as furnaces (issue #560, see prototypes/101-fork-machines.lua; remote only)
 require("scripts.fork-ore-furnaces")
+--- Fork: red and green wires for the generators, through a proxy (issue #871, see prototypes/175-fork-generator-circuit.lua)
+local fork_gencircuit = require("scripts.fork-generator-circuit")
 
 local function on_built(event)
   local entity = event.entity
@@ -43,6 +45,7 @@ local function on_built(event)
   fork_wireless.on_built(entity)
   fork_ore_drills.on_built(entity)
   fork_ender.on_built(entity, event.tags)   -- issue #546: the code of a blueprint
+  fork_gencircuit.on_built(entity, event.tags)
 end
 script.on_event({ defines.events.on_built_entity, defines.events.on_robot_built_entity }, on_built)
 --- Fork: the vein of a mine about to be replaced (issue #342)
@@ -53,7 +56,10 @@ script.on_event(defines.events.on_chunk_charted, fork_ore_veins.on_chunk_charted
 script.on_event(defines.events.on_player_changed_position, fork_portals.on_player_changed_position)
 script.on_event(defines.events.on_marked_for_upgrade, fork_electric_mine.on_marked_for_upgrade)
 script.on_event(defines.events.on_cancelled_upgrade, fork_electric_mine.on_cancelled_upgrade)
-script.on_event({ defines.events.on_pre_player_mined_item, defines.events.on_robot_pre_mined }, fork_electric_mine.on_pre_mined)
+script.on_event({ defines.events.on_pre_player_mined_item, defines.events.on_robot_pre_mined }, function(event)
+  fork_electric_mine.on_pre_mined(event)
+  fork_gencircuit.on_pre_mined(event)   -- issue #871: mining a generator's circuit connection mines the generator
+end)
 
 --- Fork: entities built by other scripts or on space platforms, and cloned ones
 script.on_event({ defines.events.script_raised_built, defines.events.script_raised_revive,
@@ -68,6 +74,7 @@ script.on_event({ defines.events.script_raised_built, defines.events.script_rais
   fork_wireless.on_built(event.entity)
   fork_ore_drills.on_built(event.entity)
   fork_ender.on_built(event.entity, event.tags)
+  fork_gencircuit.on_built(event.entity, event.tags)
 end)
 script.on_event(defines.events.on_entity_cloned, function(event)
   fork_electric_mine.on_built(event.destination)   -- (issue #642: the molds and the mines too)
@@ -80,21 +87,47 @@ script.on_event(defines.events.on_entity_cloned, function(event)
   fork_wireless.on_built(event.destination)
   fork_ore_drills.on_built(event.destination)
   fork_ender.on_built(event.destination)
+  fork_gencircuit.on_entity_cloned(event)
 end)
 --- Fork: a Space Elevator or a module removed (any way): its surface is assigned again
 script.on_event(defines.events.on_object_destroyed, function(event)
   fork_space_elevator.on_object_destroyed(event)
   fork_ore_drills.on_object_destroyed(event)   -- issue #499: an Ore Drilling Plant's hidden tank goes with it
   fork_ender.on_object_destroyed(event)   -- issue #504: an Ender Tank leaves its group
+  fork_gencircuit.on_object_destroyed(event)   -- issue #871: a generator's circuit connection goes with it
 end)
---- Fork: the colour code panel of the Ender Chest and Ender Tank (issue #504)
-script.on_event(defines.events.on_gui_opened, fork_ender.on_gui_opened)
-script.on_event(defines.events.on_gui_closed, fork_ender.on_gui_closed)
-script.on_event(defines.events.on_gui_selection_state_changed, fork_ender.on_gui_selection_state_changed)
-script.on_event(defines.events.on_entity_settings_pasted, fork_ender.on_entity_settings_pasted)
---- Fork: blueprints keep the colour code of the Ender Chest and Ender Tank (issue #546)
-script.on_event(defines.events.on_player_setup_blueprint, fork_ender.on_player_setup_blueprint)
-script.on_event(defines.events.on_blueprint_settings_pasted, fork_ender.on_blueprint_settings_pasted)
+--- Fork: a turned or mirrored generator takes its circuit connection along (issue #871)
+script.on_event({ defines.events.on_player_rotated_entity, defines.events.on_player_flipped_entity }, fork_gencircuit.on_turned)
+--- Fork: the colour code panel of the Ender Chest and Ender Tank (issue #504) and the circuit panel of the generators
+--- (issue #871)
+script.on_event(defines.events.on_gui_opened, function(event)
+  fork_ender.on_gui_opened(event)
+  fork_gencircuit.on_gui_opened(event)
+end)
+script.on_event(defines.events.on_gui_closed, function(event)
+  fork_ender.on_gui_closed(event)
+  fork_gencircuit.on_gui_closed(event)
+end)
+script.on_event(defines.events.on_gui_selection_state_changed, function(event)
+  fork_ender.on_gui_selection_state_changed(event)
+  fork_gencircuit.on_gui_event(event)
+end)
+script.on_event({ defines.events.on_gui_checked_state_changed, defines.events.on_gui_elem_changed,
+  defines.events.on_gui_text_changed }, fork_gencircuit.on_gui_event)
+script.on_event(defines.events.on_entity_settings_pasted, function(event)
+  fork_ender.on_entity_settings_pasted(event)
+  fork_gencircuit.on_entity_settings_pasted(event)
+end)
+--- Fork: blueprints keep the colour code of the Ender Chest and Ender Tank (issue #546) and the circuit settings of the
+--- generators (issue #871)
+script.on_event(defines.events.on_player_setup_blueprint, function(event)
+  fork_ender.on_player_setup_blueprint(event)
+  fork_gencircuit.on_player_setup_blueprint(event)
+end)
+script.on_event(defines.events.on_blueprint_settings_pasted, function(event)
+  fork_ender.on_blueprint_settings_pasted(event)
+  fork_gencircuit.on_blueprint_settings_pasted(event)
+end)
 
 -- Raise a custom event when the cutscene ends
 script.on_event(defines.events.on_cutscene_cancelled, function(event)
@@ -179,6 +212,7 @@ script.on_configuration_changed(function(data)
 	fork_wireless.on_configuration_changed()
 	fork_ore_drills.on_configuration_changed()
 	fork_ore_veins.on_configuration_changed()   -- issue #563: a save whose ore mode changed
+	fork_gencircuit.on_configuration_changed()   -- issue #871: the circuit connections of the generators
 end)
 
 --- Fork: a new map notes its ore mode (issue #563, scripts/fork-ore-veins.lua)
