@@ -183,7 +183,7 @@ require("prototypes.173-fork-wireless")
 require("prototypes.174-fork-rockets")
 --- issue #871: the circuit connection of the generators (a proxy for scripts/fork-generator-circuit.lua)
 require("prototypes.175-fork-generator-circuit")
---- issue #880: the Rocket Launch Pad, the space platform and the Lunar Lander (after 174's rockets)
+--- issue #880: the Rocket Launch Pad and the Lunar Lander (after 174's rockets)
 require("prototypes.176-fork-space")
 --- issue #190: GTNH's material recycling (macerator, arc furnace, fluid extractor), after every file that makes recipes
 require("prototypes.157-fork-recycling")

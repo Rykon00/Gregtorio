@@ -29,7 +29,7 @@ local fork_ender = require("scripts.fork-ender")
 require("scripts.fork-ore-furnaces")
 --- Fork: red and green wires for the generators, through a proxy (issue #871, see prototypes/175-fork-generator-circuit.lua)
 local fork_gencircuit = require("scripts.fork-generator-circuit")
---- Fork: the Rocket Launch Pad, the platforms and the Lunar Lander (issue #880, see prototypes/176-fork-space.lua)
+--- Fork: the Rocket Launch Pad and the Lunar Lander (issue #880, see prototypes/176-fork-space.lua)
 local fork_space = require("scripts.fork-space")
 
 local function on_built(event)
@@ -125,13 +125,12 @@ script.on_event(defines.events.on_gui_click, function(event)
   fork_gencircuit.on_gui_click(event)
   fork_space.on_gui_click(event)
 end)
---- Fork: a launch uses the fuel, not the rocket; a pad that goes gives its rocket back; the lander of a new planet (#880)
+--- Fork: a launch uses the fuel, not the rocket; a pad that goes gives its rocket back; the lander of a world (#880)
 script.on_event(defines.events.on_rocket_launch_ordered, fork_space.on_rocket_launch_ordered)
 script.on_event({ defines.events.on_player_mined_entity, defines.events.on_robot_mined_entity, defines.events.on_entity_died },
   fork_space.on_removed)
-script.on_event(defines.events.on_surface_created, fork_space.on_surface_created)
-script.on_event(defines.events.on_space_platform_changed_state, fork_space.on_platform_changed_state)
 script.on_event(defines.events.on_player_changed_surface, fork_space.on_player_changed_surface)
+script.on_event(defines.events.on_player_respawned, fork_space.on_player_respawned)
 --- Fork: the vein recipes an old save keeps for its mines (issue #879)
 script.on_event(defines.events.on_technology_effects_reset, function(event) fork_ore_veins.enable_kept(event.force) end)
 script.on_event(defines.events.on_entity_settings_pasted, function(event)
@@ -201,6 +200,7 @@ local MOTIVATION_TECHS = {
 
 script.on_event(defines.events.on_research_finished, function(event)
   fork_victory.on_research_finished(event)
+  fork_space.on_research_finished()
   if not MOTIVATION_TECHS[event.research.name] then return end
 
   for _, player in pairs(event.research.force.players) do

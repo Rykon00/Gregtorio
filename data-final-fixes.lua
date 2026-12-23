@@ -92,7 +92,7 @@ local VANILLA_RECIPES_REMOVED = {
 --- Gregtorio does not make (they were in Factoriopedia, and nobody could make them), deleted the same way, by the groups of
 --- #323. The items and entities stay.
 local VANILLA_RECIPES_UNUSED = {
-	{ "Space Age planets and the asteroid machines: Gregtorio has neither (its space platforms: 176, issue #880)", {
+	{ "Space Age planets and space platforms: Gregtorio has neither", {
 		"advanced-carbonic-asteroid-crushing", "advanced-metallic-asteroid-crushing",
 		"advanced-oxide-asteroid-crushing", "advanced-thruster-fuel", "advanced-thruster-oxidizer",
 		"agricultural-tower", "ammoniacal-solution-separation", "artificial-jellynut-soil", "artificial-yumako-soil",
@@ -106,8 +106,8 @@ local VANILLA_RECIPES_UNUSED = {
 		"metallic-asteroid-crushing", "metallic-asteroid-reprocessing", "nutrients-from-bioflux",
 		"nutrients-from-biter-egg", "nutrients-from-fish", "nutrients-from-spoilage", "nutrients-from-yumako-mash",
 		"overgrowth-jellynut-soil", "overgrowth-yumako-soil", "oxide-asteroid-crushing", "oxide-asteroid-reprocessing",
-		"pentapod-egg", "rocket-part", "rocket-silo",
-		"supercapacitor", "superconductor", "thruster-fuel", "thruster-oxidizer", "tungsten-carbide",
+		"pentapod-egg", "rocket-part", "rocket-silo", "space-platform-foundation", "space-platform-starter-pack",
+		"supercapacitor", "superconductor", "thruster", "thruster-fuel", "thruster-oxidizer", "tungsten-carbide",
 		"yumako-processing"
 	} },
 	{ "military and equipment: their technologies are disabled", {
@@ -244,12 +244,13 @@ end
 
 ---SPACE AGE PLANETS AND SPACE PLATFORMS (issue #529)
 --- The maintainer's request: the Space Age planets are not part of Gregtorio's game. Its surfaces are Nauvis and the
---- planets of 165 (gt-nether, gt-twilight, gt-end, gt-moon), which copied what they take (Vulcanus' map generation for the
+--- hidden planets of 165 (gt-nether, gt-twilight, gt-end, gt-moon), which copied what they take (Vulcanus' map generation for the
 --- Nether) before this file runs; the tiles, decoratives, noise expressions and the control vulcanus_volcanism stay.
 --- Deleted for good (FORK-REMOVED in the log): the planets and space locations below, every space connection that
---- touches one and the technologies that only lead to them or to a space platform (issue #880: Gregtorio has platforms
---- of its own now, prototypes/176, with the vanilla starter pack, foundation and thruster at GT prices; Tier 1 Rocketry
---- unlocks them, and the vanilla rocket silo still launches to none); with them every reference a load would fail on: the achievements, tips and ambient sounds of a deleted
+--- touches one, the technologies that only lead to them or to a space platform, and the platform starter pack (the
+--- maintainer's decision on #529: Gregtorio has no space platforms, #323 already deleted their recipes; the rocket silo no
+--- longer launches to one, the platform prototypes the engine and Space Age's other prototypes name stay, like #323's
+--- items); with them every reference a load would fail on: the achievements, tips and ambient sounds of a deleted
 --- location (a tip that depends on a deleted tip goes too), the main menu simulations on a deleted planet, a Factoriopedia
 --- simulation there (the entity keeps its page), an item's import location (Nauvis instead), a deleted technology as a
 --- prerequisite. #508's rule below then deletes the autoplace controls only the planets used. space-age stays a
@@ -300,8 +301,18 @@ for _, tech in pairs(data.raw.technology) do
 		tech.effects = keep
 	end
 end
---- the vanilla rocket silo stays without a recipe (#323); 176's pad launches to the platforms
-data.raw["rocket-silo"]["rocket-silo"].launch_to_space_platforms = false
+--- the platform starter pack (no recipe since #323) and its recycling recipe; the rocket silo's rocket stays on Nauvis
+if data.raw["space-platform-starter-pack"] then
+	for name in pairs(data.raw["space-platform-starter-pack"]) do
+		data.raw["space-platform-starter-pack"][name] = nil
+		log("FORK-REMOVED: space-platform-starter-pack " .. name)
+		if data.raw.recipe[name .. "-recycling"] then
+			data.raw.recipe[name .. "-recycling"] = nil
+			log("FORK-REMOVED: recipe " .. name .. "-recycling")
+		end
+	end
+end
+for _, silo in pairs(data.raw["rocket-silo"] or {}) do silo.launch_to_space_platforms = false end
 --- true when a trigger (nested) names a deleted location, connection or technology
 local REFERENCE_KEYS = { surface = true, planet = true, technology = true, space_location = true, space_connection = true }
 local function names_removed(v)

@@ -121,11 +121,11 @@ that hold it. The table of every placed vein, generated from the mod's data (`pr
 | Nether | `gt-nether` | Nether Portal (10 obsidian, Flint and Steel), Reach the Nether (after Iron Furnace and, #573, Steam Macerator) | Steam | 11 | Vulcanus' volcanic rock and lava, no water, no sun; 1:8 |
 | Twilight Forest | `gt-twilight` | Twilight Portal (4 buckets of water, Twilight Crystal), Reach the Twilight Forest | LV | 15 | Nauvis as a dense forest, permanent dusk, half the sun; 1:1 |
 | The End | `gt-end` | End Portal (12 Eyes of Ender), Reach the End | HV | 7 | islands of end stone in the void, permanent night |
-| Moon | `gt-moon` | space platform (#880), Reach the Moon (#879) | HV | 8 | grey regolith, darker maria and craters, no water; a day of 8 of Nauvis' |
+| Moon | `gt-moon` | Tier 1 Rocket from the Rocket Launch Pad (#880), Reach the Moon (#879) | HV | 8 | grey regolith, darker maria and craters, no water; a day of 8 of Nauvis' |
 
-The planets are Space Age planets; the first four have no space connection, `scripts/fork-portals.lua` makes a surface at
-its first portal. The Moon has one from Nauvis (176's `WORLDS`): the engine makes its surface when the first platform
-arrives, and `scripts/fork-space.lua` puts the Lunar Lander there. Space Age's own planets are deleted (#529, `data-final-fixes.lua`); the Nether keeps Vulcanus' terrain, and the
+The planets are Space Age planets without a space connection; `scripts/fork-portals.lua` makes a surface at its first
+portal, `scripts/fork-space.lua` the Moon's at the first flight, with the Lunar Lander that brings players home. Space
+Age's own planets are deleted (#529, `data-final-fixes.lua`); the Nether keeps Vulcanus' terrain, and the
 controls of Vulcanus' resources stay hidden because its lava reads their sliders. Recipes of one dimension carry `surface_conditions` on `gt-dimension` (nether air, glowstone, ender air, end stone;
 moon turf; the water drilling rig on Nauvis only). devcheck counts an ore placed only on a planet behind its reach technology as
 obtainable from that technology on (`planet-mining:<resource>`).

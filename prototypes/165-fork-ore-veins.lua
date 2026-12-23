@@ -6,7 +6,7 @@
 --- Overworld's veins on Nauvis (below).
 ---
 --- FORK_ORE_MIX_SURFACES: GT's dimensions (DimNames) that are, or become, surfaces of Gregtorio, with their surface
---- property gt-dimension (#494: 1 Overworld, 2 Nether, 3 Twilight Forest, 4 End; #879: 5 Moon; 0 is a space platform, #880).
+--- property gt-dimension (#494: 1 Overworld, 2 Nether, 3 Twilight Forest, 4 End; #879: 5 Moon).
 --- FORK_ORE_MIX_SKIPPED: what is left out on purpose, with the reason; keys are a material, "mix:<GT name>" (the vein
 --- is dropped) or "dimension:<DimNames>" (a dimension of GT's veins that is not a surface).
 --- FORK_ORE_MIX_NO_CHAIN: materials whose ore GT processes without the ore chain, with the reason.
@@ -195,9 +195,9 @@ do
 end
 
 --------------------------------------------------------------------------------
---- Issue #879 (plan #878): the Moon as a surface, the planet gt-moon (gt-dimension 5), reached by space platform only
---- (176: its place on the star map, its space connection and lander; the engine makes the surface when the first platform
---- arrives). Grey regolith with darker maria and craters (one voronoi spot per cell of 72 tiles, a third of them empty, a
+--- Issue #879 (plan #878): the Moon as a surface, the planet gt-moon (gt-dimension 5), hidden and without a space
+--- connection like gt-end: the rocket flies there directly (176's WORLDS; scripts/fork-space.lua makes the surface at the
+--- first flight). Grey regolith with darker maria and craters (one voronoi spot per cell of 72 tiles, a third of them empty, a
 --- lighter rim around a darker floor); no water, trees, cliffs or biters.
 ---   * gravity 1.6 is the real Moon's. A pressure of 160 is not: the vacuum's 0 would forbid roboports, boilers and
 ---     burner machines (surface conditions of 10 and more), and flying robots draw power by gravity / pressure, which
@@ -237,11 +237,9 @@ do
 	for _, n in pairs({ "regolith", "mare", "crater", "crater-rim" }) do tiles["gt-moon-" .. n] = {} end
 	local nauvis = data.raw.planet.nauvis
 	data:extend({ {
-		type = "planet", name = "gt-moon",
+		type = "planet", name = "gt-moon", hidden = true,
 		icon = nauvis.icon, icon_size = nauvis.icon_size, starmap_icon = nauvis.starmap_icon,
-		starmap_icon_size = nauvis.starmap_icon_size, distance = nauvis.distance + 2, orientation = nauvis.orientation + 0.015,
-		magnitude = 0.5, order = "a[nauvis]-b[gt-moon]", subgroup = "planets",
-		draw_orbit = false, solar_power_in_space = nauvis.solar_power_in_space,
+		starmap_icon_size = nauvis.starmap_icon_size, distance = 1, orientation = 0.98,
 		map_gen_settings = {
 			autoplace_controls = {},
 			autoplace_settings = { tile = { settings = tiles }, decorative = { settings = {} }, entity = { settings = {} } },

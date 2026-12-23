@@ -4,7 +4,7 @@
   "title": "Gregtorio devcheck space travel",
   "author": "rykon_",
   "factorio_version": "2.1",
-  "description": "Test helper for tools/devcheck (issue #880): a rocket to a space platform, its flight and the way back. Not meant for normal play.",
+  "description": "Test helper for tools/devcheck (issue #880): the direct rocket flight to the Moon and the way back. Not meant for normal play.",
   "dependencies": [
     "? gregtorio-continued"
   ]
