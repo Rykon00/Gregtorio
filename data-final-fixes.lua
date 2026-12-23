@@ -244,7 +244,7 @@ end
 
 ---SPACE AGE PLANETS AND SPACE PLATFORMS (issue #529)
 --- The maintainer's request: the Space Age planets are not part of Gregtorio's game. Its surfaces are Nauvis and the
---- planets of 165 (gt-nether, gt-twilight, gt-end), which copied what they take (Vulcanus' map generation for the
+--- planets of 165 (gt-nether, gt-twilight, gt-end, gt-moon), which copied what they take (Vulcanus' map generation for the
 --- Nether) before this file runs; the tiles, decoratives, noise expressions and the control vulcanus_volcanism stay.
 --- Deleted for good (FORK-REMOVED in the log): the planets and space locations below, every space connection that
 --- touches one and the technologies that only lead to them or to a space platform (issue #880: Gregtorio has platforms

@@ -345,7 +345,7 @@
     drill, the charted veins tagged, names of missing noise expressions dropped from the map settings (each one is a
     warning whenever `calculate_tile_properties` compiles the noise program; the tags read each cell once,
     `storage.fork_ore_veins.cells`); issue #501: the Nether is a surface: the surface property `gt-dimension` (1
-    Overworld, 2 Nether, 3 Twilight Forest, 4 End), the hidden planet `gt-nether` (Vulcanus' terrain without its
+    Overworld, 2 Nether, 3 Twilight Forest, 4 End, 5 Moon), the hidden planet `gt-nether` (Vulcanus' terrain without its
     resources: volcanic rock for netherrack, lava lakes, no water; issue #529 deletes Vulcanus in data-final-fixes.lua
     and keeps the controls its terrain reads, hidden), its 11 veins; 163's `FORK_ORE_VEINS.planets` and
     `.techs` (planet -> its reach technology) also hide the vein recipes of the Nether's ores; devcheck counts a resource
@@ -367,7 +367,10 @@
     `[fork-vein]` locale keys), in map-vein mode a raw ore's "Found in" line, the planet icons of gt-nether, gt-twilight and
     gt-end (`tools/gen_icons.py --drawn`); `FORK_ORE_VEINS.table` is devcheck's section VEINTABLE, `check --vein-table`
     writes the vein table of `docs/ORE-VEINS.md` and `check` fails when it differs; the names check fails for a vein control
-    without its description; `docs/ORE-VEINS.md`; loads after 161)
+    without its description; issue #879: the Moon, the planet `gt-moon` (tiles `gt-moon-regolith`, `-mare`, `-crater` and
+    `-crater-rim`: Aquilo's dust tinted grey, placed by `gt_moon_mare` and `gt_moon_crater`; no water, trees or cliffs), its 8
+    veins, reached by platform (176's `WORLDS`: star map place, connection, `reach-the-moon` unlocks it, lander); the next
+    world is a row there, a planet here and an entry in 163's `planets` and `techs`; `docs/ORE-VEINS.md`; loads after 161)
   - 166 classic veins (issue #563, the maintainer's addendum of 2026-10-24: the vein recipes of the classic ore mode,
     generated from 165's placed veins, never copied from git: one Manual Mine recipe `mining-<GT's mix name in kebab
     case>-vein` per vein with 163's twins, 64 ores per operation shared out by the expected ore tiles of GT's layers as 165
@@ -379,7 +382,9 @@
     technology without the iron pickaxe gives way to the pickaxe's), one of the other surfaces with their reach
     technology, the twins with the first plant's and the LV Miner's technology unless every vein technology is later, then
     163's `unlock_dimension_mines()`; devcheck fails for a placed vein of `FORK_ORE_MIXES` without its recipe and twins or
-    with other ores (section CLASSICVEINS); `docs/ORE-VEINS.md`; loads after 165)
+    with other ores (section CLASSICVEINS); issue #879: in map-vein mode the Moon's old recipes are hidden and unlocked by
+    nothing; mod data `fork-electric-mine`.kept names them, `scripts/fork-ore-veins.lua` keeps them enabled for a force that
+    had reached the Moon (`keep_recipes`, called by the issue's migration); `docs/ORE-VEINS.md`; loads after 165)
   - 167 tips (issue #625: the Tips and tricks category `gregtorio`, a title tip and one tip per tier from steam to MAX
     with the tier's goals after GTNH's quest lines, unlocked by the technology of the tier's science pack; the texts in
     `locale/en/fork.cfg` link the technologies with rich text tags; `FORK_TIPS.describe_machines()` in data-final-fixes gives

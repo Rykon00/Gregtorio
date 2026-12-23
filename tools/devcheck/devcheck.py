@@ -1146,7 +1146,7 @@ ORE_MODE = "gregtorio-continued-ore-mode"
 VEIN_TABLE_BEGIN = "<!-- vein table: written by `devcheck.py check --vein-table` (issue #574), do not edit -->"
 VEIN_TABLE_END = "<!-- end of the vein table -->"
 VEIN_TABLE_DOC = ROOT / "docs" / "ORE-VEINS.md"
-PLANET_NAMES = {"nauvis": "Nauvis", "gt-nether": "Nether", "gt-twilight": "Twilight Forest", "gt-end": "The End"}
+PLANET_NAMES = {"nauvis": "Nauvis", "gt-nether": "Nether", "gt-twilight": "Twilight Forest", "gt-end": "The End", "gt-moon": "Moon"}
 
 
 def vein_table(sec):
@@ -4206,6 +4206,8 @@ def migrate(a):
     print(f"drilling rig of the old save keeps its water, pipes connect (issue #809): {rig.group(1) if rig else 'no result'}")
     turned = re.search(r"DEVCHECK-MIGRATE-TURNED (.*)", log)
     print(f"turned machines of the old save stay as they are (issue #812): {turned.group(1) if turned else 'no result'}")
+    moon = re.search(r"DEVCHECK-MIGRATE-MOON (.*)", log)
+    print(f"the Moon's mines of the old save go on (issue #879): {moon.group(1) if moon else 'no result'}")
     patterns = re.search(r"DEVCHECK-MIGRATE-PATTERNS (.*)", log)
     print(f"pattern providers of the old save: {patterns.group(1) if patterns else 'no result'}")
     job = re.search(r"DEVCHECK-MIGRATE-JOB (.*)", log)
@@ -4258,6 +4260,7 @@ def migrate(a):
         and turbine and not turbine.group(1).startswith("failed") \
         and rig and not rig.group(1).startswith("failed") \
         and turned and not turned.group(1).startswith("failed") \
+        and moon and not moon.group(1).startswith("failed") \
         and patterns and not patterns.group(1).startswith("failed") and job and not job.group(1).startswith("failed") \
         and items and not items.group(1).startswith("failed") and handover_ok \
         and techs and not techs.group(1).startswith("failed") \

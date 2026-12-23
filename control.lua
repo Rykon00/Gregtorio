@@ -132,6 +132,8 @@ script.on_event({ defines.events.on_player_mined_entity, defines.events.on_robot
 script.on_event(defines.events.on_surface_created, fork_space.on_surface_created)
 script.on_event(defines.events.on_space_platform_changed_state, fork_space.on_platform_changed_state)
 script.on_event(defines.events.on_player_changed_surface, fork_space.on_player_changed_surface)
+--- Fork: the vein recipes an old save keeps for its mines (issue #879)
+script.on_event(defines.events.on_technology_effects_reset, function(event) fork_ore_veins.enable_kept(event.force) end)
 script.on_event(defines.events.on_entity_settings_pasted, function(event)
   fork_ender.on_entity_settings_pasted(event)
   fork_gencircuit.on_entity_settings_pasted(event)

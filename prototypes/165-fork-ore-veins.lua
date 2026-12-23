@@ -6,7 +6,7 @@
 --- Overworld's veins on Nauvis (below).
 ---
 --- FORK_ORE_MIX_SURFACES: GT's dimensions (DimNames) that are, or become, surfaces of Gregtorio, with their surface
---- property gt-dimension (#494: 1 Overworld, 2 Nether, 3 Twilight Forest, 4 End).
+--- property gt-dimension (#494: 1 Overworld, 2 Nether, 3 Twilight Forest, 4 End; #879: 5 Moon; 0 is a space platform, #880).
 --- FORK_ORE_MIX_SKIPPED: what is left out on purpose, with the reason; keys are a material, "mix:<GT name>" (the vein
 --- is dropped) or "dimension:<DimNames>" (a dimension of GT's veins that is not a surface).
 --- FORK_ORE_MIX_NO_CHAIN: materials whose ore GT processes without the ore chain, with the reason.
@@ -18,12 +18,15 @@
 FORK_ORE_MIXES = require("prototypes.data.ore-mixes")
 
 FORK_ORE_MIX_SURFACES = {
-	OW = 1, NETHER = 2, TWILIGHT_FOREST = 3, THE_END = 4,
+	OW = 1, NETHER = 2, TWILIGHT_FOREST = 3, THE_END = 4, MOON = 5,
 }
 
 local THAUMCRAFT = "Thaumcraft's infused shard; the mod has no Thaumcraft (#494 decision 4)"
 FORK_ORE_MIX_SKIPPED = {
 	["electrotine"] = "Project Red's ore, left out as in #363; its tiles fall to the neighbouring layer (#494 decision 4)",
+	--- (issue #879: the titanium and chrome vein's; 160's old mine recipe left them out too)
+	["uvarovite"] = "GT's ore of the Moon without a raw ore in the mod (#284), its layer is the neighbouring chromite's",
+	["perlite"] = "GT's ore of the Moon without a raw ore in the mod (#284), a sporadic layer that stays empty",
 	["infused-air"] = THAUMCRAFT, ["infused-earth"] = THAUMCRAFT, ["infused-entropy"] = THAUMCRAFT,
 	["infused-fire"] = THAUMCRAFT, ["infused-order"] = THAUMCRAFT, ["infused-water"] = THAUMCRAFT,
 }
@@ -32,7 +35,7 @@ for name in pairs(FORK_ORE_VEINS.dropped) do
 	FORK_ORE_MIX_SKIPPED["mix:" .. name] = "Thaumcraft vein of the Twilight Forest, dropped (#494 decision 4)"
 end
 --- the dimensions that keep their mines and the Void Miner pools for now (#494: not in this plan)
-for _, d in pairs({ "ENDASTEROID", "EVERGLADES", "MOON", "DEIMOS", "MARS", "PHOBOS", "ASTEROIDS", "CALLISTO", "CERES",
+for _, d in pairs({ "ENDASTEROID", "EVERGLADES", "DEIMOS", "MARS", "PHOBOS", "ASTEROIDS", "CALLISTO", "CERES",
 	"EUROPA", "GANYMEDE", "ROSS128B", "IO", "MERCURY", "VENUS", "ENCELADUS", "MIRANDA", "OBERON", "TITAN", "ROSS128BA",
 	"PROTEUS", "TRITON", "HAUMEA", "KUIPERBELT", "MAKEMAKE", "PLUTO", "BARNARDC", "BARNARDE", "BARNARDF", "CENTAURIBB",
 	"TCETIE", "VEGAB", "ANUBIS", "HORUS", "MAAHES", "MEHENBELT", "NEPER", "SETH" }) do
@@ -74,7 +77,7 @@ FORK_ORE_MIX_NO_CHAIN = {
 --------------------------------------------------------------------------------
 
 --- the planets with map veins (DimNames -> planet, 163's FORK_ORE_VEINS.planets: Nauvis, the Nether since V5, the
---- Twilight Forest since V6, The End since V7)
+--- Twilight Forest since V6, The End since V7, the Moon since #879)
 FORK_ORE_VEINS.start = { "Coal", "Iron", "Copper", "Cassiterite" }
 FORK_ORE_VEINS.resources = {}
 
@@ -188,6 +191,65 @@ do
 			["solar-power"] = 0, pressure = 1000, gravity = 10 },
 		surface_render_parameters = nauvis.surface_render_parameters,
 		persistent_ambient_sounds = nauvis.persistent_ambient_sounds,
+	} })
+end
+
+--------------------------------------------------------------------------------
+--- Issue #879 (plan #878): the Moon as a surface, the planet gt-moon (gt-dimension 5), reached by space platform only
+--- (176: its place on the star map, its space connection and lander; the engine makes the surface when the first platform
+--- arrives). Grey regolith with darker maria and craters (one voronoi spot per cell of 72 tiles, a third of them empty, a
+--- lighter rim around a darker floor); no water, trees, cliffs or biters.
+---   * gravity 1.6 is the real Moon's. A pressure of 160 is not: the vacuum's 0 would forbid roboports, boilers and
+---     burner machines (surface conditions of 10 and more), and flying robots draw power by gravity / pressure, which
+---     160 keeps at Nauvis' value, so every Gregtorio machine works here;
+---   * a day of 8 of Nauvis' (GTNH's Galacticraft: WorldProviderMoon's day of 192000 ticks is 8 of Minecraft's), without
+---     clouds.
+--------------------------------------------------------------------------------
+
+do
+	local function voronoi(kind, seed)
+		return "voronoi_" .. kind .. "{x = x, y = y, seed0 = map_seed, seed1 = " .. seed
+			.. ", grid_size = 72, distance_type = 'euclidean', jitter = 0.7}"
+	end
+	data:extend({
+		--- the distance from a crater's middle in radii: 1 is the rim (no crater where the cell's value is below a third)
+		{ type = "noise-expression", name = "gt_moon_crater",
+			expression = "if(cell < 0.33, 9, spot / (0.1 + 0.3 * cell))",
+			local_expressions = { cell = voronoi("cell_id", 51), spot = voronoi("spot_noise", 51) } },
+		{ type = "noise-expression", name = "gt_moon_mare",
+			expression = "basis_noise{x = x, y = y, seed0 = map_seed, seed1 = 52, input_scale = 1 / 160, output_scale = 1}"
+				.. " + 0.2 * basis_noise{x = x, y = y, seed0 = map_seed, seed1 = 53, input_scale = 1 / 25, output_scale = 1} > 0.25" },
+	})
+	local function ground(name, from, tint, color, expr, letter)
+		local t = table.deepcopy(data.raw.tile[from])
+		t.name, t.localised_name, t.order = name, { "tile-name." .. name }, "z[gt]-c[moon]-" .. letter
+		t.tint, t.map_color = tint, color
+		t.autoplace = { probability_expression = expr }
+		t.frozen_variant, t.thawed_variant, t.sprite_usage_surface = nil, nil, nil
+		data:extend({ t })
+	end
+	ground("gt-moon-regolith", "dust-flat", { 0.86, 0.86, 0.88 }, { 128, 128, 132 }, "1", "a")
+	ground("gt-moon-mare", "dust-patchy", { 0.75, 0.75, 0.78 }, { 88, 88, 93 }, "2 * gt_moon_mare", "b")
+	ground("gt-moon-crater", "dust-lumpy", { 0.68, 0.68, 0.71 }, { 72, 72, 77 }, "3 * (gt_moon_crater < 0.85)", "c")
+	ground("gt-moon-crater-rim", "dust-crests", { 1, 1, 1 }, { 165, 165, 170 },
+		"4 * (gt_moon_crater >= 0.85) * (gt_moon_crater < 1.1)", "d")
+	local tiles = {}
+	for _, n in pairs({ "regolith", "mare", "crater", "crater-rim" }) do tiles["gt-moon-" .. n] = {} end
+	local nauvis = data.raw.planet.nauvis
+	data:extend({ {
+		type = "planet", name = "gt-moon",
+		icon = nauvis.icon, icon_size = nauvis.icon_size, starmap_icon = nauvis.starmap_icon,
+		starmap_icon_size = nauvis.starmap_icon_size, distance = nauvis.distance + 2, orientation = nauvis.orientation + 0.015,
+		magnitude = 0.5, order = "a[nauvis]-b[gt-moon]", subgroup = "planets",
+		draw_orbit = false, solar_power_in_space = nauvis.solar_power_in_space,
+		map_gen_settings = {
+			autoplace_controls = {},
+			autoplace_settings = { tile = { settings = tiles }, decorative = { settings = {} }, entity = { settings = {} } },
+			property_expression_names = { cliffiness = "0" },
+		},
+		surface_properties = { ["gt-dimension"] = 5, ["day-night-cycle"] = 8 * nauvis.surface_properties["day-night-cycle"],
+			["magnetic-field"] = 0, ["solar-power"] = 100, pressure = 160, gravity = 1.6 },
+		surface_render_parameters = { shadow_opacity = 0.9 },
 	} })
 end
 
@@ -481,7 +543,7 @@ FORK_ORE_VEINS.fill = tonumber(E.gt_fill)   -- GT's chance of a tile x this (the
 ---     secondary, in between, sporadic; an ore of two layers once), GT's weight, density and size, and per surface its
 ---     share of the cells with a vein (`[fork-vein]` locale keys, the numbers as parameters);
 ---   * in map-vein mode a raw ore of a vein says in its description which veins hold it and in which layers;
----   * gt-nether, gt-twilight and gt-end have icons of their own (graphics/icons/<planet>.png, drawn by
+---   * gt-nether, gt-twilight, gt-end and gt-moon have icons of their own (graphics/icons/<planet>.png, drawn by
 ---     tools/gen_icons.py --drawn).
 --- FORK_ORE_VEINS.table (one row per placed vein) is devcheck's section VEINTABLE for the vein table of
 --- docs/ORE-VEINS.md; devcheck's names check fails for a vein control without its description.
@@ -575,7 +637,7 @@ if not FORK_CLASSIC_ORES then
 end
 
 --- the planets' own icons
-for _, planet in pairs({ "gt-nether", "gt-twilight", "gt-end" }) do
+for _, planet in pairs({ "gt-nether", "gt-twilight", "gt-end", "gt-moon" }) do
 	local p = data.raw.planet[planet]
 	p.icon, p.icon_size = "__gregtorio-continued__/graphics/icons/" .. planet .. ".png", 64
 	p.starmap_icon, p.starmap_icon_size = p.icon, 64

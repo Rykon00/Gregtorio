@@ -2394,7 +2394,7 @@ function setup_veins_test()
 	local ok, err = pcall(function()
 		local d = prototypes.mod_data["fork-ore-veins"].data
 		local parts, size = {}, nil
-		for _, planet in pairs({ "nauvis", "gt-nether", "gt-twilight", "gt-end" }) do
+		for _, planet in pairs({ "nauvis", "gt-nether", "gt-twilight", "gt-end", "gt-moon" }) do
 			if d.planets[planet] then
 				local text, sz = check_planet_veins(d, planet, vt)
 				parts[#parts + 1] = text

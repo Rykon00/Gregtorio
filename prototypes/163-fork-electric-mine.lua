@@ -94,6 +94,7 @@ FORK_ELECTRIC_MINE_EXCLUDED = {
 	["clay-ball-manual-digsite"] = "ground work at the Dig Site (clay), no ore",
 	["digging-soul-sand"] = "ground work at the Dig Site (the Nether's soul sand), no ore",
 	["digging-moon-turf"] = "ground work at the Dig Site (the Moon's turf), no ore",
+	["digging-moon-turf-anywhere"] = "issue #879: the moon turf of an old save's Dig Sites, no vein",
 	["digging-obsidian"] = "ground work at the Dig Site (issue #501: obsidian of the lava pools, for the Nether Portal), no ore",
 }
 
@@ -415,11 +416,13 @@ end
 for _, name in ipairs(twins) do FORK_ELECTRIC_MINE.make_twins(name) end
 
 --- the dimensions (DimNames) that are surfaces with map veins, their planet and the technology that reaches it; 165 makes
---- the planets and their veins (issue #501: the Nether; issue #502: the Twilight Forest; issue #503: The End)
+--- the planets and their veins (issue #501: the Nether; issue #502: the Twilight Forest; issue #503: The End; issue #879:
+--- the Moon)
 FORK_ORE_VEINS = FORK_ORE_VEINS or {}
-FORK_ORE_VEINS.planets = { OW = "nauvis", NETHER = "gt-nether", TWILIGHT_FOREST = "gt-twilight", THE_END = "gt-end" }
+FORK_ORE_VEINS.planets = { OW = "nauvis", NETHER = "gt-nether", TWILIGHT_FOREST = "gt-twilight", THE_END = "gt-end",
+	MOON = "gt-moon" }
 FORK_ORE_VEINS.techs = { NETHER = "reach-the-nether", TWILIGHT_FOREST = "reach-the-twilight-forest",
-	THE_END = "reach-the-end" }
+	THE_END = "reach-the-end", MOON = "reach-the-moon" }
 --- GT's veins the map leaves out (#494 decision 4: Thaumcraft's; 165 lists them in FORK_ORE_MIX_SKIPPED); their
 --- ores do not count for the rule below (the amber vein stays a dimension mine's)
 FORK_ORE_VEINS.dropped = { AquaIgnis = true, TerraAer = true, PerditioOrdo = true }
@@ -428,7 +431,8 @@ FORK_ORE_VEINS.dropped = { AquaIgnis = true, TerraAer = true, PerditioOrdo = tru
 --- every surface with map veins) is hidden with its twins: the mining drills mine those ores now. Issue #505 (V9) deleted
 --- the ones of Nauvis, the Nether and the Twilight Forest (07, 09, 160); the rule still hides those of later dimensions
 --- whose ores the map veins hold (Ross128b's carbon vein, the Everglades' GTPP0), which stay until their surfaces come; the
---- other veins stay the dimension mines' recipes.
+--- other veins stay the dimension mines' recipes. Issue #879: the Moon's three recipes are hidden too and lose their
+--- unlocks (166); a force that had reached the Moon before keeps them enabled for its running mines (mod data: kept).
 do
 	local overworld = {}
 	for _, m in pairs(require("prototypes.data.ore-mixes").mixes) do

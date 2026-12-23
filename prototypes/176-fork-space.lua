@@ -27,8 +27,7 @@
 --- Surface properties:
 ---   * gt-dimension of a platform is 0 (the property's default is 1, the Overworld): machines that need ground get
 ---     surface_conditions of at least 1 below (a recipe's condition does not stop a recipe set by script);
----   * gt-launch-site is 1 where a platform can be in orbit (Nauvis; 165 sets it on its planets with a space connection)
----     and 0 elsewhere: no pad in the Nether, the Twilight Forest, The End or on a platform.
+---   * gt-launch-site is 1 where a platform can be in orbit (Nauvis and WORLDS below) and 0 elsewhere: no pad in the Nether, the Twilight Forest, The End or on a platform.
 --- Everything comes with Tier 1 Rocketry; nothing of it needs an ore of the Moon. #323 and #529 stay for the rest: the
 --- Space Age planets, their technologies, the asteroid machines and the platform tips are still deleted.
 --- Loads after 174.
@@ -56,6 +55,19 @@ local function next_order() order = order + 1; return string.format("b%03d", ord
 
 data:extend({ { type = "surface-property", name = "gt-launch-site", default_value = 0, order = "z-gt-b" } })
 data.raw.planet.nauvis.surface_properties["gt-launch-site"] = 1
+--- the worlds of the platforms (165's planets): the technology that opens each and the way from Nauvis in km. No asteroids
+--- on it: nothing here can shoot them or collects them yet (the T1 trip has no danger in GTNH either)
+local WORLDS = { ["gt-moon"] = { tech = "reach-the-moon", length = 1000 } }
+FORK_SPACE = { worlds = WORLDS, landers = {} }
+for planet, w in pairs(WORLDS) do
+	data.raw.planet[planet].surface_properties["gt-launch-site"] = 1
+	data:extend({ { type = "space-connection", name = "nauvis-" .. planet, subgroup = "planet-connections", from = "nauvis",
+		to = planet, order = "a", length = w.length, asteroid_spawn_definitions = {} } })
+	local t = data.raw.technology[w.tech]
+	t.effects = t.effects or {}
+	table.insert(t.effects, 1, { type = "unlock-space-location", space_location = planet, use_icon_overlay_constant = true })
+	FORK_SPACE.landers[planet] = true
+end
 data.raw.surface["space-platform"].surface_properties["gt-dimension"] = 0
 
 --- the machines that mine, drill or pump the ground, and the Space Elevator's shaft
@@ -249,8 +261,7 @@ data:extend({ {
 	tag = "[item=" .. ROCKET .. "]", indent = 1, trigger = { type = "research", technology = TECH }, starting_status = "locked",
 } })
 
-FORK_SPACE = { pad = PAD, lander = LANDER, landers = {} }
 data:extend({ { type = "mod-data", name = "fork-space", data = {
 	pad = PAD, lander = LANDER, rockets = { [LAUNCH] = ROCKET }, fuel = "thruster-fuel", oxidizer = "thruster-oxidizer",
-	landers = FORK_SPACE.landers,   -- planet -> true: 165's planets with a space connection
+	landers = FORK_SPACE.landers,   -- planet -> true
 } } })

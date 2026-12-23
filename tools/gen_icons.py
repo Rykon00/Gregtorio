@@ -530,6 +530,8 @@ def draw_torch():
 
 # --- issue #574: the planet icons of the Nether, the Twilight Forest and The End (the map generator shows one per surface
 # a vein is on; they had Vulcanus' and Nauvis' globes): a lit globe with the surface's ground and its spots
+MOON = [(46, 46, 50), (84, 84, 89), (122, 122, 127), (160, 160, 165), (200, 200, 204)]   # issue #879
+MOON_CRATERS = [(0.25, -0.3, 0.2), (-0.35, 0.05, 0.27), (0.3, 0.4, 0.23), (-0.15, -0.6, 0.13), (-0.25, 0.6, 0.12)]
 NETHERRACK = [(40, 10, 12), (70, 18, 20), (104, 32, 30), (138, 52, 44), (170, 78, 62)]
 NETHER_LAVA = [(200, 70, 10), (236, 120, 20), (255, 180, 60), (255, 230, 140)]
 FOREST = [(12, 34, 18), (22, 58, 28), (36, 84, 40), (58, 112, 54), (92, 142, 72)]
@@ -545,7 +547,7 @@ def spot(x, y, seed, scale):
 
 
 def draw_planet(kind):
-    """64 x 64 RGBA: a globe lit from the upper left, its ground and spots by kind (nether, twilight, end)"""
+    """64 x 64 RGBA: a globe lit from the upper left, its ground and spots by kind (nether, twilight, end, moon)"""
     size = 64
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     px = img.load()
@@ -568,6 +570,12 @@ def draw_planet(kind):
                     px[x, y] = tone(FOREST_TREE, light * 0.9)
                 else:
                     px[x, y] = tone(FOREST, light)
+            elif kind == "moon":   # issue #879: maria and craters, a lighter rim around a darker floor
+                s = light - (0.18 if spot(x, y, 6, 11) > 0.62 else 0)
+                for cx, cy, cr in MOON_CRATERS:
+                    q = math.hypot(dx - cx, dy - cy) / cr
+                    s += -0.22 if q < 0.75 else 0.2 if q < 1.05 else 0
+                px[x, y] = tone(MOON, s)
             else:
                 land = math.hypot(dx + 0.15, dy + 0.1) < 0.55 or spot(x, y, 5, 9) > 0.8
                 px[x, y] = tone(END_STONE if land else END_VOID, light)
@@ -716,7 +724,7 @@ def drawn():
     save_if_changed(draw_torch(), ICONS / "gt-torch.png")
     save_if_changed(draw_torch().resize((64, 64), Image.NEAREST), ENTITY / "gt-torch.png")
     #  issue #574: the planet icons of the Nether, the Twilight Forest and The End
-    for planet, kind in (("gt-nether", "nether"), ("gt-twilight", "twilight"), ("gt-end", "end")):
+    for planet, kind in (("gt-nether", "nether"), ("gt-twilight", "twilight"), ("gt-end", "end"), ("gt-moon", "moon")):
         save_if_changed(draw_planet(kind), ICONS / (planet + ".png"))
     #  issue #654: the godforge's star (its working visualisation)
     save_if_changed(draw_star(), ENTITY / "godforge-star.png")
