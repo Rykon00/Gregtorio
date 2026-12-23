@@ -49,6 +49,14 @@ local function dropped(surface, position)
 end
 
 local STEPS = {
+	{ "nothing of a space platform shows", 60, function() return true end, function()
+		for _, n in pairs({ "space-platform-foundation", "asteroid-collector", "thruster", "cargo-landing-pad", "rocket-silo" }) do
+			expect(not prototypes.item[n] or prototypes.item[n].hidden, "the item " .. n .. " is not hidden")
+		end
+		for n, e in pairs(prototypes.get_entity_filtered({ { filter = "type", type = "asteroid" } })) do
+			expect(e.hidden, "the asteroid " .. n .. " is not hidden")
+		end
+	end },
 	{ "a pad is mined while it readies its rocket", 60, function() return storage.early.crafting_progress > 0 end, function()
 		local inv = game.create_inventory(20)
 		space("give_back", storage.early, inv)

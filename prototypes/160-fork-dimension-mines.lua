@@ -103,7 +103,7 @@ create_recipe{
 local IN_NETHER = { { property = "gt-dimension", min = 2, max = 2 } }
 data.raw.recipe["nether-air-intake"].surface_conditions = IN_NETHER
 data.raw.recipe["mining-glowstone-vein"].surface_conditions = IN_NETHER
-data.raw.recipe["water-drilling-rig"].surface_conditions = { { property = "gt-dimension", max = 1 } }
+data.raw.recipe["water-drilling-rig"].surface_conditions = { { property = "gt-dimension", min = 1, max = 1 } }
 --- issue #617 (the maintainer's decision of 2026-10-28): ancient debris, the start of GT's netherite chain
 --- (gregtech/loaders/postload/chains/NetheriteRecipes.java:313-321), lies in GTNH's Nether scattered like small ores
 --- (Et Futurum Requiem's world gen, GT-New-Horizons-Modpack config/etfuturum/world.cfg:110-111, 182-183: veins of 2 or 3);

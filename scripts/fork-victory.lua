@@ -8,6 +8,14 @@ function fork_victory.on_research_finished(event)
 	if not (research and research.valid and research.name == "victory") then return end
 	if storage.fork_victory_declared then return end
 	storage.fork_victory_declared = true
+	--- (issue #882: freeplay's text for Space Age praises an interstellar space platform)
+	game.set_win_ending_info{
+		image_path = "__base__/script/freeplay/victory.png",
+		title = { "gui-game-finished.victory" },
+		message = { "fork-victory.message" },
+		bullet_points = { { "fork-victory.max" }, { "fork-victory.levels" } },
+		final_message = { "fork-victory.final" },
+	}
 	game.set_game_state{
 		game_finished = true,
 		player_won = true,
