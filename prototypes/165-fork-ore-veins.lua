@@ -197,7 +197,7 @@ end
 --------------------------------------------------------------------------------
 --- Issue #879 (plan #878): the Moon as a surface, the planet gt-moon (gt-dimension 5), hidden and without a space
 --- connection like gt-end: the rocket flies there directly (176's WORLDS; scripts/fork-space.lua makes the surface at the
---- first flight). Grey regolith with darker maria and craters (one voronoi spot per cell of 72 tiles, a third of them empty, a
+--- first flight). Grey regolith with darker maria and craters (one voronoi spot per cell of 96 tiles, a tenth of them empty, a
 --- lighter rim around a darker floor); no water, trees, cliffs or biters.
 ---   * gravity 1.6 is the real Moon's. A pressure of 160 is not: the vacuum's 0 would forbid roboports, boilers and
 ---     burner machines (surface conditions of 10 and more), and flying robots draw power by gravity / pressure, which
@@ -209,12 +209,14 @@ end
 do
 	local function voronoi(kind, seed)
 		return "voronoi_" .. kind .. "{x = x, y = y, seed0 = map_seed, seed1 = " .. seed
-			.. ", grid_size = 72, distance_type = 'euclidean', jitter = 0.7}"
+			.. ", grid_size = 96, distance_type = 'euclidean', jitter = 0.5}"
 	end
 	data:extend({
-		--- the distance from a crater's middle in radii: 1 is the rim (no crater where the cell's value is below a third)
+		--- the distance from a crater's middle in radii: 1 is the rim (no crater where the cell's value is below 0.1);
+		--- the largest radius with its rim, 0.3 cells, hardly passes the 0.25 between a middle and the border of its cell, which
+		--- would cut the crater off in a straight line
 		{ type = "noise-expression", name = "gt_moon_crater",
-			expression = "if(cell < 0.33, 9, spot / (0.1 + 0.3 * cell))",
+			expression = "if(cell < 0.1, 9, spot / (0.07 + 0.2 * cell))",
 			local_expressions = { cell = voronoi("cell_id", 51), spot = voronoi("spot_noise", 51) } },
 		{ type = "noise-expression", name = "gt_moon_mare",
 			expression = "basis_noise{x = x, y = y, seed0 = map_seed, seed1 = 52, input_scale = 1 / 160, output_scale = 1}"

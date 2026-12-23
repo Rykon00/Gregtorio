@@ -3,6 +3,7 @@ Version: 0.5.22
   Features:
     - The rocket you build flies you to another world (issue #880): the new Rocket Launch Pad (Tier 1 Rocketry) launches the Tier 1 Rocket from Nauvis directly to the Moon, with you and your whole inventory. Open the pad next to it and choose the world. A launch takes 100 diesel, the rocket comes back into the pad. Goods travel by Ender Chest and Ender Tank. The Nether, the Twilight Forest and The End keep their portals.
     - The Moon is a world of its own (issue #879): grey plains, dark maria and craters with GT New Horizons' 8 ore veins of the Moon, five of them new on the map (Bauxite, Galena, Bastnasite & Monazite, Quartzite & Quartz and Ilmenite). Reach the Moon opens it. A Lunar Lander waits at the landing site and brings you home with your inventory for free, also after a death there.
+    - The victory window speaks of the stargate instead of a space platform, and the parts of the space platforms, the asteroids and the vanilla rocket silo, which have no recipe, are gone from Factoriopedia and the item choosers (issue #882).
   Changes:
     - In new games with map veins the Dimension Mine, the Miners and the Ore Drilling Plants have no Moon recipes any more, and moon turf is dug on the Moon (issue #879). In saves that have reached the Moon these recipes stay, running mines go on, and rockets can fly there at once. The classic ore mode keeps its recipes.
 ---------------------------------------------------------------------------------------------------

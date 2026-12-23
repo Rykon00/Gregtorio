@@ -103,6 +103,7 @@ pad.fluid_boxes_off_when_no_fluid_recipe = false
 
 local lander = silo(LANDER, "lander-ascent", ASCENT)
 lander.minable = nil
+lander.surface_conditions = nil   -- (nobody builds it: no "Buildable on" in its tooltip)
 lander.flags = { "placeable-neutral", "not-blueprintable", "not-deconstructable", "not-upgradable", "not-in-made-in" }
 lander.is_military_target = false
 data:extend({ pad, lander })
