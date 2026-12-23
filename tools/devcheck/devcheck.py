@@ -237,7 +237,7 @@ def remove_path(p):
 
 
 def prepare_mods(with_runtime=False, gregtorio_zip=None, with_migrate=False, menusim=None, gregtorio=True,
-                 settings=None, old_migrations=(), with_switch=False, helper=True):
+                 settings=None, old_migrations=(), with_switch=False, helper=True, with_space=False):
     """mods/ = dependency zips + the mod (working copy or a zip) + devcheck helper mods.
     menusim: name of a main menu simulation for the menusim helper mod, or {"name": ..., more config} (written into the
     helper's config.lua); gregtorio=False leaves the mod out; helper=False leaves out the check helper too (issue #588:
@@ -295,6 +295,9 @@ def prepare_mods(with_runtime=False, gregtorio_zip=None, with_migrate=False, men
     if with_switch:
         link_dir(MODS / "zz-gregtorio-devcheck-switch", helper_dir(HERE / "switchmod"))
         enabled.append("zz-gregtorio-devcheck-switch")
+    if with_space:
+        link_dir(MODS / "zz-gregtorio-devcheck-space", helper_dir(HERE / "spacemod"))
+        enabled.append("zz-gregtorio-devcheck-space")
     if menusim:
         # a copy, not a link: config.lua names the simulation to run
         shutil.copytree(HERE / "menusimmod", MODS / "zz-gregtorio-devcheck-menusim")
@@ -537,6 +540,8 @@ class Model:
         for r in sorted(self.unlocked):
             v = self.R[r]
             if r.endswith("-recycling") or r.startswith("void-") or v["cat"] in ("recycling", "parameters"):
+                continue
+            if r in SCRIPT_MACHINE_RECIPES:
                 continue
             missing = [i for i in v["ing"] if i not in self.avail]
             machines = [m for m in self.crafters if v["cats"] & set(self.C.get(m, []))]
@@ -2617,6 +2622,8 @@ REMOVED_KEYS_OTHER_MODS = {
 # Issue #640: empty since data-final-fixes.lua disables every vanilla technology behind a disabled one (the 19 armor,
 # equipment, explosives, fusion reactor and spidertron technologies that stood in the tree for good before)
 UNRESEARCHABLE_OK = []
+# Issue #880: the recipe of a machine without an item, which only a script builds (the Lunar Lander)
+SCRIPT_MACHINE_RECIPES = {"lander-ascent"}
 # Issue #29: the quality-of-life techs whose vanilla gate is disabled; each must be researchable or hidden
 # (prototypes/103-fork-qol-techs.lua re-gates them onto Gregtorio techs)
 QOL_TECHS = (["bulk-inserter", "stack-inserter", "logistics-3", "turbo-transport-belt",
@@ -3744,6 +3751,27 @@ def switch(a):
     return 1 if failed else 0
 
 
+def space(a):
+    """Issue #880: the trip by space platform (spacemod/control.lua): the launch pad, the rocket that comes back, the
+    starter pack, a passenger, the Fuel Loader and, with gt-moon (issue #879), the flight, the landing and the ways back."""
+    prepare_mods(with_space=True, settings=parse_settings(getattr(a, "set", None)))
+    log = factorio("--create", str(WORK / "space-map.zip"), *seed_args(a))
+    fails = re.findall(r"DEVCHECK-SPACE-FAIL (.*)", log)
+    if load_errors(log):
+        print(load_errors(log))
+        return 1
+    log = factorio("--benchmark", str(WORK / "space-map.zip"), "--benchmark-ticks", str(getattr(a, "space_ticks", 16000)))
+    for step in re.findall(r"DEVCHECK-SPACE-STEP (.*)", log):
+        print("  " + step)
+    fails += re.findall(r"DEVCHECK-SPACE-FAIL (.*)", log)
+    res = re.search(r"DEVCHECK-SPACE ((?:ok|failed).*)", log)
+    print("space travel: " + (res.group(1) if res else "no result " + (load_errors(log) or script_error(log) or "")))
+    report("space travel problems (issue #880)", fails)
+    ok = res and res.group(1).startswith("ok") and not fails
+    print("\nRESULT: " + ("OK" if ok else "PROBLEMS FOUND"))
+    return 0 if ok else 1
+
+
 def seed_args(a):
     if a.seed == "random":
         return []
@@ -4637,6 +4665,10 @@ def main():
     sub.add_parser("handover", help="issue #83: prototype of the ME state hand-over to me-network")
     sw = sub.add_parser("switch", help="issue #563: a save switches its ore mode, both ways")
     sw.add_argument("--seed", default=str(DEFAULT_SEED), help=f"map seed or `random` (default {DEFAULT_SEED})")
+    sp = sub.add_parser("space", help="issue #880: a rocket to a space platform, its flight and the way back")
+    sp.add_argument("--space-ticks", type=int, default=16000, help="ticks to run at most (default 16000)")
+    sp.add_argument("--set", action="append", metavar="SETTING=VALUE", help="force a startup setting, as for check")
+    sp.add_argument("--seed", default=str(DEFAULT_SEED), help=f"map seed or `random` (default {DEFAULT_SEED})")
     gd = sub.add_parser("gtnh-diff", help="issue #679: report of Gregtorio's recipes against GT New Horizons' recipe dump")
     gd.add_argument("--dump", help="default: tools/gtnh_dump/gtnh-merged.json.gz (issue #714) if it exists, else "
                                    "tools/gtnh_dump/gtnh-recipes.json.gz")
@@ -4669,11 +4701,13 @@ def main():
         return handover(a)
     if a.cmd == "switch":
         return switch(a)
+    if a.cmd == "space":
+        return space(a)
     if a.cmd == "gtnh-diff":
         return gtnh_diff(a)
     if a.cmd == "desync":
         return desync(a)
-    return (check(a) or one_pack(a) or runtime(a) or classic(a) or boilers(a) or overclocking(a) or menusim_own(a)
+    return (check(a) or one_pack(a) or runtime(a) or space(a) or classic(a) or boilers(a) or overclocking(a) or menusim_own(a)
             or (0 if a.no_desync else desync_all(a)))
 
 

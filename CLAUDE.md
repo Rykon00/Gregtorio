@@ -493,9 +493,8 @@
   technology (`VANILLA_RECIPES_UNUSED`, by group); the nested tips-and-tricks triggers lose the branches that need a
   deleted recipe (`FORK-TIP` in the log), and machines lose a deleted fixed recipe (captive biter spawner, rocket silo).
   Issue #529 (its section "SPACE AGE PLANETS AND SPACE PLATFORMS" after #323's):
-  the Space Age planets and space locations (`REMOVED_LOCATIONS`), their space connections, the planet discovery and space
-  platform technologies (`REMOVED_TECHS`, the maintainer's decision: Gregtorio has no space platforms) and the platform
-  starter pack are deleted with every reference a load fails on (achievements, ambient sounds, tips and the tips that
+  the Space Age planets and space locations (`REMOVED_LOCATIONS`), their space connections and the planet discovery and
+  space platform technologies (`REMOVED_TECHS`; Gregtorio has platforms of its own since #880, see below) are deleted with every reference a load fails on (achievements, ambient sounds, tips and the tips that
   depend on them, main menu simulations on a deleted planet, Factoriopedia simulations, import locations, prerequisites);
   165 copies Vulcanus' terrain for the Nether before. #508's control rule (after the map presets) deletes every autoplace
   control no planet lists, unless a noise expression or an autoplace reads its sliders (`control:<name>:size`): such a
@@ -639,6 +638,18 @@
   back): the machine runs again only when no reason is left. The molds, the maintenance, the space elevator, fork-power's
   fuel check (reason `fuel`, issue #871) and the generators' circuit condition (reason `circuit`) use it; a new script
   that sets `disabled_by_script` on a machine or generator should too.
+- Space travel (issue #880, plan #878, `prototypes/176-fork-space.lua`, `scripts/fork-space.lua`): every trip from the
+  Moon on goes by space platform, there is no direct flight; the Nether, the Twilight Forest and The End keep their
+  portals. The Rocket Launch Pad is a `rocket-silo` of our own: the engine uses the rocket item up, so the script puts it
+  back on `on_rocket_launch_ordered` and gives it back with a mined or destroyed pad: a launch costs only diesel. The
+  engine refuses a passenger with items in its own window, so the panels beside the pad's, the lander's and the hub's
+  window launch and land players with their inventory (`LuaEntity.launch_rocket(destination, character)`,
+  `LuaPlayer.land_on_planet`). Nobody is stranded: the script keeps a Lunar Lander (free, passengers only, not minable)
+  at the landing site of every planet of the mod data `fork-space`'s `landers`, and the lander brings a player home
+  without their items when no platform there can fly. Nothing of the first trip may need an ore of the Moon. Surface
+  property `gt-dimension` of a platform is 0, so a machine that works the ground gets the entity condition
+  `gt-dimension` >= 1 (176's GROUND list: a recipe's `surface_conditions` do not stop a recipe a script sets); `gt-launch-site`
+  is 1 where a pad may stand. `devcheck.py space` (part of `all`, `tools/devcheck/spacemod`) plays the trip.
 - Generator circuit connection (issue #871, `prototypes/175-fork-generator-circuit.lua`, `scripts/fork-generator-circuit.lua`):
   Factorio 2.1 cannot wire `burner-generator` and `generator`, so every shown generator gets a proxy (a hidden constant
   combinator without collision, flag `player-creation` so blueprints keep it, its hidden item only for that) at the

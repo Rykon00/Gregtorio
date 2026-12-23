@@ -1,4 +1,12 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.5.22
+  Features:
+    - Rockets fly to a space platform (issue #880): the Rocket Launch Pad launches the Tier 1 Rocket into the orbit with cargo or with you and your whole inventory. A launch takes 100 diesel, the rocket comes back. Every trip to another world goes by platform; the Nether, the Twilight Forest and The End keep their portals.
+    - Tier 1 Rocketry unlocks the first space platform (issue #880) at the price of GT New Horizons' space station: the starter pack, foundations, a thruster and the Fuel Loader, which makes its fuel and oxidizer from Diesel Cells and the new Oxygen Cells.
+  Changes:
+    - Space platforms of old saves made with Space Age work again (issue #880); they stay where they were.
+    - Machines that mine, drill or pump the ground, the void miners and the Space Elevator cannot stand on a space platform (issue #880).
+---------------------------------------------------------------------------------------------------
 Version: 0.5.21
 Date: 2026-12-21
   Features:

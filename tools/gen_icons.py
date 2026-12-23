@@ -35,6 +35,7 @@ TIER_HUE = {"luv": 320, "zpm": 190, "uv": 130, "uhv": 0, "uev": 90, "uiv": 150, 
 # explicit donors (icon to recolor, hue in degrees) where the longest-suffix guess picks a bad one
 DONORS = {
     "gasoline-cell": ("diesel-cell", 50),   # issue #91
+    "oxygen-cell": ("diesel-cell", 205),   # issue #880: the thruster's oxidizer
     # issue #355 step 2: Minecraft's ghast tear and the Twilight Forest's Ur-Ghast trophy and Fiery Tears vial (their
     # textures are not in the GT checkouts)
     "ghast-tear": ("ender-pearl", 200), "ur-ghast-trophy": ("wither-skull", 0), "fiery-tears": ("filled-soul-vial-enderman", 15),
