@@ -1146,7 +1146,9 @@ ORE_MODE = "gregtorio-continued-ore-mode"
 VEIN_TABLE_BEGIN = "<!-- vein table: written by `devcheck.py check --vein-table` (issue #574), do not edit -->"
 VEIN_TABLE_END = "<!-- end of the vein table -->"
 VEIN_TABLE_DOC = ROOT / "docs" / "ORE-VEINS.md"
-PLANET_NAMES = {"nauvis": "Nauvis", "gt-nether": "Nether", "gt-twilight": "Twilight Forest", "gt-end": "The End", "gt-moon": "Moon"}
+PLANET_NAMES = {"nauvis": "Nauvis", "gt-nether": "Nether", "gt-twilight": "Twilight Forest", "gt-end": "The End", "gt-moon": "Moon",
+                "gt-mars": "Mars", "gt-asteroids": "Asteroid Belt", "gt-callisto": "Callisto", "gt-europa": "Europa",
+                "gt-ross128b": "Ross128b", "gt-venus": "Venus", "gt-ross128ba": "Ross128ba"}
 
 
 def vein_table(sec):
@@ -1155,7 +1157,7 @@ def vein_table(sec):
     rows = [r + [""] * (10 - len(r)) for r in sec.get("VEINTABLE", [])]
 
     def key(r):
-        first = min((order.index(p) if p in order else 9) for p in r[2].split(","))
+        first = min((order.index(p) if p in order else 99) for p in r[2].split(","))
         return first, -int(r[7]), r[1]
     out = ["| Vein | Surfaces | Primary | Secondary | In between | Sporadic | Weight | Density | Size |",
            "|---|---|---|---|---|---|---|---|---|"]

@@ -10,11 +10,14 @@ dimensions are surfaces of their own. Built in phases V0 to V9 (#495 to #505); t
 GT's weight, density, size, the four ores (primary, secondary, between, sporadic), GT's label and the materials' names and
 colours. `prototypes/165-fork-ore-veins.lua` reads it:
 
-- `FORK_ORE_MIX_SURFACES`: the dimensions with a surface (Overworld 1, Nether 2, Twilight Forest 3, The End 4, Moon 5; the surface
-  property `gt-dimension`).
+- `FORK_ORE_MIX_SURFACES`: the dimensions with a surface (Overworld 1, Nether 2, Twilight Forest 3, The End 4, Moon 5, Mars with Phobos and Deimos 6,
+  Asteroid Belt 7, Callisto 8, Europa 9, Ross128b 10, Venus 11, Ross128ba 12; the surface property `gt-dimension`).
 - `FORK_ORE_MIX_SKIPPED`: left out on purpose with the reason: electrotine (Project Red), the Thaumcraft shards and the
-  three Thaumcraft veins of the Twilight Forest (163's `FORK_ORE_VEINS.dropped`), the 37 dimensions after the Moon.
-- `FORK_ORE_MIX_NO_CHAIN`: oil sands (GT centrifuges the raw ore).
+  three Thaumcraft veins of the Twilight Forest (163's `FORK_ORE_VEINS.dropped`), the dimensions without a surface; #878: Venus' Rutile
+  vein (only its bauxite is in the mod), the asteroids' five ice veins (fluids in the mod), and the ores without a raw ore
+  (chrome, titanium, rutile, iridium, plutonium, manganese and others).
+- `FORK_ORE_MIX_NO_CHAIN`: oil sands (GT centrifuges the raw ore), platinum and palladium (their line), callisto ice,
+  quantium and ardite (the vein gives the dust, 163's `raw_of`).
 
 devcheck fails for an ore of a vein on a surface without a raw ore and its chain.
 
@@ -44,8 +47,9 @@ Noise autoplace, one resource `gt-ore-<material>` per ore (category `gt-ore`, mi
 
 ## The map generator's controls (#529)
 
-The Resources tab lists the grid control first, then one control per vein, `gt-vein-<GT's mix name>` (37: Nauvis 21,
-the Nether 11, the Twilight Forest 15, The End 7, the Moon 8, a vein on several surfaces once), named as the vein's chart tag with
+The Resources tab lists the grid control first, then one control per vein, `gt-vein-<GT's mix name>` (72: Nauvis 21,
+the Nether 11, the Twilight Forest 15, The End 7, the Moon 8, the worlds after it by the table below, a vein on several
+surfaces once), named as the vein's chart tag with
 its primary ore's icon, by surface and then by GT's weight. A vein's control is listed on the planets that place it.
 
 | Control | Frequency | Size | Richness |
@@ -75,42 +79,77 @@ that hold it. The table of every placed vein, generated from the mod's data (`pr
 | Vein | Surfaces | Primary | Secondary | In between | Sporadic | Weight | Density | Size |
 |---|---|---|---|---|---|---|---|---|
 | Lignite Coal Vein | Nauvis | lignite | lignite | lignite | coal | 160 | 7 | 32 |
-| Magnetite Vein | Nauvis, Twilight Forest | magnetite | magnetite | iron | vanadium magnetite | 160 | 2 | 32 |
-| Magnetite & Gold Vein | Nauvis, Twilight Forest, The End | magnetite | magnetite | vanadium magnetite | gold | 160 | 2 | 32 |
-| Brown Limonite & Iron Vein | Nauvis, Nether, Twilight Forest | brown limonite | yellow limonite | banded iron | malachite | 120 | 3 | 24 |
-| Basaltic Mineral Sand Vein | Nauvis | basaltic mineral sand | granitic mineral sand | fullers earth | gypsum | 80 | 3 | 24 |
-| Cassiterite Sand & Tin Vein | Nauvis | cassiterite sand | garnet sand | asbestos | diatomite | 80 | 3 | 24 |
-| Chalcopyrite & Copper Vein | Nauvis, Nether, The End, Moon | chalcopyrite | iron | pyrite | copper | 80 | 3 | 24 |
+| Magnetite Vein | Nauvis, Twilight Forest, Mars | magnetite | magnetite | iron | vanadium magnetite | 160 | 2 | 32 |
+| Magnetite & Gold Vein | Nauvis, Twilight Forest, The End, Mars, Asteroid Belt, Callisto | magnetite | magnetite | vanadium magnetite | gold | 160 | 2 | 32 |
+| Brown Limonite & Iron Vein | Nauvis, Nether, Twilight Forest, Mars, Callisto | brown limonite | yellow limonite | banded iron | malachite | 120 | 3 | 24 |
+| Basaltic Mineral Sand Vein | Nauvis, Europa | basaltic mineral sand | granitic mineral sand | fullers earth | gypsum | 80 | 3 | 24 |
+| Cassiterite Sand & Tin Vein | Nauvis, Europa | cassiterite sand | garnet sand | asbestos | diatomite | 80 | 3 | 24 |
+| Chalcopyrite & Copper Vein | Nauvis, Nether, The End, Moon, Callisto | chalcopyrite | iron | pyrite | copper | 80 | 3 | 24 |
 | Chalcopyrite & Vermiculite Vein | Nauvis | chalcopyrite | vermiculite | cassiterite | alunite | 80 | 3 | 24 |
 | Coal Vein | Nauvis, Twilight Forest | coal | coal | coal | lignite | 80 | 5 | 32 |
 | Apatite Vein | Nauvis, Twilight Forest | apatite | apatite | tricalcium phosphate | pyrochlore | 60 | 2 | 16 |
 | Kaolinite Vein | Nauvis | kaolinite | zeolite | fullers earth | glauconite sand | 60 | 4 | 16 |
-| Redstone Vein | Nauvis, Nether | redstone | redstone | ruby | cinnabar | 60 | 2 | 24 |
-| Rock Salt & Salt Vein | Nauvis, Twilight Forest | rock salt | salt | lepidolite | spodumene | 50 | 2 | 24 |
-| Tin & Cassiterite Vein | Nauvis, Twilight Forest, The End, Moon | tin | tin | cassiterite | tin | 50 | 4 | 24 |
+| Redstone Vein | Nauvis, Nether, Mars, Venus | redstone | redstone | ruby | cinnabar | 60 | 2 | 24 |
+| Rock Salt & Salt Vein | Nauvis, Twilight Forest, Mars | rock salt | salt | lepidolite | spodumene | 50 | 2 | 24 |
+| Tin & Cassiterite Vein | Nauvis, Twilight Forest, The End, Moon, Venus | tin | tin | cassiterite | tin | 50 | 4 | 24 |
 | Dolomite Vein | Nauvis | dolomite | wollastonite | trona | andradite | 40 | 4 | 24 |
-| Graphite & Diamond Vein | Nauvis, Twilight Forest | graphite | graphite | diamond | coal | 40 | 1 | 16 |
-| Lazurite & Lapis Vein | Nauvis, Twilight Forest | lazurite | sodalite | lapis | calcite | 40 | 4 | 16 |
+| Graphite & Diamond Vein | Nauvis, Twilight Forest, Mars | graphite | graphite | diamond | coal | 40 | 1 | 16 |
+| Lazurite & Lapis Vein | Nauvis, Twilight Forest, Mars | lazurite | sodalite | lapis | calcite | 40 | 4 | 16 |
 | Oilsands Vein | Nauvis | oilsands | oilsands | oilsands | oilsands | 40 | 5 | 16 |
 | Soapstone Vein | Nauvis, Twilight Forest | soapstone | talc | glauconite | pentlandite | 40 | 2 | 16 |
 | Grossular & Manganese Vein | Nauvis, Nether | grossular | spessartine | pyrolusite | tantalite | 20 | 2 | 16 |
 | Kyanite & Mica Vein | Nauvis | kyanite | mica | cassiterite | pollucite | 20 | 2 | 16 |
-| Sulfur Vein | Nether | sulfur | sulfur | pyrite | sphalerite | 100 | 4 | 24 |
+| Sulfur Vein | Nether, Mars, Venus | sulfur | sulfur | pyrite | sphalerite | 100 | 4 | 24 |
 | Nether Quartz Vein | Nether | nether quartz | nether quartz | nether quartz | quartzite | 80 | 4 | 24 |
-| Tetrahedrite Vein | Nether, The End | tetrahedrite | tetrahedrite | copper | stibnite | 70 | 3 | 24 |
+| Tetrahedrite Vein | Nether, The End, Mars, Asteroid Belt, Venus | tetrahedrite | tetrahedrite | copper | stibnite | 70 | 3 | 24 |
 | Saltpeter & Electrotine Vein | Nether | saltpeter | diatomite | diatomite | alunite | 40 | 3 | 16 |
-| Beryllium Vein | Nether, The End | beryllium | beryllium | emerald | thorium | 30 | 2 | 16 |
+| Beryllium Vein | Nether, The End, Mars, Venus | beryllium | beryllium | emerald | thorium | 30 | 2 | 16 |
 | Quartzite Vein | Nether | quartzite | barite | certus quartz | certus quartz | 20 | 2 | 16 |
-| Wulfenite & Molybdenum Vein | Nether, Twilight Forest, The End, Moon | wulfenite | molybdenite | molybdenum | powellite | 5 | 2 | 16 |
+| Wulfenite & Molybdenum Vein | Nether, Twilight Forest, The End, Moon, Mars | wulfenite | molybdenite | molybdenum | powellite | 5 | 2 | 16 |
 | Almandine & Sapphire Vein | Twilight Forest | almandine | pyrope | sapphire | green sapphire | 60 | 2 | 16 |
 | Bentonite & Olivine Vein | Twilight Forest | bentonite | magnesite | olivine | glauconite | 60 | 2 | 16 |
 | Galena & Cryolite Vein | Twilight Forest | galena | silver | lead | cryolite | 40 | 4 | 16 |
-| Garnierite & Nickel Vein | Twilight Forest, The End | garnierite | nickel | cobaltite | pentlandite | 40 | 2 | 16 |
-| Bauxite Vein | Moon | bauxite | ilmenite | aluminium | ilmenite | 80 | 3 | 24 |
-| Galena Vein | Moon | galena | galena | silver | lead | 40 | 4 | 16 |
-| Bastnasite & Monazite Vein | Moon | bastnasite | bastnasite | monazite | neodymium | 30 | 2 | 16 |
-| Quartzite & Quartz Vein | Moon | quartzite | barite | certus quartz | certus quartz | 20 | 3 | 16 |
-| Ilmenite Vein | Moon | ilmenite | chromite | chromite | - | 16 | 2 | 16 |
+| Garnierite & Nickel Vein | Twilight Forest, The End, Mars, Venus | garnierite | nickel | cobaltite | pentlandite | 40 | 2 | 16 |
+| Bauxite Vein | Moon, Mars, Asteroid Belt | bauxite | ilmenite | aluminium | ilmenite | 80 | 3 | 24 |
+| Galena Vein | Moon, Mars, Venus | galena | galena | silver | lead | 40 | 4 | 16 |
+| Bastnasite & Monazite Vein | Moon, Mars, Callisto, Venus | bastnasite | bastnasite | monazite | neodymium | 30 | 2 | 16 |
+| Quartzite & Quartz Vein | Moon, Mars, Venus | quartzite | barite | certus quartz | certus quartz | 20 | 3 | 16 |
+| Ilmenite Vein | Moon, Asteroid Belt, Callisto | ilmenite | chromite | chromite | - | 16 | 2 | 16 |
+| Arsenic Vein | Mars | arsenic | bismuth | antimony | antimony | 60 | 5 | 32 |
+| Draconium Vein | Mars | draconium | jade | jade | vinteum | 40 | 1 | 16 |
+| Oriharukon Vein | Mars | oriharukon | tanzanite | tanzanite | - | 40 | 2 | 16 |
+| Pitchblende Vein | Mars, Venus | pitchblende | pitchblende | uraninite | uraninite | 40 | 2 | 16 |
+| Desh Vein | Mars | desh | desh | scheelite | tungstate | 30 | 2 | 16 |
+| Uraninite & Uranium 238 Vein | Mars | uraninite | uraninite | uraninite | uraninite | 20 | 2 | 16 |
+| Scheelite & Tungstate Vein | Mars, Asteroid Belt, Callisto | scheelite | scheelite | tungstate | - | 10 | 2 | 16 |
+| Naquadah Vein | Asteroid Belt, Venus | naquadah | naquadah | naquadah | enriched naquadah | 30 | 4 | 32 |
+| Platinum & Palladium Vein | Asteroid Belt, Callisto | platinum | sheldonite | sheldonite | palladium | 10 | 2 | 16 |
+| Sheldonite & Platinum Vein | Asteroid Belt | sheldonite | palladium | platinum | - | 5 | 2 | 16 |
+| Callisto Ice Vein | Callisto | callisto ice | topaz | blue topaz | - | 40 | 2 | 16 |
+| Uranium 238 & Thorium Vein | Callisto | uraninite | thorium | thorium | thorium | 5 | 2 | 8 |
+| Magnesite Vein | Europa | magnesite | banded iron | sulfur | opal | 110 | 4 | 24 |
+| Ledox Vein | Europa | ledox | opal | opal | - | 30 | 2 | 24 |
+| Tungstate & Molybdenum Vein | Europa | molybdenum | tungstate | molybdenum | - | 5 | 2 | 16 |
+| Djurleit Vein | Ross128b | djurleite | bornite | wittichenite | tetrahedrite | 80 | 3 | 24 |
+| Forsterit Vein | Ross128b | forsterite | fayalite | red descloizite | orange descloizite | 50 | 2 | 32 |
+| Hedenbergit Vein | Ross128b | hedenbergite | fayalite | red descloizite | orange descloizite | 50 | 2 | 32 |
+| Fayalit Vein | Ross128b | fayalite | green fuchsite | red zircon | red fuchsite | 40 | 3 | 24 |
+| Bismuthinit Vein | Ross128b | bismuthinite | stibnite | bismuth | bismutite | 30 | 1 | 16 |
+| Thorianit Vein | Ross128b | thorianite | uraninite | lepidolite | spodumene | 17 | 1 | 16 |
+| Olenit Vein | Ross128b | olenite | fluor buergerite | chromo alumino povondraite | vanadio oxy dravite | 15 | 4 | 48 |
+| Ferberite Vein | Ross128b | ferberite | huebnerite | loellingite | scheelite | 10 | 4 | 14 |
+| Graphite Vein | Ross128b | graphite | diamond | coal | graphite | 5 | 4 | 12 |
+| Arsenopyrite Vein | Ross128b | arsenopyrite | ferberite | loellingite | roquesite | 3 | 1 | 12 |
+| Quantium Vein | Venus | quantium | amethyst | amethyst | ardite | 30 | 3 | 24 |
+| Nickel & Palladium Vein | Venus | nickel | palladium | palladium | - | 10 | 2 | 16 |
+| Djurleit Vein | Ross128ba | djurleite | bornite | wittichenite | tetrahedrite | 80 | 3 | 24 |
+| Ferberite Vein | Ross128ba | ferberite | huebnerite | loellingite | scheelite | 60 | 4 | 14 |
+| Olenit Vein | Ross128ba | olenite | fluor buergerite | chromo alumino povondraite | vanadio oxy dravite | 60 | 4 | 48 |
+| Fayalit Vein | Ross128ba | fayalite | green fuchsite | red zircon | red fuchsite | 40 | 3 | 24 |
+| Amethyst Vein | Ross128ba | amethyst | olivine | prasiolite | hedenbergite | 35 | 2 | 8 |
+| Galena Vein | Ross128ba | galena | sphalerite | fluorspar | barite | 35 | 4 | 8 |
+| Tiberium Vein | Ross128ba | tiberium | tiberium | enriched naquadah | enriched naquadah | 6 | 1 | 16 |
+| BArTiMaEuSNeK Vein | Ross128ba | bartimaeusnek | bartimaeusnek | bartimaeusnek | bartimaeusnek | 1 | 1 | 1 |
 <!-- end of the vein table -->
 
 ## Surfaces
@@ -122,9 +161,16 @@ that hold it. The table of every placed vein, generated from the mod's data (`pr
 | Twilight Forest | `gt-twilight` | Twilight Portal (4 buckets of water, Twilight Crystal), Reach the Twilight Forest | LV | 15 | Nauvis as a dense forest, permanent dusk, half the sun; 1:1 |
 | The End | `gt-end` | End Portal (12 Eyes of Ender), Reach the End | HV | 7 | islands of end stone in the void, permanent night |
 | Moon | `gt-moon` | Tier 1 Rocket from the Rocket Launch Pad (#880), Reach the Moon (#879) | HV | 8 | grey regolith, darker maria and craters, no water; a day of 8 of Nauvis' |
+| Mars, Phobos, Deimos | `gt-mars` | Tier 2 Rocket, Reach Mars (#878) | EV | 23 | rust-red dust, dunes, dark basalt, a few large craters; a day of 1.03 |
+| Asteroid Belt | `gt-asteroids` | Tier 3 Rocket, Reach the Asteroid Belt | IV | 8 | one rock with holes to the void; the sun stands still |
+| Callisto | `gt-callisto` | Tier 3 Rocket, Reach the Jovian Moons | IV | 9 | dark ground, craters with bright ice; a day of 8 |
+| Europa | `gt-europa` | Tier 3 Rocket, Reach the Jovian Moons | IV | 5 | ice with rust-brown cracks; a day of 3.5 |
+| Ross128b | `gt-ross128b` | Tier 3 Rocket, Reach Ross128 | IV | 10 | Nauvis' terrain, dry, with water and few trees, no biters, an orange sun; a day of 9.9 |
+| Venus | `gt-venus` | Tier 4 Rocket, Reach Venus | LuV | 13 | yellow-brown plains, ridges, solidified lava; a day of 8 |
+| Ross128ba | `gt-ross128ba` | Tier 5 Rocket, Reach Ross128ba | ZPM | 8 | violet dust and craters |
 
 The planets are Space Age planets without a space connection; `scripts/fork-portals.lua` makes a surface at its first
-portal, `scripts/fork-space.lua` the Moon's at the first flight, with the Lunar Lander that brings players home. Space
+portal, `scripts/fork-space.lua` a rocket's world at the first flight, with the Lunar Lander that brings players home. Space
 Age's own planets are deleted (#529, `data-final-fixes.lua`); the Nether keeps Vulcanus' terrain, and the
 controls of Vulcanus' resources stay hidden because its lava reads their sliders. Recipes of one dimension carry `surface_conditions` on `gt-dimension` (nether air, glowstone, ender air, end stone;
 moon turf; the water drilling rig on Nauvis only). devcheck counts an ore placed only on a planet behind its reach technology as
@@ -142,10 +188,10 @@ Between the surfaces: EnderStorage's Ender Chest and Ender Tank (Ender Storage, 
 | Ore Drilling Plant Mk I-IV | radius 40 / 48 / 64 / 96 | 64 ores in GT's base / 2^tier ticks | MV-IV; Drilling Fluid 200 per 64 ores; drain 100 / 100 / 80 / 60 % |
 
 In map-vein mode the vein recipes of Nauvis, the Nether and the Twilight Forest are hidden (#505; since #563 they are
-166's generated classic recipes, below), and so are the Moon's (#879): a force of an old save that has reached the Moon
-keeps them enabled though hidden (166's `kept`, `scripts/fork-ore-veins.lua` `M.enable_kept`), so its mines go on. The
-Dimension Mines keep the vein recipes of the later dimensions (Mars and on,
-End Asteroids, the Toxic Everglades), the Void Miners theirs; the Twilight Forest's small ores and amber vein, the Copper
+166's generated classic recipes, below), and so are those of the Moon (#879) and
+the worlds after it (#878): a force of an old save that has reached the world keeps them enabled though hidden (166's `kept`, `scripts/fork-ore-veins.lua` `M.enable_kept`), so its mines go on. The
+Dimension Mines keep the vein recipes of the dimensions without a surface
+(End Asteroids, the Toxic Everglades), the Void Miners theirs; the Twilight Forest's small ores and amber vein, the Copper
 Tin vein (realgar) and the glowstone vein stay recipes too.
 
 ## The ore mode (#563)
@@ -158,14 +204,16 @@ care when a vein, an ore or an unlock changes.
 Classic mode:
 - **No veins on the map.** The planets list no `gt-ore-*` resource, no vein control and no `gt_*` expression (165); the
   resources, noise expressions and controls stay for saves that switch (data-final-fixes.lua hides the controls, #508).
-  The Nether, the Twilight Forest, The End and the Moon stay surfaces with their terrain, portals and Ender storage.
+  The Nether, the Twilight Forest, The End, the Moon and the other worlds stay surfaces with their terrain, portals and Ender storage.
 - **The recipes** (`prototypes/166-fork-classic-veins.lua`, in both modes; hidden, disabled and never unlocked in map-vein
-  mode, also not by 199's auto-unlock): one Manual Mine recipe per vein the map places (165's `FORK_ORE_VEINS.placed`: 37
+  mode, also not by 199's auto-unlock): one Manual Mine recipe per vein the map places (165's `FORK_ORE_VEINS.placed`: 72
   veins, a vein on several surfaces once), `mining-<GT's mix name in kebab case>-vein`, named "Mining <GT's vein name>
   Vein" as the chart tags, with its Ore Drilling Plant and Miner twins (163's `make_twins`). A name that is a recipe
   already keeps that recipe (CopperTin: upstream's Copper Tin Vein, the realgar source of both modes; its unlocks follow
   the rule below in classic mode). The Moon's Galena Vein is `mining-lunar-galena-vein` (`NAMES`: the upstream name is
-  another vein's).
+  another vein's), Ross128's veins have 160's names.
+  160's recipes of Mars to Venus stay as they were: four of them never gave an ore the map vein has (163's
+  `classic_fewer`: enriched naquadah, amethyst, topaz and opal).
 - **Results:** 64 ores per operation (the iron vein's of 0.5.5) shared out by the expected ore tiles of each of GT's
   layers in the vein as 165 places it: size 1, the mean radius 8 + size / 2 tiles, GT's density falling by chunks from
   the centre, the nine bands and `gt_role_raw` (a band's first ore, its second, the sporadic ore in 1/7 of the rest),

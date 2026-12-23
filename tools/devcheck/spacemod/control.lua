@@ -1,6 +1,6 @@
 --------------------------------------------------------------------------------
 --- Issue #880 (devcheck.py space): the direct rocket flight to the Moon and back on an empty map, without a player:
---- characters stand in, the remotes of scripts/fork-space.lua do what the panel's buttons do. Steps run in order; a step
+--- characters stand in (plan #878: and with every other rocket tier to its worlds and back), the remotes of scripts/fork-space.lua do what the panel's buttons do. Steps run in order; a step
 --- waits for its condition and fails after its time. Logs DEVCHECK-SPACE-FAIL per problem and DEVCHECK-SPACE at the end.
 --------------------------------------------------------------------------------
 local PAD, ROCKET, LANDER, MOON = "rocket-launch-pad", "tier-1-rocket", "lunar-lander", "gt-moon"
@@ -9,8 +9,8 @@ local function fail(what) storage.problems = (storage.problems or 0) + 1 log("DE
 local function expect(ok, what) if not ok then fail(what) end return ok end
 local function space(name, ...) return remote.call("fork-space", name, ...) end
 
-local function pad(x, fuel)
-	local e = game.surfaces.nauvis.create_entity{ name = PAD, position = { x, -40 }, force = "player", raise_built = true }
+local function pad(x, fuel, y)
+	local e = game.surfaces.nauvis.create_entity{ name = PAD, position = { x, y or -40 }, force = "player", raise_built = true }
 	expect(e.insert{ name = ROCKET, count = 1 } == 1, "the pad takes no rocket")
 	expect(math.abs(e.insert_fluid{ name = "diesel", amount = fuel } - fuel) < 1e-6, "the pad takes no diesel")
 	return e
@@ -46,6 +46,20 @@ local function dropped(surface, position)
 		if i.stack.name == ROCKET then n = n + i.stack.count end
 	end
 	return n
+end
+
+--- plan #878: a pad per flight of the higher tiers: rocket tier, its fuel, fuel of one launch, world, its gt-dimension
+local TIERS = {
+	{ 2, "diesel", 150, "gt-mars", 6 }, { 3, "dense-hydrazine-fuel-mixture", 150, "gt-asteroids", 7 },
+	{ 3, "dense-hydrazine-fuel-mixture", 150, "gt-callisto", 8 }, { 3, "dense-hydrazine-fuel-mixture", 150, "gt-europa", 9 },
+	{ 3, "dense-hydrazine-fuel-mixture", 150, "gt-ross128b", 10 }, { 4, "dense-hydrazine-fuel-mixture", 200, "gt-venus", 11 },
+	{ 5, "cn3h7o3-rocket-fuel", 250, "gt-ross128ba", 12 },
+}
+local ORDER = { MOON, "gt-mars", "gt-asteroids", "gt-callisto", "gt-europa", "gt-ross128b", "gt-venus", "gt-ross128ba" }
+local REACHED = { 1, 2, 6, 7, 8 }   -- worlds of ORDER per rocket tier
+local function every(list, test)
+	for i, x in ipairs(list) do if not test(x, i) then return false end end
+	return true
 end
 
 local STEPS = {
@@ -199,6 +213,81 @@ local STEPS = {
 		c = storage.cs[1]
 		expect(carried(c) == storage.carried, "on the second flight with " .. carried(c) .. ", not " .. storage.carried)
 		expect(math.max(math.abs(c.position.x), math.abs(c.position.y)) > 24, "landed in the walls at " .. c.position.x .. ", " .. c.position.y)
+	end },
+	{ "seven Tier 1 pads are ready for another rocket", 2400, function()
+		return every(storage.tiers, function(p) return p.rocket_silo_status == READY end)
+	end, function()
+		local f, s = game.forces.player, game.surfaces.nauvis
+		for _, t in pairs({ "reach-mars", "reach-the-asteroid-belt", "reach-the-jovian-moons", "reach-ross128", "reach-venus", "reach-ross128ba" }) do
+			f.technologies[t].research_recursive()
+		end
+		expect(#space("worlds", storage.tiers[1]) == 1, "a Tier 1 Rocket reaches " .. table.concat(space("worlds", storage.tiers[1]), " "))
+		storage.travellers = {}
+		for i, t in ipairs(TIERS) do
+			local old = storage.tiers[i]
+			local p, why = space("set_rocket", old, t[1])
+			if not expect(p and p.valid and not old.valid, "no Tier " .. t[1] .. " pad: " .. tostring(why)) then return end
+			storage.tiers[i] = p
+			--- the ready rocket and the one crafted ahead come back, the fuel stays when it is the same, the pad item does not come
+			expect(dropped(s, p.position) == 1, "a pad set to Tier " .. t[1] .. " gave back " .. dropped(s, p.position) .. " Tier 1 Rockets")
+			expect(p.rocket_silo_status ~= READY and p.rocket_parts == 0, "the Tier " .. t[1] .. " pad has a rocket nobody built")
+			expect(math.abs(p.get_fluid_count("diesel") - (t[2] == "diesel" and 60 or 0)) < 1e-6, "the Tier " .. t[1] .. " pad holds "
+				.. p.get_fluid_count("diesel") .. " diesel")
+			for _, e in pairs(s.find_entities_filtered{ type = "item-entity", position = p.position, radius = 20 }) do
+				expect(e.stack.name ~= PAD, "a pad item beside a pad set to Tier " .. t[1])
+				e.destroy()
+			end
+			local list, want = space("worlds", p), {}
+			for k = 1, REACHED[t[1]] do want[k] = ORDER[k] end
+			expect(table.concat(list, " ") == table.concat(want, " "), "a Tier " .. t[1] .. " Rocket reaches " .. table.concat(list, " "))
+			expect(p.insert{ name = "tier-1-rocket", count = 1 } == 0, "a Tier " .. t[1] .. " pad takes a Tier 1 Rocket")
+			expect(p.insert{ name = "tier-" .. t[1] .. "-rocket", count = 1 } == 1, "the Tier " .. t[1] .. " pad does not take its rocket")
+			p.insert_fluid{ name = t[2], amount = t[3] - p.get_fluid_count(t[2]) }
+			storage.travellers[i] = traveller(s, { -20 + 3 * i, 20 })
+		end
+	end },
+	{ "the higher rockets are ready", 2400, function()
+		return every(storage.tiers, function(p) return p.rocket_silo_status == READY end)
+	end, function()
+		for i, t in ipairs(TIERS) do
+			local ok, why = space("fly", storage.tiers[i], t[4], storage.travellers[i])
+			expect(ok, "no flight to " .. t[4] .. ": " .. tostring(why))
+		end
+	end },
+	{ "seven land on seven worlds", 3000, function()
+		return every(TIERS, function(t, i) return stands(storage.travellers[i], t[4]) end)
+	end, function()
+		storage.landers = {}
+		for i, t in ipairs(TIERS) do
+			local w, c, p = game.surfaces[t[4]], storage.travellers[i], storage.tiers[i]
+			expect(w.get_property("gt-dimension") == t[5], t[4] .. "'s gt-dimension is " .. w.get_property("gt-dimension"))
+			expect(w.freeze_daytime == (t[4] == "gt-asteroids"), t[4] .. (w.freeze_daytime and "'s sun stands still" or "'s sun moves"))
+			expect(carried(c) == storage.carried, "on " .. t[4] .. " with " .. carried(c) .. ", not " .. storage.carried)
+			local l = w.find_entities_filtered{ name = LANDER }
+			if expect(#l == 1 and near(c, l[1].position, 40), #l .. " landers near the landing on " .. t[4]) then storage.landers[i] = l[1] end
+			expect(p.get_item_count("tier-" .. t[1] .. "-rocket") == 1 and p.get_fluid_count(t[2]) < 1e-6, "the Tier " .. t[1]
+				.. " pad holds " .. p.get_item_count("tier-" .. t[1] .. "-rocket") .. " rockets and " .. p.get_fluid_count(t[2]) .. " fuel after its launch")
+			--- ground to build on around the landing site
+			local free = w.count_tiles_filtered{ area = { { -40, -40 }, { 40, 40 } }, collision_mask = { "water_tile", "out_of_map" }, invert = true }
+			expect(free > 1600, t[4] .. " has " .. free .. " tiles of ground around the landing site")
+		end
+	end },
+	{ "seven landers are ready", 2400, function()
+		return every(TIERS, function(_, i) return storage.landers[i] and storage.landers[i].rocket_silo_status == READY end)
+	end, function()
+		for i, t in ipairs(TIERS) do
+			local ok, why = space("home", storage.landers[i], storage.travellers[i])
+			expect(ok, "no flight home from " .. t[4] .. ": " .. tostring(why))
+		end
+	end },
+	{ "seven are home", 3000, function()
+		return every(TIERS, function(_, i) return stands(storage.travellers[i], "nauvis") end)
+	end, function()
+		for i, t in ipairs(TIERS) do
+			local c = storage.travellers[i]
+			expect(carried(c) == storage.carried, "home from " .. t[4] .. " with " .. carried(c))
+			expect(near(c, storage.tiers[i].position, 25), "home from " .. t[4] .. " far from the pad")
+		end
 		storage.stop = true
 	end },
 }
@@ -229,6 +318,8 @@ script.on_init(function()
 	end
 	storage.pads = { pad(-50, 250), pad(-35, 100) }
 	storage.dry, storage.mined, storage.died, storage.early = pad(-20, 50), pad(-5, 100), pad(10, 100), pad(25, 100)
+	storage.tiers = {}
+	for i = 1, #TIERS do storage.tiers[i] = pad(-75 + 15 * i, 160, 65) end
 	storage.cs = { traveller(s, { 20, 0 }), traveller(s, { 24, 0 }), traveller(s, { 28, 0 }) }
 	storage.step, storage.since = 1, 0
 end)

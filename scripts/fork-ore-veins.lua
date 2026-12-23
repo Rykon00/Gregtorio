@@ -472,9 +472,10 @@ function M.keep_recipes()
 	local st = storage.fork_ore_veins
 	st.kept = st.kept or {}
 	for tech in pairs(kept_recipes()) do
-		st.kept[tech] = st.kept[tech] or {}
+		local noted = st.kept[tech]   -- (by an earlier migration: who came later flew there)
+		st.kept[tech] = noted or {}
 		for _, f in pairs(game.forces) do
-			if f.technologies[tech] and f.technologies[tech].researched then
+			if not noted and f.technologies[tech] and f.technologies[tech].researched then
 				st.kept[tech][f.index] = true
 				log("FORK-ORE-VEINS: " .. f.name .. " keeps the recipes of " .. tech)
 			end
