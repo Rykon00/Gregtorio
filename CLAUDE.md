@@ -345,7 +345,7 @@
     drill, the charted veins tagged, names of missing noise expressions dropped from the map settings (each one is a
     warning whenever `calculate_tile_properties` compiles the noise program; the tags read each cell once,
     `storage.fork_ore_veins.cells`); issue #501: the Nether is a surface: the surface property `gt-dimension` (1
-    Overworld, 2 Nether, 3 Twilight Forest, 4 End, 5 Moon), the hidden planet `gt-nether` (Vulcanus' terrain without its
+    Overworld, 2 Nether, 3 Twilight Forest, 4 End, 5 Moon, 6 to 12 the worlds of plan #878), the hidden planet `gt-nether` (Vulcanus' terrain without its
     resources: volcanic rock for netherrack, lava lakes, no water; issue #529 deletes Vulcanus in data-final-fixes.lua
     and keeps the controls its terrain reads, hidden), its 11 veins; 163's `FORK_ORE_VEINS.planets` and
     `.techs` (planet -> its reach technology) also hide the vein recipes of the Nether's ores; devcheck counts a resource
@@ -370,7 +370,10 @@
     without its description; issue #879: the Moon, the planet `gt-moon` (tiles `gt-moon-regolith`, `-mare`, `-crater` and
     `-crater-rim`: Aquilo's dust tinted grey, placed by `gt_moon_mare` and `gt_moon_crater`; no water, trees or cliffs), its 8
     veins, reached by rocket (176's `WORLDS`: its rocket tier and Reach technology); the next
-    world is a row there, a planet here and an entry in 163's `planets` and `techs`; `docs/ORE-VEINS.md`; loads after 161)
+    world is a row there, a planet in `prototypes/fork-space-planets.lua` (required by 165) and an entry in 163's `planets`
+    and `techs`; plan #878: Mars (163's `merged`: Phobos' and Deimos' veins lie there too), the Asteroid Belt (its vein ids
+    are cut by `gt_asteroid_land`), Callisto, Europa, Ross128b (Nauvis' terrain, dry), Venus and Ross128ba; an ore without a
+    raw ore gives its dust (163's `raw_of`: callisto ice, quantium, ardite); `docs/ORE-VEINS.md`; loads after 161)
   - 166 classic veins (issue #563, the maintainer's addendum of 2026-10-24: the vein recipes of the classic ore mode,
     generated from 165's placed veins, never copied from git: one Manual Mine recipe `mining-<GT's mix name in kebab
     case>-vein` per vein with 163's twins, 64 ores per operation shared out by the expected ore tiles of GT's layers as 165
@@ -382,9 +385,10 @@
     technology without the iron pickaxe gives way to the pickaxe's), one of the other surfaces with their reach
     technology, the twins with the first plant's and the LV Miner's technology unless every vein technology is later, then
     163's `unlock_dimension_mines()`; devcheck fails for a placed vein of `FORK_ORE_MIXES` without its recipe and twins or
-    with other ores (section CLASSICVEINS); issue #879: in map-vein mode the Moon's old recipes are hidden and unlocked by
+    with other ores (section CLASSICVEINS); issue #879: in map-vein mode the old recipes of the Moon and (#878) of the worlds after it are hidden and unlocked by
     nothing; mod data `fork-electric-mine`.kept names them, `scripts/fork-ore-veins.lua` keeps them enabled for a force that
-    had reached the Moon (`keep_recipes`, called by the issue's migration); `docs/ORE-VEINS.md`; loads after 165)
+    had reached the world (`keep_recipes`, called by the two issues' migrations); 163's `classic_fewer` names the map ores
+    160's kept recipes never gave; `docs/ORE-VEINS.md`; loads after 165)
   - 167 tips (issue #625: the Tips and tricks category `gregtorio`, a title tip and one tip per tier from steam to MAX
     with the tier's goals after GTNH's quest lines, unlocked by the technology of the tier's science pack; the texts in
     `locale/en/fork.cfg` link the technologies with rich text tags; `FORK_TIPS.describe_machines()` in data-final-fixes gives
@@ -650,11 +654,12 @@
   character)` with a destination of the type `surface` takes the character and its whole inventory along; its own window
   cannot, so a panel beside the pad's window lists the worlds of the rocket's tier or a lower one whose Reach technology is
   researched. The engine uses the rocket item up, so the script puts it back on `on_rocket_launch_ordered` and gives it
-  back with a mined or destroyed pad: a launch costs only diesel. Nobody is stranded: the script keeps a Lunar Lander
+  back with a mined or destroyed pad: a launch costs only fuel. Nobody is stranded: the script keeps a Lunar Lander
   (free, passengers only, not minable) at the landing site of every world, which flies home with everything the player
   carries, also after a death there. Goods go by Ender Chest and Ender Tank, no freight by rocket. The next world is a row
-  in 176's `WORLDS`, the next rocket tier a row in its `ROCKETS`. Nothing of the first trip may need an ore of the Moon.
-  `devcheck.py space` (part of `all`, `tools/devcheck/spacemod`) plays the flight there and back.
+  in 176's `WORLDS`, the next rocket tier a row in its `ROCKETS`. Each tier has a pad prototype with a fixed recipe (the
+  engine keeps a ready rocket when a silo's recipe changes); the panel swaps them (`M.set_rocket`) and gives the rocket back. Nothing of the first trip may need an ore of the Moon.
+  `devcheck.py space` (part of `all`, `tools/devcheck/spacemod`) plays the flight there and back, for every tier and world.
 - Generator circuit connection (issue #871, `prototypes/175-fork-generator-circuit.lua`, `scripts/fork-generator-circuit.lua`):
   Factorio 2.1 cannot wire `burner-generator` and `generator`, so every shown generator gets a proxy (a hidden constant
   combinator without collision, flag `player-creation` so blueprints keep it, its hidden item only for that) at the

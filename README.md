@@ -6,7 +6,7 @@ Continuation of [Gregtorio](https://mods.factorio.com/mod/Gregtorio) by **Damien
 [ME Network](https://github.com/Rykon00/me-network) mod.
 
 **Ore mode** (startup setting "Ore mode", `gregtorio-continued-ore-mode`, issue #563), chosen per game: *Map veins* (the
-default: GT New Horizons' ore veins as ore patches on Nauvis, in the Nether, the Twilight Forest, The End and on the Moon, mined by the
+default: GT New Horizons' ore veins as ore patches on Nauvis, in the Nether, the Twilight Forest, The End, on the Moon and on the seven worlds the higher rockets reach, mined by the
 Manual Mine, the Miners and the Ore Drilling Plants) or *Classic vein recipes* (the ore system up to 0.5.5: no patches,
 the mines run a vein recipe anywhere). `docs/ORE-VEINS.md` describes both and what happens to a save that switches.
 
@@ -100,7 +100,8 @@ The repository root is the mod itself (`info.json`, `data.lua`, `prototypes/`, `
 | `prototypes/fork-ebf-heat.lua` | issue #620 (data-final-fixes): heating coils as modules, the coil slot of every electric blast furnace, each recipe's heat (`prototypes/data/gtnh-ebf-heat.lua`), the hidden bonus beacon and modules |
 | `prototypes/172-fork-radiation.lua` | issue #621 (setting `gregtorio-continued-radiation`, default off): the Hazmat Suit; `prototypes/fork-radiation.lua` (data-final-fixes) the radioactive items of `prototypes/data/radioactive.lua` as mod data |
 | `prototypes/173-fork-wireless.lua` | issue #622: GT New Horizons' wireless energy: the wireless energy and dynamo hatches UHV to UXV, the Active Transformer, the technology Wireless Energy |
-| `prototypes/176-fork-space.lua` | issue #880: the Rocket Launch Pad and the Lunar Lander, the rockets the pad launches and the worlds they reach (issue #879: the Moon) |
+| `prototypes/176-fork-space.lua` | issue #880: the Rocket Launch Pad and the Lunar Lander, the rockets the pad launches and the worlds they reach (issue #879: the Moon; plan #878: Mars to Ross128ba) |
+| `prototypes/fork-space-planets.lua` | plan #878: the planets the rockets reach (gt-moon to gt-ross128ba): tiles, terrain, day, sunlight and gravity; required by 165 |
 | `prototypes/175-fork-generator-circuit.lua` | issue #871: the generators' circuit connection: a hidden constant combinator without collision (`generator-circuit-connector`) that draws a circuit connector, with a hidden item so blueprints can hold it; the tip |
 | `prototypes/169-fork-single-generators.lua` | issue #644: GT's single-block naquadah reactors Mark I-V (EV to UV, burner generators on enriched naquadah and naquadria bolts and rods, which they give back as naquadah parts) and plasma generators EV to UV (fluid generators on the fusion plasmas), one amp of the tier, GT's efficiencies and crafting recipes |
 | `prototypes/157-fork-recycling.lua` | issue #190: GTNH's material recycling: every item whose own recipe is a crafting table recipe (and the machine hulls) gets a macerator (dusts), arc furnace (ingots, oxygen) and fluid extractor (melt) recipe from its composition, summed through its recipes down to the material parts (`FORK_RECYCLING_MASS`: GT's masses for the times; `FORK_RECYCLING_BLACKLIST` with reasons); `FORK_RECYCLING.unlock()` in data-final-fixes.lua gives the technologies after the vanilla ones are set; 199 ignores the recipes like the casts; issue #686: GT's recycling of every material part (macerator, arc furnace, fluid extractor, alloy smelter, furnace) from `prototypes/data/gtnh-recycling.lua`, generated from the GT New Horizons dump by `devcheck.py check --gtnh-recycling` |

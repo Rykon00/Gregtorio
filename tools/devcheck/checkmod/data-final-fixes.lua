@@ -499,7 +499,7 @@ if FORK_ORE_MIXES and FORK_CLASSIC_VEINS then
 			local ores, seen = {}, {}
 			for _, role in pairs({ "primary", "secondary", "between", "sporadic" }) do
 				local x = FORK_ORE_VEINS.ore_of(m, role)
-				if x and not seen[x] then seen[x] = true; ores[#ores + 1] = "raw-" .. x end
+				if x and not seen[x] and not (v.fewer and v.fewer[x]) then seen[x] = true; ores[#ores + 1] = FORK_ORE_VEINS.raw_of and FORK_ORE_VEINS.raw_of(x) or "raw-" .. x end
 			end
 			local res = {}
 			local r = v.recipe and data.raw.recipe[v.recipe]
@@ -576,7 +576,7 @@ for d in pairs(FORK_ORE_MIX_SURFACES or {}) do om[#om + 1] = "surface\t" .. d en
 for _, mix in pairs(FORK_ORE_MIXES and FORK_ORE_MIXES.mixes or {}) do
 	om[#om + 1] = "mix\t" .. mix.name .. "\t" .. table.concat(mix.dimensions, ",")
 	for _, role in pairs({ "primary", "secondary", "between", "sporadic" }) do
-		local raw = "raw-" .. mix[role]
+		local raw = FORK_ORE_VEINS.raw_of and FORK_ORE_VEINS.raw_of(mix[role]) or "raw-" .. mix[role]
 		om[#om + 1] = table.concat({ "ore", mix.name, role, mix[role], data.raw.item[raw] and raw or "-" }, "\t")
 	end
 end

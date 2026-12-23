@@ -42,7 +42,11 @@ local function kebab(s)
 	return (s:lower())
 end
 --- issue #879: the Moon's Galena is not the Overworld's Galena & Cryolite (TFGalena), whose 0.5.5 name is taken (LEGACY)
-local NAMES = { Galena = "lunar-galena" }
+local NAMES = { Galena = "lunar-galena",
+	--- plan #878: the names 160 gave Ross128's veins (issue #373)
+	Thorianit = "thorianite", RossCarbon = "carbon", TurmalinAlkali = "alkali-tourmaline", Roquesit = "roquesite",
+	RossTungstate = "ross128-tungstate", CopperSulfits = "copper-sulfide", Forsterit = "forsterite",
+	Hedenbergit = "hedenbergite", Bart = "bartimaeusnek" }
 
 --- the expected ore tiles of the four layers (primary, secondary, between, sporadic) of a vein as 165 places it
 local function layer_tiles(m)
@@ -105,7 +109,7 @@ local function vein_results(m, total)
 	end
 	table.sort(out, function(a, b) return a.amount > b.amount or (a.amount == b.amount and a.ore < b.ore) end)
 	local results = {}
-	for _, o in ipairs(out) do results[#results + 1] = item("raw-" .. o.ore, o.amount) end
+	for _, o in ipairs(out) do results[#results + 1] = item(FORK_ORE_VEINS.raw_of(o.ore), o.amount) end
 	return results
 end
 
@@ -147,6 +151,7 @@ for _, v in ipairs(FORK_ORE_VEINS.placed) do
 	if data.raw.recipe[name] then
 		--- (CopperTin: upstream's recipe of the same name stays, with its twins; classic mode moves its unlocks too)
 		entry.kept = true
+		entry.fewer = FORK_ORE_VEINS.classic_fewer[m.name]
 		entry.twin, entry.miner = FORK_ELECTRIC_MINE.twins[name], FORK_ELECTRIC_MINE.miner_twins[name]
 		log("FORK-CLASSIC-VEINS: " .. name .. " is a recipe already, kept")
 	else
@@ -156,7 +161,7 @@ for _, v in ipairs(FORK_ORE_VEINS.placed) do
 			category = "manual-mine-recipes",
 			energy_required = TIME,
 			subgroup = "subgroup-mining",
-			order = string.format("g[gt-vein]-%d-%04d", FORK_ORE_MIX_SURFACES[v.dimensions[1]], 9999 - m.weight),
+			order = string.format("g[gt-vein]-%02d-%04d", FORK_ORE_MIX_SURFACES[v.dimensions[1]], 9999 - m.weight),
 			ingredients = { item("iron-pickaxe-usage", 1), item("manual-labor", ow and LABOR_OW or LABOR_DIM) },
 			results = results,
 			main_product = results[1].name,
@@ -232,7 +237,8 @@ local function drop_unlocks(name)
 	end
 end
 
---- issue #879: the Moon's three vein recipes (160) and their twins are hidden (163) and no technology unlocks them. An old
+--- issue #879 and plan #878: the vein recipes (160) of the Moon and the worlds after it and their twins are hidden (163)
+--- and no technology unlocks them. An old
 --- save's mines go on with them: a force that had the technology before the update keeps them enabled (`kept`: technology
 --- -> recipes, scripts/fork-ore-veins.lua), the moon turf's old recipe in both modes.
 em_data.kept = { ["reach-the-moon"] = { "digging-moon-turf-anywhere" } }
@@ -243,7 +249,9 @@ if not FORK_CLASSIC_ORES then
 			for _, n in ipairs({ v.recipe, v.twin, v.miner }) do
 				drop_unlocks(n)
 				hide(n)
-				table.insert(em_data.kept[FORK_ORE_VEINS.techs[v.dimensions[1]]], n)
+				local tech = FORK_ORE_VEINS.techs[v.dimensions[1]]
+				em_data.kept[tech] = em_data.kept[tech] or {}
+				table.insert(em_data.kept[tech], n)
 			end
 		end
 	end

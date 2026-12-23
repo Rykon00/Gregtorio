@@ -2269,12 +2269,14 @@ end
 --- chrome vein, a Miner on its twin and a Dig Site on the moon turf, all with inputs for more than one operation. After the
 --- update the recipes have no technology any more; the machines must keep them and produce, the recipes stay enabled for
 --- that force (also after reset_technology_effects), hidden, and are not enabled for the players' force, which had not
---- reached the Moon. Classic mode keeps the vein recipes shown.
+--- reached the Moon. Classic mode keeps the vein recipes shown. Plan #878: Mars' pitchblende vein stands for the worlds
+--- after the Moon.
 local MN_AT = { RG_AT[1] + 80, RG_AT[2] }
 local MN_MACHINES = {
 	{ "dimension-mine", "mining-titanium-chrome-vein", nil, "raw-ilmenite" },
 	{ "lv-dimension-miner", "miner-titanium-chrome-vein", nil, "raw-ilmenite" },
 	{ "manual-digsite", "digging-moon-turf", "digging-moon-turf-anywhere", "compressed-moon-turf" },
+	{ "dimension-mine", "mining-pitchblende-vein", nil, "raw-pitchblende", "reach-mars" },
 }
 local function setup_moon()
 	for _, m in pairs(MN_MACHINES) do
@@ -2296,6 +2298,7 @@ local function setup_moon()
 	for _, e in pairs(s.find_entities_filtered{ area = area, type = { "tree", "simple-entity", "cliff", "resource" } }) do e.destroy() end
 	local force = game.create_force("moon")
 	force.technologies["reach-the-moon"].researched = true
+	force.technologies["reach-mars"].researched = true
 	s.create_entity{ name = "electric-energy-interface", position = { MN_AT[1] - 5, MN_AT[2] }, force = force }
 	s.create_entity{ name = "substation", position = { MN_AT[1] + 5, MN_AT[2] + 5 }, force = force }
 	local st, set = { force = force, machines = {} }, 0
@@ -2340,13 +2343,13 @@ local function check_moon()
 			info[#info + 1] = m[1] .. " " .. n .. " " .. m[4]
 		end
 		local fr = st.force.recipes[name]
-		if not fr.enabled then problems[#problems + 1] = name .. " is not enabled for the force that reached the Moon" end
+		if not fr.enabled then problems[#problems + 1] = name .. " is not enabled for the force that had reached its world" end
 		local shown = classic and not m[3]
 		if prototypes.recipe[name].hidden == shown then
 			problems[#problems + 1] = name .. (shown and " is hidden in classic mode" or " is not hidden")
 		end
-		if not game.forces.player.technologies["reach-the-moon"].researched and game.forces.player.recipes[name].enabled then
-			problems[#problems + 1] = name .. " is enabled for a force that never reached the Moon"
+		if not game.forces.player.technologies[m[5] or "reach-the-moon"].researched and game.forces.player.recipes[name].enabled then
+			problems[#problems + 1] = name .. " is enabled for a force that never reached its world"
 		end
 	end
 	--- (issue #880: the Moon is a destination of a launch pad of that force at once)

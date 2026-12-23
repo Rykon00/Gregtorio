@@ -11,12 +11,14 @@
 ---   * A world's surface is made at the first flight. The lander stands beside its spawn, one per force, made with the
 ---     first flight and again whenever a player arrives or respawns there and it is gone. It is free and always offers the
 ---     flight home: a player who dies there respawns there (the engine's rule), so it is their way back too.
+---   * Every rocket tier has a pad prototype of its own (the engine keeps a ready rocket when a silo's recipe changes);
+---     the panel changes the tier: the pad is replaced by the other tier's, what was in it goes to the player.
 ---   * The way home ends at the pad the player came from, else at Nauvis' spawn.
 --- Event driven, no tick handler. State: storage.fork_space = { landers = { surface index -> { force index -> entity } },
 --- open = { player index -> entity }, from = { player index (or "c" .. unit number of a character without one) -> pad } }.
 --- remote.call("fork-space", ...) is for devcheck (headless runs have no players): worlds(pad), fly(pad, planet,
---- character), home(lander, character), lander(surface, force), give_back(pad, inventory), press(player_index, entity,
---- action, planet): a button, for a test with a player.
+--- character), home(lander, character), lander(surface, force), give_back(pad, inventory), set_rocket(pad, tier), press(player_index, entity,
+--- action, target): a button, for a test with a player.
 --------------------------------------------------------------------------------
 
 local M = {}
@@ -27,7 +29,7 @@ local cache
 local function md()
 	if not cache then
 		local d = prototypes.mod_data["fork-space"]
-		cache = d and d.data or { rockets = {}, worlds = {} }
+		cache = d and d.data or { rockets = {}, worlds = {}, pads = {} }
 	end
 	return cache
 end
@@ -61,17 +63,20 @@ function M.on_rocket_launch_ordered(event)
 end
 
 --- the rockets a pad has used up and not launched: the one that stands (or is being readied) and one crafted ahead
-local function held(silo)
+local READYING
+do
 	local s = defines.rocket_silo_status
-	local ready = { [s.create_rocket] = true, [s.lights_blinking_open] = true, [s.doors_opening] = true, [s.doors_opened] = true,
+	READYING = { [s.create_rocket] = true, [s.lights_blinking_open] = true, [s.doors_opening] = true, [s.doors_opened] = true,
 		[s.rocket_rising] = true, [s.arms_advance] = true, [s.rocket_ready] = true }
-	return (ready[silo.rocket_silo_status] and 1 or 0) + silo.rocket_parts
+end
+local function held(silo)
+	return (READYING[silo.rocket_silo_status] and 1 or 0) + silo.rocket_parts
 end
 
 --- a pad mined (event.buffer) or destroyed (event.loot): its rockets come with it
 function M.on_removed(event)
 	local e = event.entity
-	if not (e and e.valid and e.name == md().pad) then return end
+	if not (e and e.valid and md().pads[e.name]) then return end
 	local rocket, quality = rocket_of(e)
 	local n = rocket and held(e) or 0
 	if n == 0 then return end
@@ -82,6 +87,49 @@ function M.on_removed(event)
 		stack.count = n - put
 		e.surface.spill_item_stack{ position = e.position, stack = stack, force = e.force, allow_belts = false }
 	end
+end
+
+--- another rocket tier for a pad: the pad of that tier in its place, with the fuel when it is the same; the rocket and
+--- what else was in it goes to the player (else on the ground). Returns the new pad, or nil and the reason's locale key.
+function M.set_rocket(pad, tier, player)
+	local name
+	for n, t in pairs(md().pads) do if t == tier then name = n end end
+	if not name or name == pad.name then return end
+	if pad.rocket_silo_status ~= defines.rocket_silo_status.building_rocket and not READYING[pad.rocket_silo_status] then
+		return nil, "in-launch"
+	end
+	local st, surface = state(), pad.surface
+	local new = { name = name, position = pad.position, direction = pad.direction, force = pad.force, quality = pad.quality,
+		player = player, raise_built = true }
+	local fluid = pad.get_fluid_contents()
+	local inv = game.create_inventory(100)
+	local travellers, viewers = {}, {}
+	for key, from in pairs(st.from) do if from == pad then travellers[#travellers + 1] = key end end
+	for index, open in pairs(st.open) do if open == pad then viewers[#viewers + 1] = index end end
+	local quality = pad.quality.name
+	M.on_removed({ entity = pad, buffer = inv })
+	pad.mine{ inventory = inv, force = true, raise_destroyed = false }
+	for _, entry in pairs(prototypes.entity[name].items_to_place_this) do
+		inv.remove{ name = entry.name, count = entry.count, quality = quality }
+	end
+	local e = surface.create_entity(new)
+	for f, amount in pairs(fluid) do
+		e.insert_fluid{ name = f, amount = amount }   -- (the pad's filter refuses another fuel)
+	end
+	for _, i in pairs(inv.get_contents()) do
+		local put = player and player.insert(i) or 0
+		if put < i.count then
+			i.count = i.count - put
+			surface.spill_item_stack{ position = e.position, stack = i, force = e.force, allow_belts = false }
+		end
+	end
+	inv.destroy()
+	for _, key in pairs(travellers) do st.from[key] = e end
+	for _, index in pairs(viewers) do
+		local viewer = game.get_player(index)
+		if viewer then viewer.opened = e end
+	end
+	return e
 end
 
 --------------------------------------------------------------------------------
@@ -120,7 +168,8 @@ M.on_player_changed_surface, M.on_player_respawned = ensure, ensure
 --- THE FLIGHT
 --------------------------------------------------------------------------------
 
---- the worlds the pad's rocket reaches and its force has researched, by name
+local function dimension(planet) return prototypes.space_location[planet].surface_properties["gt-dimension"] end
+--- the worlds the pad's rocket reaches and its force has researched, in the order of gt-dimension
 local function worlds_of(pad)
 	local out, rocket = {}, rocket_of(pad)
 	if not rocket or pad.surface.name ~= HOME then return out end
@@ -128,7 +177,7 @@ local function worlds_of(pad)
 		local tech = pad.force.technologies[w.tech]
 		if w.tier <= rocket.tier and tech and tech.researched and game.planets[planet] then out[#out + 1] = planet end
 	end
-	table.sort(out)
+	table.sort(out, function(a, b) return dimension(a) < dimension(b) end)
 	return out
 end
 
@@ -146,7 +195,7 @@ local function cannot_board(silo, character)
 	if not (character and character.valid) then return "no-character" end
 	if character.vehicle or character.cargo_pod then return "in-vehicle" end
 	if silo.rocket_silo_status ~= defines.rocket_silo_status.rocket_ready then
-		return silo.name == md().pad and "no-rocket" or "lander-not-ready"
+		return md().pads[silo.name] and "no-rocket" or "lander-not-ready"
 	end
 end
 
@@ -163,7 +212,12 @@ function M.fly(pad, planet, character)
 	local why = cannot_board(pad, character)
 	if why then return false, why end
 	local p = game.planets[planet]
-	local surface = p.surface or p.create_surface()
+	local surface = p.surface
+	if not surface then
+		surface = p.create_surface()
+		local daytime = md().worlds[planet].daytime
+		if daytime then surface.daytime, surface.freeze_daytime = daytime, true end
+	end
 	M.lander(surface, pad.force)
 	if not launch(pad, character, surface, pad.force.get_spawn_position(surface)) then return false, "no-launch" end
 	state().from[key_of(character)] = pad
@@ -187,8 +241,9 @@ end
 --- THE PANEL
 --------------------------------------------------------------------------------
 
-local function button(parent, action, caption, tooltip, planet)
-	local b = parent.add{ type = "button", caption = caption, tooltip = tooltip, tags = { fork_space = action, planet = planet } }
+--- (target: the planet to fly to or the rocket tier)
+local function button(parent, action, caption, tooltip, target)
+	local b = parent.add{ type = "button", caption = caption, tooltip = tooltip, tags = { fork_space = action, target = target } }
 	b.style.horizontally_stretchable = true
 end
 
@@ -205,11 +260,21 @@ local function fill(frame, e)
 	for _, planet in pairs(list) do
 		button(frame, "fly", { "fork-space.fly", { "space-location-name." .. planet } }, { "fork-space.fly-tooltip" }, planet)
 	end
+	--- the other rockets the force can launch
+	local current, tiers = md().pads[e.name], {}
+	for recipe, r in pairs(md().rockets) do
+		if r.tier ~= current and e.force.recipes[recipe].enabled then tiers[#tiers + 1] = r end
+	end
+	table.sort(tiers, function(a, b) return a.tier < b.tier end)
+	if #tiers > 0 then frame.add{ type = "line" } end
+	for _, r in pairs(tiers) do
+		button(frame, "rocket", { "fork-space.rocket", r.item, prototypes.item[r.item].localised_name }, { "fork-space.rocket-tooltip" }, r.tier)
+	end
 end
 
 function M.on_gui_opened(event)
 	local e = event.entity
-	if not (e and e.valid and (e.name == md().pad or e.name == md().lander)) then return end
+	if not (e and e.valid and (md().pads[e.name] or e.name == md().lander)) then return end
 	local player = game.get_player(event.player_index)
 	if player.gui.relative[PANEL] then player.gui.relative[PANEL].destroy() end
 	local frame = player.gui.relative.add{ type = "frame", name = PANEL, direction = "vertical", caption = { "fork-space.title" },
@@ -235,12 +300,17 @@ end
 local ACTIONS = {
 	fly = function(player, e, planet) return M.fly(e, planet, player.character) end,
 	home = function(player, e) return M.home(e, player.character) end,
+	rocket = function(player, e, tier)
+		if not e.force.recipes["launching-tier-" .. tier .. "-rocket"].enabled then return false, "not-reached" end
+		local new, why = M.set_rocket(e, tier, player)
+		return new ~= nil, why
+	end,
 }
 
 --- a button of the panel: does it and tells the player why it did not work
-function M.press(player, e, action, planet)
+function M.press(player, e, action, target)
 	local ok, why = false, "too-far"
-	if not too_far(player, e) then ok, why = ACTIONS[action](player, e, planet) end
+	if not too_far(player, e) then ok, why = ACTIONS[action](player, e, target) end
 	if not ok then player.print({ "fork-space." .. why }) end
 	return why
 end
@@ -251,7 +321,7 @@ function M.on_gui_click(event)
 	local player = game.get_player(event.player_index)
 	local e = state().open[player.index]
 	if not (e and e.valid) then return end
-	M.press(player, e, el.tags.fork_space, el.tags.planet)
+	M.press(player, e, el.tags.fork_space, el.tags.target)
 end
 
 --- a Reach technology may open a world: the open windows show it
@@ -279,7 +349,8 @@ remote.add_interface("fork-space", {
 	home = function(lander, character) return M.home(lander, character) end,
 	lander = function(surface, force) return M.lander(game.surfaces[surface] or surface, game.forces[force] or force) end,
 	give_back = function(pad, inventory) M.on_removed({ entity = pad, buffer = inventory }) end,
-	press = function(player_index, entity, action, planet) return M.press(game.get_player(player_index), entity, action, planet) end,
+	set_rocket = function(pad, tier) return M.set_rocket(pad, tier) end,
+	press = function(player_index, entity, action, target) return M.press(game.get_player(player_index), entity, action, target) end,
 })
 
 return M

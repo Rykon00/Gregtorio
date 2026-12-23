@@ -837,11 +837,14 @@ for _, m in pairs(require("prototypes.data.ore-mixes").mixes) do
 	if not FORK_ORE_VEINS.dropped[m.name] then
 		for _, d in pairs(m.dimensions) do
 			if FORK_ORE_VEINS.planets[d] then
+				local fewer = FORK_CLASSIC_ORES and FORK_ORE_VEINS.classic_fewer[m.name] or {}
 				for _, role in pairs({ "primary", "secondary", "between", "sporadic" }) do
-					local raw = "raw-" .. m[role]
-					local t = vein_techs[raw] or {}
-					if d == "OW" then t.start = true else t[FORK_ORE_VEINS.techs[d]] = true end
-					vein_techs[raw] = t
+					if not fewer[m[role]] then
+						local raw = FORK_ORE_VEINS.raw_of(m[role])
+						local t = vein_techs[raw] or {}
+						if d == "OW" then t.start = true else t[FORK_ORE_VEINS.techs[d]] = true end
+						vein_techs[raw] = t
+					end
 				end
 			end
 		end
@@ -2271,3 +2274,4 @@ function FORK_ORE_CHAIN.unlock_after_159()
 end
 FORK_ORE_CHAIN.unlock_after, FORK_ORE_CHAIN.machine_techs, FORK_ORE_CHAIN.item_techs, FORK_ORE_CHAIN.made =
 	unlock_after, machine_techs, item_techs, made
+FORK_ORE_CHAIN.vein_techs = vein_techs   -- (item of the map veins -> { start = true } or its Reach technologies)

@@ -417,12 +417,24 @@ for _, name in ipairs(twins) do FORK_ELECTRIC_MINE.make_twins(name) end
 
 --- the dimensions (DimNames) that are surfaces with map veins, their planet and the technology that reaches it; 165 makes
 --- the planets and their veins (issue #501: the Nether; issue #502: the Twilight Forest; issue #503: The End; issue #879:
---- the Moon)
+--- the Moon; plan #878: the other worlds a rocket reaches)
 FORK_ORE_VEINS = FORK_ORE_VEINS or {}
 FORK_ORE_VEINS.planets = { OW = "nauvis", NETHER = "gt-nether", TWILIGHT_FOREST = "gt-twilight", THE_END = "gt-end",
-	MOON = "gt-moon" }
+	MOON = "gt-moon", MARS = "gt-mars", PHOBOS = "gt-mars", DEIMOS = "gt-mars", ASTEROIDS = "gt-asteroids",
+	CALLISTO = "gt-callisto", EUROPA = "gt-europa", ROSS128B = "gt-ross128b", VENUS = "gt-venus", ROSS128BA = "gt-ross128ba" }
 FORK_ORE_VEINS.techs = { NETHER = "reach-the-nether", TWILIGHT_FOREST = "reach-the-twilight-forest",
-	THE_END = "reach-the-end", MOON = "reach-the-moon" }
+	THE_END = "reach-the-end", MOON = "reach-the-moon", MARS = "reach-mars", PHOBOS = "reach-mars", DEIMOS = "reach-mars",
+	ASTEROIDS = "reach-the-asteroid-belt", CALLISTO = "reach-the-jovian-moons", EUROPA = "reach-the-jovian-moons",
+	ROSS128B = "reach-ross128", VENUS = "reach-venus", ROSS128BA = "reach-ross128ba" }
+--- plan #878: the dimensions whose veins lie on another one's planet (Mars' moons have no surface of their own)
+FORK_ORE_VEINS.merged = { PHOBOS = "MARS", DEIMOS = "MARS" }
+--- the item an ore of a vein gives: raw-<ore>, or its dust where the mod has no raw ore (160's mines gave the dust too)
+local DUST_ONLY = { ["callisto-ice"] = "callisto-ice-dust", quantium = "quantium-dust", ardite = "ardite-dust" }
+function FORK_ORE_VEINS.raw_of(ore) return DUST_ONLY[ore] or "raw-" .. ore end
+--- the ores the map's vein has and 160's recipe of the same vein never gave: the classic ore mode keeps its recipes as
+--- they are (GT's mix -> ore; 155 and 166)
+FORK_ORE_VEINS.classic_fewer = { Naquadah = { ["enriched-naquadah"] = true }, Quantium = { amethyst = true },
+	CallistoIce = { topaz = true, ["blue-topaz"] = true }, Ledox = { opal = true } }
 --- GT's veins the map leaves out (#494 decision 4: Thaumcraft's; 165 lists them in FORK_ORE_MIX_SKIPPED); their
 --- ores do not count for the rule below (the amber vein stays a dimension mine's)
 FORK_ORE_VEINS.dropped = { AquaIgnis = true, TerraAer = true, PerditioOrdo = true }
@@ -430,15 +442,15 @@ FORK_ORE_VEINS.dropped = { AquaIgnis = true, TerraAer = true, PerditioOrdo = tru
 --- issue #499: a vein recipe whose every result is an ore of the map veins (prototypes/data/ore-mixes.lua; issue #501: of
 --- every surface with map veins) is hidden with its twins: the mining drills mine those ores now. Issue #505 (V9) deleted
 --- the ones of Nauvis, the Nether and the Twilight Forest (07, 09, 160); the rule still hides those of later dimensions
---- whose ores the map veins hold (Ross128b's carbon vein, the Everglades' GTPP0), which stay until their surfaces come; the
---- other veins stay the dimension mines' recipes. Issue #879: the Moon's three recipes are hidden too and lose their
---- unlocks (166); a force that had reached the Moon before keeps them enabled for its running mines (mod data: kept).
+--- whose ores the map veins hold (the Everglades' GTPP0); the other veins stay the dimension mines' recipes. Issue #879
+--- and plan #878: the recipes of the Moon and of the worlds after it are hidden too and lose their unlocks (166); a force
+--- that had reached the world before keeps them enabled for its running mines (mod data: kept).
 do
 	local overworld = {}
 	for _, m in pairs(require("prototypes.data.ore-mixes").mixes) do
 		for _, d in pairs(m.dimensions) do
 			if FORK_ORE_VEINS.planets[d] and not FORK_ORE_VEINS.dropped[m.name] then
-				for _, role in pairs({ "primary", "secondary", "between", "sporadic" }) do overworld["raw-" .. m[role]] = true end
+				for _, role in pairs({ "primary", "secondary", "between", "sporadic" }) do overworld[FORK_ORE_VEINS.raw_of(m[role])] = true end
 			end
 		end
 	end
