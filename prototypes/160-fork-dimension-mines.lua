@@ -103,7 +103,7 @@ create_recipe{
 local IN_NETHER = { { property = "gt-dimension", min = 2, max = 2 } }
 data.raw.recipe["nether-air-intake"].surface_conditions = IN_NETHER
 data.raw.recipe["mining-glowstone-vein"].surface_conditions = IN_NETHER
-data.raw.recipe["water-drilling-rig"].surface_conditions = { { property = "gt-dimension", max = 1 } }
+data.raw.recipe["water-drilling-rig"].surface_conditions = { { property = "gt-dimension", min = 1, max = 1 } }
 --- issue #617 (the maintainer's decision of 2026-10-28): ancient debris, the start of GT's netherite chain
 --- (gregtech/loaders/postload/chains/NetheriteRecipes.java:313-321), lies in GTNH's Nether scattered like small ores
 --- (Et Futurum Requiem's world gen, GT-New-Horizons-Modpack config/etfuturum/world.cfg:110-111, 182-183: veins of 2 or 3);
@@ -551,6 +551,18 @@ create_recipe{
 }
 unlock_in(MOON, { manual("digging-moon-turf", "manual-digsite-recipes", { item("iron-shovel-usage", 1), LABOR(2) },
 	{ item("compressed-moon-turf", 7) }), "moon-dust", "moon-dust-centrifuging", "extraterrestrial-metal-mixture-centrifuging" })
+--- issue #879: the Moon is a surface now, its turf is dug there (gt-dimension 5; not in the classic ore mode, which keeps
+--- its recipes as they are). The engine drops a recipe of another surface on load, before any script runs, so a Dig Site
+--- of an old save goes on with a hidden twin that works everywhere (migrations/2026-12-23-issue-879-moon-turf.json;
+--- 163's kept recipes)
+do
+	local turf = data.raw.recipe["digging-moon-turf"]
+	local old = table.deepcopy(turf)
+	old.name, old.hidden, old.enabled = "digging-moon-turf-anywhere", true, false
+	old.localised_name = { "recipe-name.digging-moon-turf" }
+	data:extend({ old })
+	if not FORK_CLASSIC_ORES then turf.surface_conditions = { { property = "gt-dimension", min = 5, max = 5 } } end
+end
 
 
 

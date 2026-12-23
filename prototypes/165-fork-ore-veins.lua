@@ -6,7 +6,7 @@
 --- Overworld's veins on Nauvis (below).
 ---
 --- FORK_ORE_MIX_SURFACES: GT's dimensions (DimNames) that are, or become, surfaces of Gregtorio, with their surface
---- property gt-dimension (#494: 1 Overworld, 2 Nether, 3 Twilight Forest, 4 End).
+--- property gt-dimension (#494: 1 Overworld, 2 Nether, 3 Twilight Forest, 4 End; #879: 5 Moon; #878: 6 Mars with Phobos and Deimos to 12 Ross128ba).
 --- FORK_ORE_MIX_SKIPPED: what is left out on purpose, with the reason; keys are a material, "mix:<GT name>" (the vein
 --- is dropped) or "dimension:<DimNames>" (a dimension of GT's veins that is not a surface).
 --- FORK_ORE_MIX_NO_CHAIN: materials whose ore GT processes without the ore chain, with the reason.
@@ -16,14 +16,30 @@
 --------------------------------------------------------------------------------
 
 FORK_ORE_MIXES = require("prototypes.data.ore-mixes")
+--- plan #878: veins GT names after an ore the mod leaves out of them (chrome, plutonium, iridium: FORK_ORE_MIX_SKIPPED),
+--- and BArTiMaEuSNeK's, whose label the generator breaks into words
+local LABELS = { EuropaCore = "Tungstate & Molybdenum", RichNuclear = "Uranium 238 & Thorium",
+	IridiumMytryl = "Nickel & Palladium", Bart = "BArTiMaEuSNeK" }
+for _, m in ipairs(FORK_ORE_MIXES.mixes) do m.label = LABELS[m.name] or m.label end
 
 FORK_ORE_MIX_SURFACES = {
-	OW = 1, NETHER = 2, TWILIGHT_FOREST = 3, THE_END = 4,
+	OW = 1, NETHER = 2, TWILIGHT_FOREST = 3, THE_END = 4, MOON = 5, MARS = 6, PHOBOS = 6, DEIMOS = 6, ASTEROIDS = 7,
+	CALLISTO = 8, EUROPA = 9, ROSS128B = 10, VENUS = 11, ROSS128BA = 12,
 }
 
+local NO_RAW = "GT's ore without a raw ore in the mod, as in 160's mines; its layer is the neighbouring one's (#878)"
+local PLATINUM_LINE = "iridium comes from the platinum line (#195), it has no raw ore, as in 160's platinum mine (#878)"
+local ICE = "a frozen gas of the asteroids; the mod has these gases as fluids, no ore of them (#878)"
 local THAUMCRAFT = "Thaumcraft's infused shard; the mod has no Thaumcraft (#494 decision 4)"
 FORK_ORE_MIX_SKIPPED = {
 	["electrotine"] = "Project Red's ore, left out as in #363; its tiles fall to the neighbouring layer (#494 decision 4)",
+	--- (issue #879: the titanium and chrome vein's; 160's old mine recipe left them out too)
+	["uvarovite"] = "GT's ore of the Moon without a raw ore in the mod (#284), its layer is the neighbouring chromite's",
+	["perlite"] = "GT's ore of the Moon without a raw ore in the mod (#284), a sporadic layer that stays empty",
+	--- (plan #878: the ores 160's mines of these worlds left out before; their layers are the neighbours')
+	["iridium"] = PLATINUM_LINE, ["chrome"] = NO_RAW, ["titanium"] = NO_RAW, ["rutile"] = NO_RAW, ["lithium"] = NO_RAW,
+	["manganese"] = NO_RAW, ["plutonium"] = NO_RAW, ["mithril"] = NO_RAW, ["alduorite"] = NO_RAW,
+	["orichalcum"] = NO_RAW, ["rubracium"] = NO_RAW, ["vyroxeres"] = NO_RAW, ["mirabilite"] = NO_RAW,
 	["infused-air"] = THAUMCRAFT, ["infused-earth"] = THAUMCRAFT, ["infused-entropy"] = THAUMCRAFT,
 	["infused-fire"] = THAUMCRAFT, ["infused-order"] = THAUMCRAFT, ["infused-water"] = THAUMCRAFT,
 }
@@ -31,17 +47,26 @@ FORK_ORE_MIX_SKIPPED = {
 for name in pairs(FORK_ORE_VEINS.dropped) do
 	FORK_ORE_MIX_SKIPPED["mix:" .. name] = "Thaumcraft vein of the Twilight Forest, dropped (#494 decision 4)"
 end
+--- plan #878: the asteroids' ice veins, and Venus' rutile vein, of whose ores the mod has only the bauxite
+for _, name in pairs({ "NitrogenIce", "HydrocarbonIce", "CarbonIce", "HHOIce", "SulfurIce" }) do
+	FORK_ORE_MIX_SKIPPED["mix:" .. name] = ICE
+end
+FORK_ORE_MIX_SKIPPED["mix:Rutile"] = "of its ores (rutile, titanium, bauxite, meteoric iron) the mod has only bauxite (#878)"
 --- the dimensions that keep their mines and the Void Miner pools for now (#494: not in this plan)
-for _, d in pairs({ "ENDASTEROID", "EVERGLADES", "MOON", "DEIMOS", "MARS", "PHOBOS", "ASTEROIDS", "CALLISTO", "CERES",
-	"EUROPA", "GANYMEDE", "ROSS128B", "IO", "MERCURY", "VENUS", "ENCELADUS", "MIRANDA", "OBERON", "TITAN", "ROSS128BA",
+for _, d in pairs({ "ENDASTEROID", "EVERGLADES", "CERES", "GANYMEDE", "IO", "MERCURY", "ENCELADUS", "MIRANDA", "OBERON", "TITAN",
 	"PROTEUS", "TRITON", "HAUMEA", "KUIPERBELT", "MAKEMAKE", "PLUTO", "BARNARDC", "BARNARDE", "BARNARDF", "CENTAURIBB",
 	"TCETIE", "VEGAB", "ANUBIS", "HORUS", "MAAHES", "MEHENBELT", "NEPER", "SETH" }) do
-	FORK_ORE_MIX_SKIPPED["dimension:" .. d] = "stays a mine or Void Miner pool for now (#494: not in this plan)"
+	FORK_ORE_MIX_SKIPPED["dimension:" .. d] = "stays a mine or Void Miner pool for now (#494, #878: not in these plans)"
 end
 
+local PLATINUM_ORE = "its crushed ore goes into the platinum line, not into the ore washer (155's skip list, #878)"
 FORK_ORE_MIX_NO_CHAIN = {
 	["oilsands"] = "GT has no ore chain for it: the LV centrifuge turns the raw ore into heavy oil and sand "
 		.. "(ProcessingRawOre.java:48, 160's centrifuging-raw-oilsands)",
+	["platinum"] = PLATINUM_ORE, ["palladium"] = PLATINUM_ORE,
+	["ardite"] = "the mod has its dust only, which the vein gives, as 160's mine (#365, #878)",
+	["callisto-ice"] = "the mod has its dust only, which the vein gives, as 160's mine (137, #878)",
+	["quantium"] = "the mod has its dust only, which the vein gives, as 160's mine (137, #878)",
 }
 
 
@@ -74,7 +99,7 @@ FORK_ORE_MIX_NO_CHAIN = {
 --------------------------------------------------------------------------------
 
 --- the planets with map veins (DimNames -> planet, 163's FORK_ORE_VEINS.planets: Nauvis, the Nether since V5, the
---- Twilight Forest since V6, The End since V7)
+--- Twilight Forest since V6, The End since V7, the Moon since #879, the worlds after it since #878)
 FORK_ORE_VEINS.start = { "Coal", "Iron", "Copper", "Cassiterite" }
 FORK_ORE_VEINS.resources = {}
 
@@ -191,6 +216,11 @@ do
 	} })
 end
 
+--------------------------------------------------------------------------------
+--- Issue #879 and plan #878: the worlds the rockets reach, gt-moon to gt-ross128ba (gt-dimension 5 to 12)
+--------------------------------------------------------------------------------
+require("prototypes.fork-space-planets")
+
 local ROLES = { "primary", "secondary", "between", "sporadic" }
 local NEIGHBOUR = { primary = "between", secondary = "between", between = "secondary" }
 --------------------------------------------------------------------------------
@@ -213,11 +243,17 @@ local function vein_control(m) return "gt-vein-" .. m.name end
 
 local by_name, planet_veins, used = {}, {}, {}
 for _, m in ipairs(FORK_ORE_MIXES.mixes) do by_name[m.name] = m end
-for dim in pairs(FORK_ORE_VEINS.planets) do
+--- dimension -> planet, without the dimensions whose veins another one's planet takes (plan #878: Phobos and Deimos)
+local OWN = {}
+for dim, planet in pairs(FORK_ORE_VEINS.planets) do
+	if not FORK_ORE_VEINS.merged[dim] then OWN[dim] = planet end
+end
+local raw_of = FORK_ORE_VEINS.raw_of
+for dim in pairs(OWN) do
 	planet_veins[dim] = {}
 	for _, m in ipairs(FORK_ORE_MIXES.mixes) do
 		local here = false
-		for _, d in pairs(m.dimensions) do if d == dim then here = true end end
+		for _, d in pairs(m.dimensions) do if d == dim or FORK_ORE_VEINS.merged[d] == dim then here = true end end
 		if here and not FORK_ORE_MIX_SKIPPED["mix:" .. m.name] then
 			table.insert(planet_veins[dim], m)
 			used[m.id] = m
@@ -355,6 +391,8 @@ for dim, list in pairs(planet_veins) do
 		E.gt_start_on = "(gt_start_index > 0) * (" .. table.concat(on, " + ") .. ")"
 		E["gt-vein-id-" .. dim] = "if(gt_start_on > 0, " .. table.concat(start, " + ") .. ", gt_vein_pick_" .. dim .. ")"
 		E["gt-vein-start-" .. dim] = "gt_start_index * gt_start_on"
+	elseif dim == "ASTEROIDS" then
+		E["gt-vein-id-" .. dim] = "gt_vein_pick_" .. dim .. " * gt_asteroid_land"   -- (not on the void)
 	elseif dim == "THE_END" then
 		E["gt-vein-id-" .. dim] = "gt_vein_pick_" .. dim .. " * gt_end_land"   -- the veins on the islands only
 	else
@@ -369,14 +407,14 @@ data:extend({
 })
 --- issue #529: the veins' controls, by surface and then by GT's weight (the first surface of a vein on several)
 for _, id in ipairs(used_ids) do
-	local m, first = used[id], 9
-	for dim, planet in pairs(FORK_ORE_VEINS.planets) do
+	local m, first = used[id], 99
+	for dim in pairs(OWN) do
 		for _, v in ipairs(planet_veins[dim]) do
-			if v.id == id then first = math.min(first, FORK_ORE_MIX_SURFACES[dim] or 9) end
+			if v.id == id then first = math.min(first, FORK_ORE_MIX_SURFACES[dim]) end
 		end
 	end
 	data:extend({ { type = "autoplace-control", name = vein_control(m), category = "resource", richness = true,
-		order = string.format("b-%d-%04d-%s", first, 9999 - m.weight, m.name) } })
+		order = string.format("b-%02d-%04d-%s", first, 9999 - m.weight, m.name) } })
 end
 --- every ore can be mined by hand (#494 decision 8)
 for _, c in pairs(data.raw.character) do
@@ -392,7 +430,7 @@ for _, x in ipairs(ores) do
 	local info = FORK_ORE_MIXES.materials[x]
 	local c = info and info.color or { 128, 128, 128 }
 	local color = { c[1] / 255, c[2] / 255, c[3] / 255 }
-	local raw = data.raw.item["raw-" .. x]
+	local raw = data.raw.item[raw_of(x)]
 	local terms = {}
 	for _, k in ipairs(keys[x]) do terms[#terms + 1] = "(gt_vein_key == " .. k .. ")" end
 	local r = table.deepcopy(STONE)
@@ -401,7 +439,7 @@ for _, x in ipairs(ores) do
 	r.icon, r.icons, r.icon_size = raw.icon, raw.icons, raw.icon_size
 	r.category = "gt-ore"
 	r.order = "g-" .. x
-	r.minable = { mining_time = 2, result = "raw-" .. x }   -- slower than vanilla ore by hand (1)
+	r.minable = { mining_time = 2, result = raw_of(x) }   -- slower than vanilla ore by hand (1)
 	r.autoplace = { control = GRID, order = "g-" .. x, probability_expression = table.concat(terms, " + "),
 		richness_expression = "gt_ore_richness" }
 	r.stage_counts = { 1000, 750, 500, 300, 150, 75, 30, 1 }
@@ -419,7 +457,7 @@ end
 --- the planets: the controls (the grid's and their veins'), their resources and their vein expressions (issue #563: not in
 --- classic mode, whose vein recipes come from 166; the resources, expressions and controls stay for the saves that switch,
 --- and data-final-fixes.lua hides the controls no planet lists)
-for dim, planet in pairs(FORK_CLASSIC_ORES and {} or FORK_ORE_VEINS.planets) do
+for dim, planet in pairs(FORK_CLASSIC_ORES and {} or OWN) do
 	local mgs = data.raw.planet[planet].map_gen_settings
 	mgs.autoplace_controls[GRID] = {}
 	mgs.property_expression_names = mgs.property_expression_names or {}
@@ -444,11 +482,11 @@ for _, id in ipairs(used_ids) do
 		local x = ore_of(used[id], role)
 		if x and not seen[x] then seen[x] = true; res[#res + 1] = "gt-ore-" .. x end
 	end
-	labels[tostring(id)] = { text = used[id].label .. " Vein", icon = "raw-" .. (ore_of(used[id], "primary") or used[id].primary),
+	labels[tostring(id)] = { text = used[id].label .. " Vein", icon = raw_of(ore_of(used[id], "primary") or used[id].primary),
 		resources = res, control = vein_control(used[id]) }
 end
 local planets = {}
-for dim, planet in pairs(FORK_ORE_VEINS.planets) do
+for dim, planet in pairs(OWN) do
 	local ids = {}
 	for _, m in ipairs(planet_veins[dim]) do ids[#ids + 1] = m.id end
 	local start = {}
@@ -463,7 +501,7 @@ data:extend({ { type = "mod-data", name = "fork-ore-veins", data = { veins = lab
 FORK_ORE_VEINS.placed = {}
 for _, id in ipairs(used_ids) do
 	local m, on = used[id], {}
-	for dim in pairs(FORK_ORE_VEINS.planets) do
+	for dim in pairs(OWN) do
 		for _, v in ipairs(planet_veins[dim]) do if v.id == id then on[#on + 1] = dim end end
 	end
 	table.sort(on, function(a, b) return FORK_ORE_MIX_SURFACES[a] < FORK_ORE_MIX_SURFACES[b] end)
@@ -481,7 +519,7 @@ FORK_ORE_VEINS.fill = tonumber(E.gt_fill)   -- GT's chance of a tile x this (the
 ---     secondary, in between, sporadic; an ore of two layers once), GT's weight, density and size, and per surface its
 ---     share of the cells with a vein (`[fork-vein]` locale keys, the numbers as parameters);
 ---   * in map-vein mode a raw ore of a vein says in its description which veins hold it and in which layers;
----   * gt-nether, gt-twilight and gt-end have icons of their own (graphics/icons/<planet>.png, drawn by
+---   * every surface but Nauvis has an icon of their own (graphics/icons/<planet>.png, drawn by
 ---     tools/gen_icons.py --drawn).
 --- FORK_ORE_VEINS.table (one row per placed vein) is devcheck's section VEINTABLE for the vein table of
 --- docs/ORE-VEINS.md; devcheck's names check fails for a vein control without its description.
@@ -543,7 +581,7 @@ for _, v in ipairs(FORK_ORE_VEINS.placed) do
 	local m = v.mix
 	local ores, lines = vein_ores(m), {}
 	for _, o in ipairs(ores) do
-		local raw = "raw-" .. o.ore
+		local raw = raw_of(o.ore)
 		lines[#lines + 1] = { "fork-vein.ore", raw, item_name(raw), roles_text(o.roles) }
 		found[raw] = found[raw] or {}
 		table.insert(found[raw], { "fork-vein.found-in-vein", m.label, roles_text(o.roles) })
@@ -575,8 +613,8 @@ if not FORK_CLASSIC_ORES then
 end
 
 --- the planets' own icons
-for _, planet in pairs({ "gt-nether", "gt-twilight", "gt-end" }) do
+for _, planet in pairs(OWN) do if planet ~= "nauvis" then
 	local p = data.raw.planet[planet]
 	p.icon, p.icon_size = "__gregtorio-continued__/graphics/icons/" .. planet .. ".png", 64
 	p.starmap_icon, p.starmap_icon_size = p.icon, 64
-end
+end end

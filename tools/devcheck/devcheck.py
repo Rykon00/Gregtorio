@@ -237,7 +237,7 @@ def remove_path(p):
 
 
 def prepare_mods(with_runtime=False, gregtorio_zip=None, with_migrate=False, menusim=None, gregtorio=True,
-                 settings=None, old_migrations=(), with_switch=False, helper=True):
+                 settings=None, old_migrations=(), with_switch=False, helper=True, with_space=False):
     """mods/ = dependency zips + the mod (working copy or a zip) + devcheck helper mods.
     menusim: name of a main menu simulation for the menusim helper mod, or {"name": ..., more config} (written into the
     helper's config.lua); gregtorio=False leaves the mod out; helper=False leaves out the check helper too (issue #588:
@@ -295,6 +295,9 @@ def prepare_mods(with_runtime=False, gregtorio_zip=None, with_migrate=False, men
     if with_switch:
         link_dir(MODS / "zz-gregtorio-devcheck-switch", helper_dir(HERE / "switchmod"))
         enabled.append("zz-gregtorio-devcheck-switch")
+    if with_space:
+        link_dir(MODS / "zz-gregtorio-devcheck-space", helper_dir(HERE / "spacemod"))
+        enabled.append("zz-gregtorio-devcheck-space")
     if menusim:
         # a copy, not a link: config.lua names the simulation to run
         shutil.copytree(HERE / "menusimmod", MODS / "zz-gregtorio-devcheck-menusim")
@@ -537,6 +540,8 @@ class Model:
         for r in sorted(self.unlocked):
             v = self.R[r]
             if r.endswith("-recycling") or r.startswith("void-") or v["cat"] in ("recycling", "parameters"):
+                continue
+            if r in SCRIPT_MACHINE_RECIPES:
                 continue
             missing = [i for i in v["ing"] if i not in self.avail]
             machines = [m for m in self.crafters if v["cats"] & set(self.C.get(m, []))]
@@ -1141,7 +1146,9 @@ ORE_MODE = "gregtorio-continued-ore-mode"
 VEIN_TABLE_BEGIN = "<!-- vein table: written by `devcheck.py check --vein-table` (issue #574), do not edit -->"
 VEIN_TABLE_END = "<!-- end of the vein table -->"
 VEIN_TABLE_DOC = ROOT / "docs" / "ORE-VEINS.md"
-PLANET_NAMES = {"nauvis": "Nauvis", "gt-nether": "Nether", "gt-twilight": "Twilight Forest", "gt-end": "The End"}
+PLANET_NAMES = {"nauvis": "Nauvis", "gt-nether": "Nether", "gt-twilight": "Twilight Forest", "gt-end": "The End", "gt-moon": "Moon",
+                "gt-mars": "Mars", "gt-asteroids": "Asteroid Belt", "gt-callisto": "Callisto", "gt-europa": "Europa",
+                "gt-ross128b": "Ross128b", "gt-venus": "Venus", "gt-ross128ba": "Ross128ba"}
 
 
 def vein_table(sec):
@@ -1150,7 +1157,7 @@ def vein_table(sec):
     rows = [r + [""] * (10 - len(r)) for r in sec.get("VEINTABLE", [])]
 
     def key(r):
-        first = min((order.index(p) if p in order else 9) for p in r[2].split(","))
+        first = min((order.index(p) if p in order else 99) for p in r[2].split(","))
         return first, -int(r[7]), r[1]
     out = ["| Vein | Surfaces | Primary | Secondary | In between | Sporadic | Weight | Density | Size |",
            "|---|---|---|---|---|---|---|---|---|"]
@@ -2617,6 +2624,8 @@ REMOVED_KEYS_OTHER_MODS = {
 # Issue #640: empty since data-final-fixes.lua disables every vanilla technology behind a disabled one (the 19 armor,
 # equipment, explosives, fusion reactor and spidertron technologies that stood in the tree for good before)
 UNRESEARCHABLE_OK = []
+# Issue #880: the recipe of a machine without an item, which only a script builds (the Lunar Lander)
+SCRIPT_MACHINE_RECIPES = {"lander-ascent"}
 # Issue #29: the quality-of-life techs whose vanilla gate is disabled; each must be researchable or hidden
 # (prototypes/103-fork-qol-techs.lua re-gates them onto Gregtorio techs)
 QOL_TECHS = (["bulk-inserter", "stack-inserter", "logistics-3", "turbo-transport-belt",
@@ -3681,7 +3690,7 @@ def one_pack(a):
 
 
 def classic(a):
-    """Part of `all` (issue #563): check and runtime once more with the classic ore mode (gregtorio-continued-ore-mode =
+    """Part of `all` (issue #563): check, runtime and space (issue #880) once more with the classic ore mode (gregtorio-continued-ore-mode =
     vein-recipes), as the one-pack research setting is loaded a second time."""
     c = argparse.Namespace(**vars(a))
     c.set, c.balance_out, c.fluids_out, c.locale_out, c.techs = [f"{ORE_MODE}=vein-recipes"], None, None, None, None
@@ -3690,6 +3699,9 @@ def classic(a):
         return 1
     print(f"\n=== classic ore mode ({ORE_MODE}=vein-recipes): runtime ===")
     if runtime(c):
+        return 1
+    print(f"\n=== classic ore mode ({ORE_MODE}=vein-recipes): space ===")
+    if space(c):
         return 1
     print("\n=== switching the ore mode of a save ===")
     return switch(a)
@@ -3742,6 +3754,27 @@ def switch(a):
         failed |= not (res and res.group(1).startswith("ok"))
     print("\nRESULT: " + ("PROBLEMS FOUND" if failed else "OK"))
     return 1 if failed else 0
+
+
+def space(a):
+    """Issue #880: the direct rocket flight to the Moon and back (spacemod/control.lua): the launch pad, the rocket that
+    comes back, the inventory, the lander, and the refused launches."""
+    prepare_mods(with_space=True, settings=parse_settings(getattr(a, "set", None)))
+    log = factorio("--create", str(WORK / "space-map.zip"), *seed_args(a))
+    fails = re.findall(r"DEVCHECK-SPACE-FAIL (.*)", log)
+    if load_errors(log):
+        print(load_errors(log))
+        return 1
+    log = factorio("--benchmark", str(WORK / "space-map.zip"), "--benchmark-ticks", str(getattr(a, "space_ticks", 16000)))
+    for step in re.findall(r"DEVCHECK-SPACE-STEP (.*)", log):
+        print("  " + step)
+    fails += re.findall(r"DEVCHECK-SPACE-FAIL (.*)", log)
+    res = re.search(r"DEVCHECK-SPACE ((?:ok|failed).*)", log)
+    print("space travel: " + (res.group(1) if res else "no result " + (load_errors(log) or script_error(log) or "")))
+    report("space travel problems (issue #880)", fails)
+    ok = res and res.group(1).startswith("ok") and not fails
+    print("\nRESULT: " + ("OK" if ok else "PROBLEMS FOUND"))
+    return 0 if ok else 1
 
 
 def seed_args(a):
@@ -4178,6 +4211,8 @@ def migrate(a):
     print(f"drilling rig of the old save keeps its water, pipes connect (issue #809): {rig.group(1) if rig else 'no result'}")
     turned = re.search(r"DEVCHECK-MIGRATE-TURNED (.*)", log)
     print(f"turned machines of the old save stay as they are (issue #812): {turned.group(1) if turned else 'no result'}")
+    moon = re.search(r"DEVCHECK-MIGRATE-MOON (.*)", log)
+    print(f"the Moon's mines of the old save go on (issue #879): {moon.group(1) if moon else 'no result'}")
     patterns = re.search(r"DEVCHECK-MIGRATE-PATTERNS (.*)", log)
     print(f"pattern providers of the old save: {patterns.group(1) if patterns else 'no result'}")
     job = re.search(r"DEVCHECK-MIGRATE-JOB (.*)", log)
@@ -4230,6 +4265,7 @@ def migrate(a):
         and turbine and not turbine.group(1).startswith("failed") \
         and rig and not rig.group(1).startswith("failed") \
         and turned and not turned.group(1).startswith("failed") \
+        and moon and not moon.group(1).startswith("failed") \
         and patterns and not patterns.group(1).startswith("failed") and job and not job.group(1).startswith("failed") \
         and items and not items.group(1).startswith("failed") and handover_ok \
         and techs and not techs.group(1).startswith("failed") \
@@ -4637,6 +4673,10 @@ def main():
     sub.add_parser("handover", help="issue #83: prototype of the ME state hand-over to me-network")
     sw = sub.add_parser("switch", help="issue #563: a save switches its ore mode, both ways")
     sw.add_argument("--seed", default=str(DEFAULT_SEED), help=f"map seed or `random` (default {DEFAULT_SEED})")
+    sp = sub.add_parser("space", help="issue #880: the direct rocket flight to the Moon and the way back")
+    sp.add_argument("--space-ticks", type=int, default=16000, help="ticks to run at most (default 16000)")
+    sp.add_argument("--set", action="append", metavar="SETTING=VALUE", help="force a startup setting, as for check")
+    sp.add_argument("--seed", default=str(DEFAULT_SEED), help=f"map seed or `random` (default {DEFAULT_SEED})")
     gd = sub.add_parser("gtnh-diff", help="issue #679: report of Gregtorio's recipes against GT New Horizons' recipe dump")
     gd.add_argument("--dump", help="default: tools/gtnh_dump/gtnh-merged.json.gz (issue #714) if it exists, else "
                                    "tools/gtnh_dump/gtnh-recipes.json.gz")
@@ -4669,11 +4709,13 @@ def main():
         return handover(a)
     if a.cmd == "switch":
         return switch(a)
+    if a.cmd == "space":
+        return space(a)
     if a.cmd == "gtnh-diff":
         return gtnh_diff(a)
     if a.cmd == "desync":
         return desync(a)
-    return (check(a) or one_pack(a) or runtime(a) or classic(a) or boilers(a) or overclocking(a) or menusim_own(a)
+    return (check(a) or one_pack(a) or runtime(a) or space(a) or classic(a) or boilers(a) or overclocking(a) or menusim_own(a)
             or (0 if a.no_desync else desync_all(a)))
 
 

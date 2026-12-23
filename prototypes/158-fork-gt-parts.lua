@@ -804,6 +804,8 @@ function FORK_GT_PARTS.drop_locked_routes()
 			local before = closure(t)
 			for _, i in pairs(r.ingredients or {}) do
 				local ok = makers[i.name] == nil   -- (nothing makes it: mined or from the start)
+				--- (plan #878: or a map vein gives it, as Venus' quantium dust)
+				for vt in pairs(FORK_ORE_CHAIN.vein_techs[i.name] or {}) do ok = ok or vt == "start" or before[vt] == true end
 				for _, m in pairs(makers[i.name] or {}) do
 					--- (issue #836: a maker this loop dropped before is gone and makes nothing)
 					local mr = m ~= name and data.raw.recipe[m]

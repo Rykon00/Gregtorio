@@ -529,6 +529,24 @@ def draw_torch():
 
 # --- issue #574: the planet icons of the Nether, the Twilight Forest and The End (the map generator shows one per surface
 # a vein is on; they had Vulcanus' and Nauvis' globes): a lit globe with the surface's ground and its spots
+MOON = [(46, 46, 50), (84, 84, 89), (122, 122, 127), (160, 160, 165), (200, 200, 204)]   # issue #879
+MOON_CRATERS = [(0.25, -0.3, 0.2), (-0.35, 0.05, 0.27), (0.3, 0.4, 0.23), (-0.15, -0.6, 0.13), (-0.25, 0.6, 0.12)]
+# plan #878: the other worlds the rockets reach: ground, spots (None: none), share of spots, their grid, craters
+WORLDS = {
+    "mars": ([(56, 22, 14), (104, 46, 28), (156, 78, 46), (196, 112, 68), (228, 156, 108)],
+             [(40, 18, 14), (74, 34, 24), (108, 54, 38), (134, 72, 50)], 0.3, 12, MOON_CRATERS[:2]),
+    "callisto": ([(28, 24, 22), (54, 48, 44), (84, 76, 70), (112, 102, 94), (140, 130, 120)],
+                 [(120, 130, 142), (160, 172, 184), (196, 208, 218), (232, 240, 246)], 0.2, 4, []),
+    "europa": ([(110, 128, 142), (150, 168, 182), (190, 206, 218), (220, 232, 240), (246, 250, 252)], None, 0, 1, []),
+    "ross128b": ([(48, 26, 12), (92, 52, 22), (140, 84, 36), (180, 118, 56), (214, 158, 90)],
+                 [(14, 34, 52), (24, 58, 84), (40, 88, 118), (70, 126, 152)], 0.35, 13, []),
+    "venus": ([(96, 66, 26), (142, 104, 48), (186, 146, 76), (218, 182, 112), (242, 216, 154)],
+              [(130, 92, 42), (172, 130, 66), (206, 168, 98), (232, 202, 138)], 0.5, 9, []),
+    "ross128ba": ([(38, 32, 46), (72, 62, 86), (112, 98, 128), (148, 132, 166), (190, 174, 206)],
+                  [(28, 22, 34), (52, 44, 64), (82, 70, 96), (110, 96, 126)], 0.25, 10, MOON_CRATERS[1:]),
+}
+ASTEROID = [(40, 36, 32), (74, 68, 62), (110, 102, 94), (146, 136, 126), (182, 172, 160)]
+ASTEROIDS = [(-0.38, -0.3, 0.42), (0.42, -0.48, 0.24), (0.36, 0.28, 0.5), (-0.5, 0.5, 0.26), (-0.05, 0.78, 0.14)]
 NETHERRACK = [(40, 10, 12), (70, 18, 20), (104, 32, 30), (138, 52, 44), (170, 78, 62)]
 NETHER_LAVA = [(200, 70, 10), (236, 120, 20), (255, 180, 60), (255, 230, 140)]
 FOREST = [(12, 34, 18), (22, 58, 28), (36, 84, 40), (58, 112, 54), (92, 142, 72)]
@@ -544,7 +562,8 @@ def spot(x, y, seed, scale):
 
 
 def draw_planet(kind):
-    """64 x 64 RGBA: a globe lit from the upper left, its ground and spots by kind (nether, twilight, end)"""
+    """64 x 64 RGBA: a globe lit from the upper left, its ground and spots by kind (nether, twilight, end, moon, asteroids or
+    a row of WORLDS)"""
     size = 64
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     px = img.load()
@@ -554,6 +573,14 @@ def draw_planet(kind):
             X, Y = x + 0.5, y + 0.5
             dx, dy = (X - c) / r, (Y - c) / r
             d2 = dx * dx + dy * dy
+            if kind == "asteroids":   # five lumps, each lit from the upper left
+                for ax, ay, ar in ASTEROIDS:
+                    u, v = (dx - ax) / ar, (dy - ay) / ar
+                    a = math.atan2(v, u)
+                    q = math.hypot(u, v) / (0.88 + 0.12 * math.sin(3 * a + 9 * ar) * math.cos(2 * a))
+                    if q <= 1:
+                        px[x, y] = tone(ASTEROID, 0.5 - 0.35 * (u + v) + 0.2 * (spot(x, y, 8, 3) - 0.5))
+                continue
             if d2 > 1:
                 continue
             light = 0.55 + 0.45 * (-0.6 * dx - 0.6 * dy + 0.53 * math.sqrt(1 - d2))
@@ -567,6 +594,27 @@ def draw_planet(kind):
                     px[x, y] = tone(FOREST_TREE, light * 0.9)
                 else:
                     px[x, y] = tone(FOREST, light)
+            elif kind == "moon":   # issue #879: maria and craters, a lighter rim around a darker floor
+                s = light - (0.18 if spot(x, y, 6, 11) > 0.62 else 0)
+                for cx, cy, cr in MOON_CRATERS:
+                    q = math.hypot(dx - cx, dy - cy) / cr
+                    s += -0.22 if q < 0.75 else 0.2 if q < 1.05 else 0
+                px[x, y] = tone(MOON, s)
+            elif kind in WORLDS:
+                base, spots, share, grid, craters = WORLDS[kind]
+                #  (the spots' edges wave, so they do not show the grid)
+                wx, wy = x + 3 * math.sin(y * 0.45), y + 3 * math.sin(x * 0.4)
+                s = light
+                for cx, cy, cr in craters:
+                    q = math.hypot(dx - cx, dy - cy) / cr
+                    s += -0.2 if q < 0.75 else 0.18 if q < 1.05 else 0
+                if kind == "europa" and min(abs(math.sin(1.6 * dx + 2.6 * dy + 0.7 + 0.7 * math.sin(4.3 * dx))),
+                                           abs(math.sin(2.7 * dx - 1.2 * dy + 0.9 * math.sin(3.7 * dy + 1)))) < 0.075:
+                    px[x, y] = tone(WORLDS["mars"][0], s)
+                elif spots and spot(wx + 40, wy + 40, 7, grid) < share:
+                    px[x, y] = tone(spots, s)
+                else:
+                    px[x, y] = tone(base, s)
             else:
                 land = math.hypot(dx + 0.15, dy + 0.1) < 0.55 or spot(x, y, 5, 9) > 0.8
                 px[x, y] = tone(END_STONE if land else END_VOID, light)
@@ -715,7 +763,8 @@ def drawn():
     save_if_changed(draw_torch(), ICONS / "gt-torch.png")
     save_if_changed(draw_torch().resize((64, 64), Image.NEAREST), ENTITY / "gt-torch.png")
     #  issue #574: the planet icons of the Nether, the Twilight Forest and The End
-    for planet, kind in (("gt-nether", "nether"), ("gt-twilight", "twilight"), ("gt-end", "end")):
+    for planet, kind in (("gt-nether", "nether"), ("gt-twilight", "twilight"), ("gt-end", "end"), ("gt-moon", "moon"),
+                         ("gt-asteroids", "asteroids"), *(("gt-" + k, k) for k in WORLDS)):
         save_if_changed(draw_planet(kind), ICONS / (planet + ".png"))
     #  issue #654: the godforge's star (its working visualisation)
     save_if_changed(draw_star(), ENTITY / "godforge-star.png")

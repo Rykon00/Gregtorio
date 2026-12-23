@@ -1,4 +1,15 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.6.0
+Date: 2026-12-23
+  Features:
+    - The rocket you build flies you to another world (issue #880): the new Rocket Launch Pad (Tier 1 Rocketry) launches the Tier 1 Rocket from Nauvis directly to the Moon, with you and your whole inventory. Open the pad next to it and choose the world. A launch takes 100 diesel, the rocket comes back into the pad. Goods travel by Ender Chest and Ender Tank. The Nether, the Twilight Forest and The End keep their portals.
+    - The Moon is a world of its own (issue #879): grey plains, dark maria and craters with GT New Horizons' 8 ore veins of the Moon, five of them new on the map (Bauxite, Galena, Bastnasite & Monazite, Quartzite & Quartz and Ilmenite). Reach the Moon opens it. A Lunar Lander waits at the landing site and brings you home with your inventory for free, also after a death there.
+    - Every planet of the rockets is a world of its own (issue #878), with GT New Horizons' ore veins of its dimension: Mars with the veins of Phobos and Deimos (Tier 2 Rocket), the Asteroid Belt, Callisto, Europa and Ross128b (Tier 3), Venus (Tier 4) and Ross128ba (Tier 5). 35 veins are new on the map, among them Naquadah, Platinum, Desh, Tungstate, Draconium, Ledox, Quantium and Tiberium. Their Reach technologies open them, a Lunar Lander brings you home from each. The Asteroid Belt is one rock full of holes under a sun that stands still, Ross128b has water and trees.
+    - The window of the Rocket Launch Pad sets the pad up for another rocket (issue #878). A launch takes 150 diesel (Tier 2), 150 or 200 Dense Hydrazine Fuel Mixture (Tier 3 and 4) or 250 CN3H7O3 Rocket Fuel (Tier 5). A rocket reaches the worlds of its tier and of the lower ones.
+    - The victory window speaks of the stargate instead of a space platform, and the parts of the space platforms, the asteroids and the vanilla rocket silo, which have no recipe, are gone from Factoriopedia and the item choosers (issue #882).
+  Changes:
+    - In new games with map veins the Dimension Mine, the Miners and the Ore Drilling Plants have no recipes of the Moon, Mars, the Asteroid Belt, Callisto, Europa, Ross128b, Venus and Ross128ba any more, and moon turf is dug on the Moon (issues #879, #878). In saves that have reached a world its recipes stay, running mines go on, and rockets can fly there at once. The Void Miners keep their recipes. The classic ore mode keeps its recipes.
+---------------------------------------------------------------------------------------------------
 Version: 0.5.21
 Date: 2026-12-21
   Features:

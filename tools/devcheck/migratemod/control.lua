@@ -2265,7 +2265,106 @@ local function check_turned()
 	log("DEVCHECK-MIGRATE-TURNED " .. (#problems == 0 and "ok" or "failed") .. " (" .. table.concat(info, ", ") .. ")")
 end
 
+--- The Moon's mines (issue #879): the old save has a force with Reach the Moon and its Dimension Mine on the titanium and
+--- chrome vein, a Miner on its twin and a Dig Site on the moon turf, all with inputs for more than one operation. After the
+--- update the recipes have no technology any more; the machines must keep them and produce, the recipes stay enabled for
+--- that force (also after reset_technology_effects), hidden, and are not enabled for the players' force, which had not
+--- reached the Moon. Classic mode keeps the vein recipes shown. Plan #878: Mars' pitchblende vein stands for the worlds
+--- after the Moon.
+local MN_AT = { RG_AT[1] + 80, RG_AT[2] }
+local MN_MACHINES = {
+	{ "dimension-mine", "mining-titanium-chrome-vein", nil, "raw-ilmenite" },
+	{ "lv-dimension-miner", "miner-titanium-chrome-vein", nil, "raw-ilmenite" },
+	{ "manual-digsite", "digging-moon-turf", "digging-moon-turf-anywhere", "compressed-moon-turf" },
+	{ "dimension-mine", "mining-pitchblende-vein", nil, "raw-pitchblende", "reach-mars" },
+}
+local function setup_moon()
+	for _, m in pairs(MN_MACHINES) do
+		if not (prototypes.entity[m[1]] and prototypes.recipe[m[2]]) or prototypes.recipe["digging-moon-turf-anywhere"] then
+			storage.moon = "skipped"
+			log("DEVCHECK-MIGRATE-SETUP-MOON skipped (this version has no " .. m[1] .. " with " .. m[2] .. ", or has #879)")
+			return
+		end
+	end
+	local s = game.surfaces[1]
+	s.request_to_generate_chunks(MN_AT, 1)
+	s.force_generate_chunk_requests()
+	local area = { { MN_AT[1] - 8, MN_AT[2] - 8 }, { MN_AT[1] + 40, MN_AT[2] + 8 } }
+	local land = {}
+	for _, t in pairs(s.find_tiles_filtered{ area = area, collision_mask = "water_tile" }) do
+		land[#land + 1] = { name = "landfill", position = t.position }
+	end
+	s.set_tiles(land)
+	for _, e in pairs(s.find_entities_filtered{ area = area, type = { "tree", "simple-entity", "cliff", "resource" } }) do e.destroy() end
+	local force = game.create_force("moon")
+	force.technologies["reach-the-moon"].researched = true
+	force.technologies["reach-mars"].researched = true
+	s.create_entity{ name = "electric-energy-interface", position = { MN_AT[1] - 5, MN_AT[2] }, force = force }
+	s.create_entity{ name = "substation", position = { MN_AT[1] + 5, MN_AT[2] + 5 }, force = force }
+	local st, set = { force = force, machines = {} }, 0
+	for i, m in ipairs(MN_MACHINES) do
+		local e = s.create_entity{ name = m[1], position = { MN_AT[1] + (i - 1) * 10, MN_AT[2] }, force = force, raise_built = true }
+		force.recipes[m[2]].enabled = true
+		e.set_recipe(m[2])
+		for _, ing in pairs(prototypes.recipe[m[2]].ingredients) do e.insert{ name = ing.name, count = 3 * ing.amount } end
+		if e.get_recipe() and e.get_recipe().name == m[2] then set = set + 1 end
+		st.machines[i] = e
+	end
+	storage.moon = st
+	log("DEVCHECK-MIGRATE-SETUP-MOON " .. (set == #MN_MACHINES and "ok" or "failed") .. " (" .. set .. " machines on the Moon's recipes)")
+end
+
+--- shortly after the load the running operation is moved near its end (it takes longer than this run)
+local function hurry_moon()
+	for _, e in pairs(type(storage.moon) == "table" and storage.moon.machines or {}) do
+		if e.valid and e.crafting_progress > 0 then e.crafting_progress = 0.97 end
+	end
+end
+
+local function check_moon()
+	local st = storage.moon
+	if type(st) ~= "table" then
+		log("DEVCHECK-MIGRATE-MOON skipped")
+		return
+	end
+	local problems, info = {}, {}
+	local classic = settings.startup["gregtorio-continued-ore-mode"].value == "vein-recipes"
+	st.force.reset_technology_effects()
+	for i, m in ipairs(MN_MACHINES) do
+		local e, name = st.machines[i], m[3] or m[2]
+		local r = e.valid and e.get_recipe()
+		if not (r and r.name == name) then
+			problems[#problems + 1] = m[1] .. (e.valid and " runs " .. (r and r.name or "no recipe") or " is gone") .. ", not " .. name
+		else
+			local n = e.get_item_count(m[4])
+			if e.products_finished < 1 or n < 1 then
+				problems[#problems + 1] = m[1] .. " made nothing of " .. name .. " (status " .. e.status .. ")"
+			end
+			info[#info + 1] = m[1] .. " " .. n .. " " .. m[4]
+		end
+		local fr = st.force.recipes[name]
+		if not fr.enabled then problems[#problems + 1] = name .. " is not enabled for the force that had reached its world" end
+		local shown = classic and not m[3]
+		if prototypes.recipe[name].hidden == shown then
+			problems[#problems + 1] = name .. (shown and " is hidden in classic mode" or " is not hidden")
+		end
+		if not game.forces.player.technologies[m[5] or "reach-the-moon"].researched and game.forces.player.recipes[name].enabled then
+			problems[#problems + 1] = name .. " is enabled for a force that never reached its world"
+		end
+	end
+	--- (issue #880: the Moon is a destination of a launch pad of that force at once)
+	local pad = game.surfaces[1].create_entity{ name = "rocket-launch-pad", position = { MN_AT[1], MN_AT[2] + 40 }, force = st.force }
+	local worlds = pad and table.concat(remote.call("fork-space", "worlds", pad), " ")
+	if worlds ~= "gt-moon" then
+		problems[#problems + 1] = "Reach the Moon, researched before the update, opens " .. (worlds or "nothing: no pad") .. " to a launch pad, not the Moon"
+	end
+	if pad then pad.destroy() end
+	for _, m in pairs(problems) do log("DEVCHECK-MIGRATE-FAIL the Moon's mines: " .. m) end
+	log("DEVCHECK-MIGRATE-MOON " .. (#problems == 0 and "ok" or "failed") .. " (" .. table.concat(info, ", ") .. ")")
+end
+
 script.on_init(function()
+	setup_moon()
 	setup_rig()
 	setup_turned()
 	setup_furnaces()
@@ -2371,6 +2470,14 @@ script.on_nth_tick(30, function(event)
 		end
 	end
 	--- issue #809: the drilling rig's water, then (once the pipes are built) its tank
+	if not storage.moon_hurried and event.tick >= 60 then
+		storage.moon_hurried = true
+		hurry_moon()
+	end
+	if not storage.moon_checked and event.tick >= 300 then
+		storage.moon_checked = true
+		check_moon()
+	end
 	if not storage.turned_checked and event.tick >= TT_CHECK_TICK then
 		storage.turned_checked = true
 		check_turned()

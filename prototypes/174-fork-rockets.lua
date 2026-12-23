@@ -293,6 +293,18 @@ function FORK_ROCKETS.prerequisites()
 	end
 	local function item_techs(name)
 		local out = {}
+		--- (plan #878: the map veins that give it, with their worlds' Reach technologies; nil: a vein of Nauvis)
+		for _, v in pairs(FORK_CLASSIC_ORES and {} or FORK_ORE_VEINS.placed) do
+			for _, role in pairs({ "primary", "secondary", "between", "sporadic" }) do
+				local x = FORK_ORE_VEINS.ore_of(v.mix, role)
+				if x and FORK_ORE_VEINS.raw_of(x) == name then
+					for _, dim in pairs(v.dimensions) do
+						if not FORK_ORE_VEINS.techs[dim] then return nil end
+						out[#out + 1] = FORK_ORE_VEINS.techs[dim]
+					end
+				end
+			end
+		end
 		--- (the recipes that make it, from the index of fork-producers.lua: the order of a scan of every recipe)
 		for _, rname in pairs(FORK_PRODUCERS.recipes(name)) do
 			local r = data.raw.recipe[rname]
@@ -352,7 +364,10 @@ function FORK_ROCKETS.prerequisites()
 			--- the machines of the recipe's category (the assembly lines come later than the assemblers)
 			needs[#needs + 1] = machine_techs(data.raw.recipe[rn].categories[1])
 			for _, g in pairs(needs) do
-				if g and g[1] then
+				--- (what the technology unlocks itself needs no other one: 176's advanced alloy)
+				local own = false
+				for _, t in pairs(g or {}) do own = own or t == rocketry[i] end
+				if g and g[1] and not own then
 					table.sort(g, function(a, b) local ra, rb = rank(a), rank(b) if ra ~= rb then return ra < rb end return a < b end)
 					local pick
 					for _, t in pairs(g) do

@@ -244,7 +244,7 @@ end
 
 ---SPACE AGE PLANETS AND SPACE PLATFORMS (issue #529)
 --- The maintainer's request: the Space Age planets are not part of Gregtorio's game. Its surfaces are Nauvis and the
---- hidden planets of 165 (gt-nether, gt-twilight, gt-end), which copied what they take (Vulcanus' map generation for the
+--- hidden planets of 165 (gt-nether, gt-twilight, gt-end, gt-moon to gt-ross128ba), which copied what they take (Vulcanus' map generation for the
 --- Nether) before this file runs; the tiles, decoratives, noise expressions and the control vulcanus_volcanism stay.
 --- Deleted for good (FORK-REMOVED in the log): the planets and space locations below, every space connection that
 --- touches one, the technologies that only lead to them or to a space platform, and the platform starter pack (the
@@ -313,6 +313,28 @@ if data.raw["space-platform-starter-pack"] then
 	end
 end
 for _, silo in pairs(data.raw["rocket-silo"] or {}) do silo.launch_to_space_platforms = false end
+--- issue #882: the parts of the platforms, the vanilla silo with its cargo pads, the asteroids and the platforms' surface
+--- have no recipe, but stood in Factoriopedia and the choosers: hidden (the prototypes stay for the engine and old saves).
+--- The platforms' gt-dimension is 0, else their default 1 would count as Nauvis in "Buildable on".
+do
+	local parts = { "space-platform-foundation", "ice-platform", "space-platform-hub", "asteroid-collector", "crusher", "thruster",
+		"cargo-bay", "cargo-landing-pad", "landing-pad-unloading-bay", "rocket-silo", "rocket-part" }
+	for _, size in pairs({ "small", "medium", "big", "huge" }) do
+		for _, kind in pairs({ "metallic", "carbonic", "oxide", "promethium" }) do parts[#parts + 1] = size .. "-" .. kind .. "-asteroid" end
+	end
+	for _, kind in pairs({ "metallic", "carbonic", "oxide", "promethium" }) do parts[#parts + 1] = kind .. "-asteroid-chunk" end
+	for t, list in pairs(data.raw) do
+		if t ~= "recipe" and t ~= "technology" and t ~= "item-subgroup" then
+			for _, name in pairs(parts) do if list[name] then list[name].hidden = true end end
+		end
+	end
+	local platform = data.raw.surface and data.raw.surface["space-platform"]
+	if platform then
+		platform.hidden = true
+		platform.surface_properties = platform.surface_properties or {}
+		platform.surface_properties["gt-dimension"] = 0
+	end
+end
 --- true when a trigger (nested) names a deleted location, connection or technology
 local REFERENCE_KEYS = { surface = true, planet = true, technology = true, space_location = true, space_connection = true }
 local function names_removed(v)
