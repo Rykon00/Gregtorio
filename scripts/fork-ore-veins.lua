@@ -447,7 +447,44 @@ function M.on_init()
 	storage.fork_ore_veins.mode = ore_mode()
 end
 
+--- issue #879: the vein recipes of a dimension that became a surface have no technology any more (mod data
+--- fork-electric-mine: kept, technology -> recipes); a force that had the technology before the update
+--- (storage.fork_ore_veins.kept: technology -> force index -> true, noted by the migration) keeps them for its mines
+local function kept_recipes()
+	local md = prototypes.mod_data["fork-electric-mine"]
+	return md and md.data.kept or {}
+end
+
+function M.enable_kept(force)
+	local st = storage.fork_ore_veins
+	for tech, recipes in pairs(st and st.kept and kept_recipes() or {}) do
+		if st.kept[tech] and st.kept[tech][force.index] then
+			for _, name in pairs(recipes) do
+				if force.recipes[name] then force.recipes[name].enabled = true end
+			end
+		end
+	end
+end
+
+--- the migration: which forces have the technologies now
+function M.keep_recipes()
+	storage.fork_ore_veins = storage.fork_ore_veins or { tagged = {} }
+	local st = storage.fork_ore_veins
+	st.kept = st.kept or {}
+	for tech in pairs(kept_recipes()) do
+		st.kept[tech] = st.kept[tech] or {}
+		for _, f in pairs(game.forces) do
+			if f.technologies[tech] and f.technologies[tech].researched then
+				st.kept[tech][f.index] = true
+				log("FORK-ORE-VEINS: " .. f.name .. " keeps the recipes of " .. tech)
+			end
+			M.enable_kept(f)
+		end
+	end
+end
+
 function M.on_configuration_changed()
+	for _, f in pairs(game.forces) do M.enable_kept(f) end
 	local st = storage.fork_ore_veins
 	if st and st.mode and st.mode ~= ore_mode() then
 		log("FORK-ORE-VEINS: the ore mode changed from " .. st.mode .. " to " .. ore_mode())
@@ -535,6 +572,7 @@ end
 remote.add_interface("fork-ore-veins", {
 	migrate = M.migrate,
 	clean_chunks = M.clean_chunks,
+	keep_recipes = M.keep_recipes,
 	tag_chunk = function(force, surface, chunk)
 		local x, y = chunk.x * 32, chunk.y * 32
 		return tag(game.forces[force] or force, game.surfaces[surface] or surface,

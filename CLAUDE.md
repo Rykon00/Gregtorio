@@ -345,7 +345,7 @@
     drill, the charted veins tagged, names of missing noise expressions dropped from the map settings (each one is a
     warning whenever `calculate_tile_properties` compiles the noise program; the tags read each cell once,
     `storage.fork_ore_veins.cells`); issue #501: the Nether is a surface: the surface property `gt-dimension` (1
-    Overworld, 2 Nether, 3 Twilight Forest, 4 End), the hidden planet `gt-nether` (Vulcanus' terrain without its
+    Overworld, 2 Nether, 3 Twilight Forest, 4 End, 5 Moon), the hidden planet `gt-nether` (Vulcanus' terrain without its
     resources: volcanic rock for netherrack, lava lakes, no water; issue #529 deletes Vulcanus in data-final-fixes.lua
     and keeps the controls its terrain reads, hidden), its 11 veins; 163's `FORK_ORE_VEINS.planets` and
     `.techs` (planet -> its reach technology) also hide the vein recipes of the Nether's ores; devcheck counts a resource
@@ -367,7 +367,10 @@
     `[fork-vein]` locale keys), in map-vein mode a raw ore's "Found in" line, the planet icons of gt-nether, gt-twilight and
     gt-end (`tools/gen_icons.py --drawn`); `FORK_ORE_VEINS.table` is devcheck's section VEINTABLE, `check --vein-table`
     writes the vein table of `docs/ORE-VEINS.md` and `check` fails when it differs; the names check fails for a vein control
-    without its description; `docs/ORE-VEINS.md`; loads after 161)
+    without its description; issue #879: the Moon, the planet `gt-moon` (tiles `gt-moon-regolith`, `-mare`, `-crater` and
+    `-crater-rim`: Aquilo's dust tinted grey, placed by `gt_moon_mare` and `gt_moon_crater`; no water, trees or cliffs), its 8
+    veins, reached by platform (176's `WORLDS`: star map place, connection, `reach-the-moon` unlocks it, lander); the next
+    world is a row there, a planet here and an entry in 163's `planets` and `techs`; `docs/ORE-VEINS.md`; loads after 161)
   - 166 classic veins (issue #563, the maintainer's addendum of 2026-10-24: the vein recipes of the classic ore mode,
     generated from 165's placed veins, never copied from git: one Manual Mine recipe `mining-<GT's mix name in kebab
     case>-vein` per vein with 163's twins, 64 ores per operation shared out by the expected ore tiles of GT's layers as 165
@@ -379,7 +382,9 @@
     technology without the iron pickaxe gives way to the pickaxe's), one of the other surfaces with their reach
     technology, the twins with the first plant's and the LV Miner's technology unless every vein technology is later, then
     163's `unlock_dimension_mines()`; devcheck fails for a placed vein of `FORK_ORE_MIXES` without its recipe and twins or
-    with other ores (section CLASSICVEINS); `docs/ORE-VEINS.md`; loads after 165)
+    with other ores (section CLASSICVEINS); issue #879: in map-vein mode the Moon's old recipes are hidden and unlocked by
+    nothing; mod data `fork-electric-mine`.kept names them, `scripts/fork-ore-veins.lua` keeps them enabled for a force that
+    had reached the Moon (`keep_recipes`, called by the issue's migration); `docs/ORE-VEINS.md`; loads after 165)
   - 167 tips (issue #625: the Tips and tricks category `gregtorio`, a title tip and one tip per tier from steam to MAX
     with the tier's goals after GTNH's quest lines, unlocked by the technology of the tier's science pack; the texts in
     `locale/en/fork.cfg` link the technologies with rich text tags; `FORK_TIPS.describe_machines()` in data-final-fixes gives
@@ -493,9 +498,8 @@
   technology (`VANILLA_RECIPES_UNUSED`, by group); the nested tips-and-tricks triggers lose the branches that need a
   deleted recipe (`FORK-TIP` in the log), and machines lose a deleted fixed recipe (captive biter spawner, rocket silo).
   Issue #529 (its section "SPACE AGE PLANETS AND SPACE PLATFORMS" after #323's):
-  the Space Age planets and space locations (`REMOVED_LOCATIONS`), their space connections, the planet discovery and space
-  platform technologies (`REMOVED_TECHS`, the maintainer's decision: Gregtorio has no space platforms) and the platform
-  starter pack are deleted with every reference a load fails on (achievements, ambient sounds, tips and the tips that
+  the Space Age planets and space locations (`REMOVED_LOCATIONS`), their space connections and the planet discovery and
+  space platform technologies (`REMOVED_TECHS`; Gregtorio has platforms of its own since #880, see below) are deleted with every reference a load fails on (achievements, ambient sounds, tips and the tips that
   depend on them, main menu simulations on a deleted planet, Factoriopedia simulations, import locations, prerequisites);
   165 copies Vulcanus' terrain for the Nether before. #508's control rule (after the map presets) deletes every autoplace
   control no planet lists, unless a noise expression or an autoplace reads its sliders (`control:<name>:size`): such a
@@ -639,6 +643,18 @@
   back): the machine runs again only when no reason is left. The molds, the maintenance, the space elevator, fork-power's
   fuel check (reason `fuel`, issue #871) and the generators' circuit condition (reason `circuit`) use it; a new script
   that sets `disabled_by_script` on a machine or generator should too.
+- Space travel (issue #880, plan #878, `prototypes/176-fork-space.lua`, `scripts/fork-space.lua`): every trip from the
+  Moon on goes by space platform, there is no direct flight; the Nether, the Twilight Forest and The End keep their
+  portals. The Rocket Launch Pad is a `rocket-silo` of our own: the engine uses the rocket item up, so the script puts it
+  back on `on_rocket_launch_ordered` and gives it back with a mined or destroyed pad: a launch costs only diesel. The
+  engine refuses a passenger with items in its own window, so the panels beside the pad's, the lander's and the hub's
+  window launch and land players with their inventory (`LuaEntity.launch_rocket(destination, character)`,
+  `LuaPlayer.land_on_planet`). Nobody is stranded: the script keeps a Lunar Lander (free, passengers only, not minable)
+  at the landing site of every planet of the mod data `fork-space`'s `landers`, and the lander brings a player home
+  without their items when no platform there can fly. Nothing of the first trip may need an ore of the Moon. Surface
+  property `gt-dimension` of a platform is 0, so a machine that works the ground gets the entity condition
+  `gt-dimension` >= 1 (176's GROUND list: a recipe's `surface_conditions` do not stop a recipe a script sets); `gt-launch-site`
+  is 1 where a pad may stand. `devcheck.py space` (part of `all`, `tools/devcheck/spacemod`) plays the trip.
 - Generator circuit connection (issue #871, `prototypes/175-fork-generator-circuit.lua`, `scripts/fork-generator-circuit.lua`):
   Factorio 2.1 cannot wire `burner-generator` and `generator`, so every shown generator gets a proxy (a hidden constant
   combinator without collision, flag `player-creation` so blueprints keep it, its hidden item only for that) at the

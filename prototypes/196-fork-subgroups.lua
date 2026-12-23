@@ -319,12 +319,12 @@ end
 
 --- vanilla and Space Age fluids that no recipe a player can reach makes or uses but their void recipe: hidden
 --- with it (hidden fluids are gone from the choosers and the Fluids tab). What still refers to them is Space Age
---- content nobody can obtain (fusion reactor and generator, thruster, the Aquilo and oil ocean tiles, the lithium brine
+--- content nobody can obtain (fusion reactor and generator, the Aquilo and oil ocean tiles, the lithium brine
 --- resource); a hidden fluid there is fine. FORK_FLUIDS_HIDDEN: the list, for devcheck. (Issue #318: heavy and light oil
---- are shown again: the Space Elevator's pump module makes them, 162 distils them.)
+--- are shown again: the Space Elevator's pump module makes them, 162 distils them; issue #880: the thruster's fluids,
+--- which 176's Fuel Loader makes.)
 FORK_FLUIDS_HIDDEN = { "petroleum-gas", "ammoniacal-solution", "fluoroketone-cold",
-	"fluoroketone-hot", "holmium-solution", "electrolyte", "lithium-brine", "thruster-fuel", "thruster-oxidizer",
-	"fusion-plasma" }
+	"fluoroketone-hot", "holmium-solution", "electrolyte", "lithium-brine", "fusion-plasma" }
 for _, n in pairs(FORK_FLUIDS_HIDDEN) do
 	if data.raw.fluid[n] then data.raw.fluid[n].hidden = true end
 	if data.raw.recipe["void-" .. n] then data.raw.recipe["void-" .. n].hidden = true end

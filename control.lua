@@ -29,6 +29,8 @@ local fork_ender = require("scripts.fork-ender")
 require("scripts.fork-ore-furnaces")
 --- Fork: red and green wires for the generators, through a proxy (issue #871, see prototypes/175-fork-generator-circuit.lua)
 local fork_gencircuit = require("scripts.fork-generator-circuit")
+--- Fork: the Rocket Launch Pad, the platforms and the Lunar Lander (issue #880, see prototypes/176-fork-space.lua)
+local fork_space = require("scripts.fork-space")
 
 local function on_built(event)
   local entity = event.entity
@@ -103,10 +105,12 @@ script.on_event({ defines.events.on_player_rotated_entity, defines.events.on_pla
 script.on_event(defines.events.on_gui_opened, function(event)
   fork_ender.on_gui_opened(event)
   fork_gencircuit.on_gui_opened(event)
+  fork_space.on_gui_opened(event)
 end)
 script.on_event(defines.events.on_gui_closed, function(event)
   fork_ender.on_gui_closed(event)
   fork_gencircuit.on_gui_closed(event)
+  fork_space.on_gui_closed(event)
 end)
 script.on_event(defines.events.on_gui_selection_state_changed, function(event)
   fork_ender.on_gui_selection_state_changed(event)
@@ -117,7 +121,19 @@ script.on_event({ defines.events.on_gui_checked_state_changed, defines.events.on
 --- issue #875: the circuit panel of a generator without a window, as a window of its own (a click on the generator, the
 --- window's close button)
 script.on_event("fork-gencircuit-open", function(event) fork_gencircuit.on_open_input(event) end)
-script.on_event(defines.events.on_gui_click, fork_gencircuit.on_gui_click)
+script.on_event(defines.events.on_gui_click, function(event)
+  fork_gencircuit.on_gui_click(event)
+  fork_space.on_gui_click(event)
+end)
+--- Fork: a launch uses the fuel, not the rocket; a pad that goes gives its rocket back; the lander of a new planet (#880)
+script.on_event(defines.events.on_rocket_launch_ordered, fork_space.on_rocket_launch_ordered)
+script.on_event({ defines.events.on_player_mined_entity, defines.events.on_robot_mined_entity, defines.events.on_entity_died },
+  fork_space.on_removed)
+script.on_event(defines.events.on_surface_created, fork_space.on_surface_created)
+script.on_event(defines.events.on_space_platform_changed_state, fork_space.on_platform_changed_state)
+script.on_event(defines.events.on_player_changed_surface, fork_space.on_player_changed_surface)
+--- Fork: the vein recipes an old save keeps for its mines (issue #879)
+script.on_event(defines.events.on_technology_effects_reset, function(event) fork_ore_veins.enable_kept(event.force) end)
 script.on_event(defines.events.on_entity_settings_pasted, function(event)
   fork_ender.on_entity_settings_pasted(event)
   fork_gencircuit.on_entity_settings_pasted(event)
@@ -217,6 +233,7 @@ script.on_configuration_changed(function(data)
 	fork_ore_drills.on_configuration_changed()
 	fork_ore_veins.on_configuration_changed()   -- issue #563: a save whose ore mode changed
 	fork_gencircuit.on_configuration_changed()   -- issue #871: the circuit connections of the generators
+	fork_space.on_configuration_changed()   -- issue #880: the landers
 end)
 
 --- Fork: a new map notes its ore mode (issue #563, scripts/fork-ore-veins.lua)
