@@ -1,5 +1,6 @@
 ---------------------------------------------------------------------------------------------------
-Version: 0.5.22
+Version: 0.6.0
+Date: 2026-12-23
   Features:
     - The rocket you build flies you to another world (issue #880): the new Rocket Launch Pad (Tier 1 Rocketry) launches the Tier 1 Rocket from Nauvis directly to the Moon, with you and your whole inventory. Open the pad next to it and choose the world. A launch takes 100 diesel, the rocket comes back into the pad. Goods travel by Ender Chest and Ender Tank. The Nether, the Twilight Forest and The End keep their portals.
     - The Moon is a world of its own (issue #879): grey plains, dark maria and craters with GT New Horizons' 8 ore veins of the Moon, five of them new on the map (Bauxite, Galena, Bastnasite & Monazite, Quartzite & Quartz and Ilmenite). Reach the Moon opens it. A Lunar Lander waits at the landing site and brings you home with your inventory for free, also after a death there.
