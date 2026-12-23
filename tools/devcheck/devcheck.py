@@ -3688,7 +3688,7 @@ def one_pack(a):
 
 
 def classic(a):
-    """Part of `all` (issue #563): check and runtime once more with the classic ore mode (gregtorio-continued-ore-mode =
+    """Part of `all` (issue #563): check, runtime and space (issue #880) once more with the classic ore mode (gregtorio-continued-ore-mode =
     vein-recipes), as the one-pack research setting is loaded a second time."""
     c = argparse.Namespace(**vars(a))
     c.set, c.balance_out, c.fluids_out, c.locale_out, c.techs = [f"{ORE_MODE}=vein-recipes"], None, None, None, None
@@ -3697,6 +3697,9 @@ def classic(a):
         return 1
     print(f"\n=== classic ore mode ({ORE_MODE}=vein-recipes): runtime ===")
     if runtime(c):
+        return 1
+    print(f"\n=== classic ore mode ({ORE_MODE}=vein-recipes): space ===")
+    if space(c):
         return 1
     print("\n=== switching the ore mode of a save ===")
     return switch(a)
@@ -3752,8 +3755,8 @@ def switch(a):
 
 
 def space(a):
-    """Issue #880: the trip by space platform (spacemod/control.lua): the launch pad, the rocket that comes back, the
-    starter pack, a passenger, the Fuel Loader and, with gt-moon (issue #879), the flight, the landing and the ways back."""
+    """Issue #880: the direct rocket flight to the Moon and back (spacemod/control.lua): the launch pad, the rocket that
+    comes back, the inventory, the lander, and the refused launches."""
     prepare_mods(with_space=True, settings=parse_settings(getattr(a, "set", None)))
     log = factorio("--create", str(WORK / "space-map.zip"), *seed_args(a))
     fails = re.findall(r"DEVCHECK-SPACE-FAIL (.*)", log)
@@ -4668,7 +4671,7 @@ def main():
     sub.add_parser("handover", help="issue #83: prototype of the ME state hand-over to me-network")
     sw = sub.add_parser("switch", help="issue #563: a save switches its ore mode, both ways")
     sw.add_argument("--seed", default=str(DEFAULT_SEED), help=f"map seed or `random` (default {DEFAULT_SEED})")
-    sp = sub.add_parser("space", help="issue #880: a rocket to a space platform, its flight and the way back")
+    sp = sub.add_parser("space", help="issue #880: the direct rocket flight to the Moon and the way back")
     sp.add_argument("--space-ticks", type=int, default=16000, help="ticks to run at most (default 16000)")
     sp.add_argument("--set", action="append", metavar="SETTING=VALUE", help="force a startup setting, as for check")
     sp.add_argument("--seed", default=str(DEFAULT_SEED), help=f"map seed or `random` (default {DEFAULT_SEED})")

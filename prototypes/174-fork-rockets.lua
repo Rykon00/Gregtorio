@@ -352,7 +352,7 @@ function FORK_ROCKETS.prerequisites()
 			--- the machines of the recipe's category (the assembly lines come later than the assemblers)
 			needs[#needs + 1] = machine_techs(data.raw.recipe[rn].categories[1])
 			for _, g in pairs(needs) do
-				--- (what the technology unlocks itself needs no other one: 176's foundation and advanced alloy)
+				--- (what the technology unlocks itself needs no other one: 176's advanced alloy)
 				local own = false
 				for _, t in pairs(g or {}) do own = own or t == rocketry[i] end
 				if g and g[1] and not own then

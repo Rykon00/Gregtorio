@@ -2349,9 +2349,13 @@ local function check_moon()
 			problems[#problems + 1] = name .. " is enabled for a force that never reached the Moon"
 		end
 	end
-	if not st.force.is_space_location_unlocked("gt-moon") then
-		problems[#problems + 1] = "Reach the Moon, researched before the update, does not open the Moon to platforms"
+	--- (issue #880: the Moon is a destination of a launch pad of that force at once)
+	local pad = game.surfaces[1].create_entity{ name = "rocket-launch-pad", position = { MN_AT[1], MN_AT[2] + 40 }, force = st.force }
+	local worlds = pad and table.concat(remote.call("fork-space", "worlds", pad), " ")
+	if worlds ~= "gt-moon" then
+		problems[#problems + 1] = "Reach the Moon, researched before the update, opens " .. (worlds or "nothing: no pad") .. " to a launch pad, not the Moon"
 	end
+	if pad then pad.destroy() end
 	for _, m in pairs(problems) do log("DEVCHECK-MIGRATE-FAIL the Moon's mines: " .. m) end
 	log("DEVCHECK-MIGRATE-MOON " .. (#problems == 0 and "ok" or "failed") .. " (" .. table.concat(info, ", ") .. ")")
 end

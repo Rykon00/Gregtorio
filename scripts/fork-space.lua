@@ -1,24 +1,22 @@
 --------------------------------------------------------------------------------
---- FORK SPACE (issue #880, plan #878; prototypes/176-fork-space.lua): the Rocket Launch Pad, the platforms' way down and
---- the Lunar Lander's way up.
+--- FORK SPACE (issue #880, plan #878; prototypes/176-fork-space.lua): the rocket flies directly from the Rocket Launch Pad
+--- on Nauvis to another surface, and the Lunar Lander there brings the player home.
+---   * The engine flies (tested on 2.1.28): LuaEntity.launch_rocket(destination, character) with a destination of the type
+---     `surface` carries the character with everything it has to a position of another surface. Its own window has no such
+---     destination, so the panel beside the pad's window lists the worlds the pad's rocket reaches (its tier or a lower
+---     one, 176's mod data) whose Reach technology is researched.
 ---   * The rocket is kept: the engine uses the rocket item up when the pad readies it, so the script puts one back when a
 ---     launch is ordered (into the pad, else on the ground beside it) and gives it back with a pad that is mined or
 ---     destroyed while its rocket stands ready.
----   * A player goes up with their inventory (Factorio's own window refuses anything but armour and guns): the panel beside
----     the pad's and the lander's window lists the platforms in this orbit. Beside the hub's window, one lands on the
----     planet below with the inventory, or puts the inventory into the hub (on a platform the hub's items build).
----   * The lander: one per force beside the spawn of every planet of the mod data (`landers`), made with the planet's
----     surface, and again whenever a player arrives and it is gone. It carries players up for nothing. A player who dies
----     there respawns there (the engine's rule), so the lander is their way back.
----   * Nobody is stranded: when no platform in the lander's orbit can fly (none there, or none with fuel), the lander
----     brings the player home to Nauvis without their items, which stay in containers beside it: a way back, no
----     direct flight for freight.
+---   * A world's surface is made at the first flight. The lander stands beside its spawn, one per force, made with the
+---     first flight and again whenever a player arrives or respawns there and it is gone. It is free and always offers the
+---     flight home: a player who dies there respawns there (the engine's rule), so it is their way back too.
+---   * The way home ends at the pad the player came from, else at Nauvis' spawn.
 --- Event driven, no tick handler. State: storage.fork_space = { landers = { surface index -> { force index -> entity } },
---- open = { player index -> entity } }.
---- remote.call("fork-space", ...) is for devcheck (headless runs have no players): board(pad, platform, character),
---- platforms(entity), lander(surface, force), home(character, lander),
---- home_offered(lander), give_back(pad, inventory), press(player_index, entity, action, platform_index): a button, for a test with
---- a player.
+--- open = { player index -> entity }, from = { player index (or "c" .. unit number of a character without one) -> pad } }.
+--- remote.call("fork-space", ...) is for devcheck (headless runs have no players): worlds(pad), fly(pad, planet,
+--- character), home(lander, character), lander(surface, force), give_back(pad, inventory), press(player_index, entity,
+--- action, planet): a button, for a test with a player.
 --------------------------------------------------------------------------------
 
 local M = {}
@@ -29,7 +27,7 @@ local cache
 local function md()
 	if not cache then
 		local d = prototypes.mod_data["fork-space"]
-		cache = d and d.data or { rockets = {}, landers = {} }
+		cache = d and d.data or { rockets = {}, worlds = {} }
 	end
 	return cache
 end
@@ -37,8 +35,7 @@ end
 local function state()
 	storage.fork_space = storage.fork_space or {}
 	local st = storage.fork_space
-	st.landers = st.landers or {}
-	st.open = st.open or {}
+	for _, k in pairs({ "landers", "open", "from" }) do st[k] = st[k] or {} end
 	return st
 end
 
@@ -46,7 +43,7 @@ end
 --- THE ROCKET IS KEPT
 --------------------------------------------------------------------------------
 
---- the rocket item of a silo's recipe and its quality; nil for a silo that takes none (the lander)
+--- the rocket ({ item, tier }) of a silo's recipe and its quality; nil for a silo that takes none (the lander)
 local function rocket_of(silo)
 	local recipe, quality = silo.get_recipe()
 	return recipe and md().rockets[recipe.name], quality and quality.name or "normal"
@@ -55,9 +52,9 @@ end
 function M.on_rocket_launch_ordered(event)
 	local silo = event.rocket_silo
 	if not (silo and silo.valid) then return end
-	local name, quality = rocket_of(silo)
-	if not name then return end
-	local stack = { name = name, count = 1, quality = quality }
+	local rocket, quality = rocket_of(silo)
+	if not rocket then return end
+	local stack = { name = rocket.item, count = 1, quality = quality }
 	if silo.insert(stack) == 0 then
 		silo.surface.spill_item_stack{ position = silo.position, stack = stack, force = silo.force, allow_belts = false }
 	end
@@ -75,10 +72,10 @@ end
 function M.on_removed(event)
 	local e = event.entity
 	if not (e and e.valid and e.name == md().pad) then return end
-	local name, quality = rocket_of(e)
-	local n = name and held(e) or 0
+	local rocket, quality = rocket_of(e)
+	local n = rocket and held(e) or 0
 	if n == 0 then return end
-	local stack = { name = name, count = n, quality = quality }
+	local stack = { name = rocket.item, count = n, quality = quality }
 	local to = event.buffer or event.loot
 	local put = to and to.valid and to.insert(stack) or 0
 	if put < n then
@@ -88,47 +85,12 @@ function M.on_removed(event)
 end
 
 --------------------------------------------------------------------------------
---- PLATFORMS
---------------------------------------------------------------------------------
-
---- the force's platforms with a hub in the orbit of the entity's planet
-local function platforms_at(surface, force)
-	local out, planet = {}, surface.planet and surface.planet.name
-	for _, p in pairs(planet and force.platforms or {}) do
-		if p.valid and p.hub and p.hub.valid and p.space_location and p.space_location.name == planet then out[#out + 1] = p end
-	end
-	return out
-end
-
---- a platform with a thruster that has fuel and oxidizer left
-local function can_fly(platform)
-	for _, t in pairs(platform.surface.find_entities_filtered{ type = "thruster" }) do
-		if t.get_fluid_count(md().fuel) > 0 and t.get_fluid_count(md().oxidizer) > 0 then return true end
-	end
-	return false
-end
-
---- send a character with everything it carries up from a pad or the lander; true, or false and the reason's locale key
-function M.board(silo, platform, character)
-	if not (platform and platform.valid and platform.hub and platform.hub.valid and platform.space_location
-		and silo.surface.planet and platform.space_location.name == silo.surface.planet.name) then
-		return false, "platform-gone"
-	end
-	if silo.rocket_silo_status ~= defines.rocket_silo_status.rocket_ready then
-		return false, silo.name == md().pad and "no-rocket" or "lander-not-ready"
-	end
-	if not (character and character.valid) then return false, "no-character" end
-	local ok = silo.launch_rocket({ type = defines.cargo_destination.station, station = platform.hub }, character)
-	return ok, ok and nil or "no-launch"
-end
-
---------------------------------------------------------------------------------
 --- THE LANDER
 --------------------------------------------------------------------------------
 
---- the force's lander on a planet of the platforms, made when it is missing
+--- the force's lander on a world of the mod data, made when it is missing
 function M.lander(surface, force)
-	if not (surface and surface.valid and surface.planet and md().landers[surface.planet.name]) then return end
+	if not (surface and surface.valid and surface.planet and md().worlds[surface.planet.name]) then return end
 	local st = state()
 	local here = st.landers[surface.index] or {}
 	st.landers[surface.index] = here
@@ -147,113 +109,113 @@ function M.lander(surface, force)
 	return e
 end
 
-local function player_forces()
-	local out = {}
-	for _, f in pairs(game.forces) do
-		if #f.players > 0 or table_size(f.platforms) > 0 then out[#out + 1] = f end
-	end
-	return out
-end
-
---- the surface is made when the first platform arrives in its orbit
-function M.on_surface_created(event)
-	local s = game.surfaces[event.surface_index]
-	if not (s and s.planet and md().landers[s.planet.name]) then return end
-	for _, f in pairs(player_forces()) do M.lander(s, f) end
-end
-
-function M.on_player_changed_surface(event)
+--- a player on a world, however they got there, has a lander
+local function ensure(event)
 	local player = game.get_player(event.player_index)
 	if player and player.physical_surface then M.lander(player.physical_surface, player.force) end
 end
+M.on_player_changed_surface, M.on_player_respawned = ensure, ensure
 
---- a character home to Nauvis, its items in containers beside the lander (armour and guns stay on)
-function M.home(character, lander, player)
-	local surface = lander.surface
-	local box
-	local function store(stack)
-		for _ = 1, 100 do
-			if not box then
-				local pos = surface.find_non_colliding_position("cargo-pod-container", lander.position, 64, 1)
-				box = pos and surface.create_entity{ name = "cargo-pod-container", position = pos, force = lander.force }
-				if not box then return false end
-			end
-			local inv = box.get_inventory(defines.inventory.chest) or box.get_inventory(1)
-			local slot = inv and inv.find_empty_stack(stack.name)
-			if slot then return slot.transfer_stack(stack) end
-			box = nil
-		end
-		return false
+--------------------------------------------------------------------------------
+--- THE FLIGHT
+--------------------------------------------------------------------------------
+
+--- the worlds the pad's rocket reaches and its force has researched, by name
+local function worlds_of(pad)
+	local out, rocket = {}, rocket_of(pad)
+	if not rocket or pad.surface.name ~= HOME then return out end
+	for planet, w in pairs(md().worlds) do
+		local tech = pad.force.technologies[w.tech]
+		if w.tier <= rocket.tier and tech and tech.researched and game.planets[planet] then out[#out + 1] = planet end
 	end
-	for _, id in pairs({ defines.inventory.character_main, defines.inventory.character_trash }) do
-		local inv = character.get_inventory(id)
-		for i = 1, inv and #inv or 0 do
-			if inv[i].valid_for_read then store(inv[i]) end
-		end
+	table.sort(out)
+	return out
+end
+
+--- launch a silo with a character to free ground near a position; true, or false and the reason's locale key
+local function launch(silo, character, surface, near)
+	surface.request_to_generate_chunks(near, 2)
+	surface.force_generate_chunk_requests()
+	local pos = surface.find_non_colliding_position("cargo-pod-container", near, 128, 1) or near
+	return silo.launch_rocket({ type = defines.cargo_destination.surface, surface = surface, position = pos,
+		land_at_exact_position = true }, character)
+end
+
+--- why a character cannot board, or nil
+local function cannot_board(silo, character)
+	if not (character and character.valid) then return "no-character" end
+	if character.vehicle or character.cargo_pod then return "in-vehicle" end
+	if silo.rocket_silo_status ~= defines.rocket_silo_status.rocket_ready then
+		return silo.name == md().pad and "no-rocket" or "lander-not-ready"
 	end
-	local home = game.surfaces[HOME]
-	local spawn = lander.force.get_spawn_position(home)
-	home.request_to_generate_chunks(spawn, 1)
-	home.force_generate_chunk_requests()
-	local pos = home.find_non_colliding_position("character", spawn, 64, 0.5) or spawn
-	if player then player.teleport(pos, home) else character.teleport(pos, home) end
+end
+
+--- who travels, as the key of the pad they came from (as fork-portals.lua's came_from)
+local function key_of(character)
+	return character.player and character.player.index or "c" .. character.unit_number
+end
+
+--- from a pad to a world, with everything the character carries; true, or false and the reason's locale key
+function M.fly(pad, planet, character)
+	local reached = false
+	for _, w in pairs(worlds_of(pad)) do reached = reached or w == planet end
+	if not reached then return false, "not-reached" end
+	local why = cannot_board(pad, character)
+	if why then return false, why end
+	local p = game.planets[planet]
+	local surface = p.surface or p.create_surface()
+	M.lander(surface, pad.force)
+	if not launch(pad, character, surface, pad.force.get_spawn_position(surface)) then return false, "no-launch" end
+	state().from[key_of(character)] = pad
 	return true
 end
 
---- whether the lander offers the way home: no platform in its orbit can fly
-local function home_offered(lander)
-	for _, p in pairs(platforms_at(lander.surface, lander.force)) do if can_fly(p) then return false end end
+--- from a lander home, with everything the character carries
+function M.home(lander, character)
+	local why = cannot_board(lander, character)
+	if why then return false, why end
+	local home, key = game.surfaces[HOME], key_of(character)
+	local from = state().from[key]
+	--- (south of the pad: it is 9 x 9)
+	local near = from and from.valid and { x = from.position.x, y = from.position.y + 8 } or lander.force.get_spawn_position(home)
+	if not launch(lander, character, home, near) then return false, "no-launch" end
+	state().from[key] = nil
 	return true
 end
 
 --------------------------------------------------------------------------------
---- THE PANELS
+--- THE PANEL
 --------------------------------------------------------------------------------
 
-local function button(parent, action, caption, tooltip, tags)
-	tags = tags or {}
-	tags.fork_space = action
-	local b = parent.add{ type = "button", caption = caption, tooltip = tooltip, tags = tags }
+local function button(parent, action, caption, tooltip, planet)
+	local b = parent.add{ type = "button", caption = caption, tooltip = tooltip, tags = { fork_space = action, planet = planet } }
 	b.style.horizontally_stretchable = true
-	return b
 end
 
-local function fill(player, frame, e)
+local function fill(frame, e)
 	frame.clear()
-	if e.type == "space-platform-hub" then
-		local p = e.surface.platform
-		local at = p and p.space_location
-		if at and (at.name == HOME or md().landers[at.name]) then
-			button(frame, "land", { "fork-space.land", at.localised_name or { "space-location-name." .. at.name } },
-				{ "fork-space.land-tooltip" })
-		end
-		button(frame, "unload", { "fork-space.unload" }, { "fork-space.unload-tooltip" })
+	if e.name == md().lander then
+		button(frame, "home", { "fork-space.home" }, { "fork-space.home-tooltip" })
 		return
 	end
-	local list = platforms_at(e.surface, e.force)
+	local list = worlds_of(e)
 	if #list == 0 then
-		frame.add{ type = "label", caption = { "fork-space.no-platform" } }.style.single_line = false
+		frame.add{ type = "label", caption = { "fork-space.no-world" } }.style.single_line = false
 	end
-	for _, p in pairs(list) do
-		button(frame, "board", { "fork-space.board", p.name }, { "fork-space.board-tooltip" }, { platform = p.index })
-	end
-	if e.name == md().lander and home_offered(e) then
-		button(frame, "home", { "fork-space.home" }, { "fork-space.home-tooltip" })
+	for _, planet in pairs(list) do
+		button(frame, "fly", { "fork-space.fly", { "space-location-name." .. planet } }, { "fork-space.fly-tooltip" }, planet)
 	end
 end
 
 function M.on_gui_opened(event)
 	local e = event.entity
-	if not (e and e.valid) then return end
-	local hub = e.type == "space-platform-hub"
-	if not (hub or e.name == md().pad or e.name == md().lander) then return end
+	if not (e and e.valid and (e.name == md().pad or e.name == md().lander)) then return end
 	local player = game.get_player(event.player_index)
 	if player.gui.relative[PANEL] then player.gui.relative[PANEL].destroy() end
 	local frame = player.gui.relative.add{ type = "frame", name = PANEL, direction = "vertical", caption = { "fork-space.title" },
-		anchor = { gui = hub and defines.relative_gui_type.space_platform_hub_gui or defines.relative_gui_type.rocket_silo_gui,
-			position = defines.relative_gui_position.right } }
+		anchor = { gui = defines.relative_gui_type.rocket_silo_gui, position = defines.relative_gui_position.right } }
 	frame.style.maximal_width = 320
-	fill(player, frame, e)
+	fill(frame, e)
 	state().open[player.index] = e
 end
 
@@ -263,64 +225,23 @@ function M.on_gui_closed(event)
 	if storage.fork_space then state().open[event.player_index] = nil end
 end
 
---- why a player cannot use the pad or lander they opened (from afar in remote view), or nil
-local function out_of_reach(player, e)
-	if not player.character or player.physical_surface ~= e.surface then return "too-far" end
+--- whether a player stands too far from the pad or lander they opened (from afar in remote view)
+local function too_far(player, e)
+	if not player.character or player.physical_surface ~= e.surface then return true end
 	local p, q = player.physical_position, e.position
-	if (p.x - q.x) ^ 2 + (p.y - q.y) ^ 2 > REACH ^ 2 then return "too-far" end
+	return (p.x - q.x) ^ 2 + (p.y - q.y) ^ 2 > REACH ^ 2
 end
 
-local ACTIONS = {}
-function ACTIONS.board(player, e, tags)
-	local far = out_of_reach(player, e)
-	if far then return far end
-	local platform
-	for _, p in pairs(e.force.platforms) do if p.index == tags.platform then platform = p end end
-	local ok, why = M.board(e, platform, player.character)
-	return not ok and why or nil
-end
-function ACTIONS.home(player, e)
-	local far = out_of_reach(player, e)
-	if far then return far end
-	if not home_offered(e) then return "platform-can-fly" end
-	M.home(player.character, e, player)
-end
-function ACTIONS.land(player, e)
-	if player.hub ~= e then return "not-aboard" end
-	local p = e.surface.platform
-	local at = p and p.space_location
-	if not at then return "in-flight" end
-	local planet = game.planets[at.name]
-	if md().landers[at.name] then M.lander(planet.surface or planet.create_surface(), player.force) end
-	if not player.land_on_planet() then return "no-landing" end
-end
-function ACTIONS.unload(player, e)
-	if player.hub ~= e then return "not-aboard" end
-	--- (a player in a hub has no main inventory of their own, the character keeps it)
-	local from = player.character and player.character.get_inventory(defines.inventory.character_main)
-	local to = e.get_inventory(defines.inventory.hub_main)
-	if not (from and to) then return "nothing-to-unload" end
-	for i = 1, #from do
-		local s = from[i]
-		if s.valid_for_read then
-			local empty = s.is_blueprint_book or s.is_blueprint or s.is_item_with_entity_data or s.is_item_with_inventory
-				or s.is_item_with_tags
-			if empty then
-				local slot = to.find_empty_stack(s.name)
-				if slot then slot.transfer_stack(s) end
-			else
-				s.count = s.count - to.insert(s)
-			end
-		end
-	end
-	if not from.is_empty() then return "hub-full" end
-end
+local ACTIONS = {
+	fly = function(player, e, planet) return M.fly(e, planet, player.character) end,
+	home = function(player, e) return M.home(e, player.character) end,
+}
 
 --- a button of the panel: does it and tells the player why it did not work
-function M.press(player, e, action, tags)
-	local act = ACTIONS[action]
-	local why = act and act(player, e, tags or {})
-	if why then player.print({ "fork-space." .. why }) end
+function M.press(player, e, action, planet)
+	local ok, why = false, "too-far"
+	if not too_far(player, e) then ok, why = ACTIONS[action](player, e, planet) end
+	if not ok then player.print({ "fork-space." .. why }) end
 	return why
 end
 
@@ -330,17 +251,16 @@ function M.on_gui_click(event)
 	local player = game.get_player(event.player_index)
 	local e = state().open[player.index]
 	if not (e and e.valid) then return end
-	M.press(player, e, el.tags.fork_space, el.tags)
-	local frame = player.gui.relative[PANEL]
-	if frame and e.valid then fill(player, frame, e) end
+	M.press(player, e, el.tags.fork_space, el.tags.planet)
 end
 
---- a platform leaves or arrives: the open windows of its hub, and of the pads and landers, show what is possible now
-function M.on_platform_changed_state()
+--- a Reach technology may open a world: the open windows show it
+function M.on_research_finished()
+	if not storage.fork_space then return end
 	for index, e in pairs(state().open) do
 		local player = game.get_player(index)
 		local frame = player and player.gui.relative[PANEL]
-		if frame and e.valid then fill(player, frame, e) end
+		if frame and e.valid then fill(frame, e) end
 	end
 end
 
@@ -350,29 +270,16 @@ end
 
 function M.on_configuration_changed()
 	cache = nil
-	for planet in pairs(md().landers) do
-		local p = game.planets[planet]
-		if p and p.surface then for _, f in pairs(player_forces()) do M.lander(p.surface, f) end end
-	end
+	for _, player in pairs(game.players) do ensure({ player_index = player.index }) end
 end
 
 remote.add_interface("fork-space", {
-	board = function(silo, platform_index, character)
-		for _, p in pairs(silo.force.platforms) do if p.index == platform_index then return M.board(silo, p, character) end end
-		return false, "platform-gone"
-	end,
-	platforms = function(entity)
-		local names = {}
-		for _, p in pairs(platforms_at(entity.surface, entity.force)) do names[#names + 1] = p.name end
-		return names
-	end,
+	worlds = function(pad) return worlds_of(pad) end,
+	fly = function(pad, planet, character) return M.fly(pad, planet, character) end,
+	home = function(lander, character) return M.home(lander, character) end,
 	lander = function(surface, force) return M.lander(game.surfaces[surface] or surface, game.forces[force] or force) end,
 	give_back = function(pad, inventory) M.on_removed({ entity = pad, buffer = inventory }) end,
-	press = function(player_index, entity, action, platform_index)
-		return M.press(game.get_player(player_index), entity, action, { platform = platform_index })
-	end,
-	home_offered = function(lander) return home_offered(lander) end,
-	home = function(character, lander) return M.home(character, lander) end,
+	press = function(player_index, entity, action, planet) return M.press(game.get_player(player_index), entity, action, planet) end,
 })
 
 return M
