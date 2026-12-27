@@ -269,6 +269,37 @@ section("SHORTCUTS", short)
 section("PLANETS", plan)
 section("VANILLAWAYSOK", ways)
 
+--- Issue #898: ARMORS armor, width, height and categories of its grid, flies (true/false), its pictures (walk, fly, corpse)
+--- EQUIPMENT item, width, height and categories of the equipment it places
+local arm, equ = {}, {}
+for name, a in pairs(data.raw.armor or {}) do
+	local grid = a.equipment_grid and data.raw["equipment-grid"][a.equipment_grid]
+	local pics = {}
+	for _, set in pairs(data.raw.character.character.animations or {}) do
+		for _, n in pairs(set.armors or {}) do
+			if n == name then
+				pics[#pics + 1] = "walk"
+				if set.idle_with_gun_in_air and set.take_off and set.landing then pics[#pics + 1] = "fly" end
+			end
+		end
+	end
+	if data.raw["character-corpse"]["character-corpse"].armor_picture_mapping[name] then pics[#pics + 1] = "corpse" end
+	arm[#arm + 1] = table.concat({ name, grid and grid.width or 0, grid and grid.height or 0,
+		grid and table.concat(grid.equipment_categories, ",") or "", tostring(a.provides_flight == true), table.concat(pics, ",") }, "\t")
+end
+local equipments = {}
+for t in pairs(defines.prototypes.equipment) do for n, e in pairs(data.raw[t] or {}) do equipments[n] = e end end
+for t in pairs(defines.prototypes.item) do
+	for _, it in pairs(data.raw[t] or {}) do
+		local e = it.place_as_equipment_result and equipments[it.place_as_equipment_result]
+		if e then
+			equ[#equ + 1] = table.concat({ it.name, e.shape.width, e.shape.height, table.concat(e.categories, ",") }, "\t")
+		end
+	end
+end
+section("ARMORS", arm)
+section("EQUIPMENT", equ)
+
 --- Issue #616: the machines GT overclocking changed (prototypes/fork-gt-overclocking.lua) with their factor, and every
 --- electric crafting machine with its crafting speed (and, issue #864, its tier's speed: a multiblock's crafting speed holds
 --- GT's parallels, FORK_MACHINE_TIER_SPEED); the first row says whether the setting is on (absent in older versions)

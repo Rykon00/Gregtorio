@@ -251,7 +251,6 @@ FORK_SHORTCUTS_LOCKED = {
 	["give-discharge-defense-remote"] = "Gregtorio has no military equipment",
 	["give-spidertron-remote"] = "Gregtorio has no spidertron",
 	["toggle-personal-roboport"] = "Gregtorio has no personal roboport",
-	["toggle-equipment-movement-bonus"] = "Gregtorio has no exoskeleton yet (issue #898)",
 }
 
 

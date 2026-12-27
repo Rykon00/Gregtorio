@@ -671,6 +671,15 @@
   in 176's `WORLDS`, the next rocket tier a row in its `ROCKETS`. Each tier has a pad prototype with a fixed recipe (the
   engine keeps a ready rocket when a silo's recipe changes); the panel swaps them (`M.set_rocket`) and gives the rocket back. Nothing of the first trip may need an ore of the Moon.
   `devcheck.py space` (part of `all`, `tools/devcheck/spacemod`) plays the flight there and back, for every tier and world.
+- Mechanical armor (issue #898, `prototypes/177-fork-mechanical-armor.lua`, no script): strictly GTNH's tiers, HV the armor
+  with a 5 x 5 grid, EV the Jetpack (`provides_flight`, a property of the armor, so an upgrade), IV the Vectored Jetpack
+  with a 5 x 7 grid and the equipment category `mechanical-armor-t2`, which only the Sprint Boosters (movement bonus,
+  2 x 4 cells: a third does not fit) have. The cores are batteries, the portable solar panel their source. A new armor
+  needs the character's and the corpse's pictures (`looks_like`). Engine facts: a flying character crosses copies of
+  out-of-map (`gt-end-void`, `gt-asteroids-void`) but not `out-of-map` itself; taking the armor off over them kills;
+  a worn armor is no ingredient, and hand crafting gives the grid's equipment back. The armor does not protect from
+  radiation, the Hazmat Augment does (mod data `equipment`). devcheck: sections ARMORS and EQUIPMENT (no equipment
+  without a grid for it, pictures), runtime test ARMOR, the portal, radiation and `space` tests wear it.
 - Generator circuit connection (issue #871, `prototypes/175-fork-generator-circuit.lua`, `scripts/fork-generator-circuit.lua`):
   Factorio 2.1 cannot wire `burner-generator` and `generator`, so every shown generator gets a proxy (a hidden constant
   combinator without collision, flag `player-creation` so blueprints keep it, its hidden item only for that) at the
