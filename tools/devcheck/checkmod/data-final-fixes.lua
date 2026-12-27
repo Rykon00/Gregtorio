@@ -698,6 +698,45 @@ for _, v in ipairs(FORK_ORE_VEINS and FORK_ORE_VEINS.table or {}) do
 end
 section("VEINTABLE", vt)
 
+--- Issue #891: the worlds of every vein ore, read from the planets' map generation, against the worlds its pages name; one
+--- row per resource: resource, the item it gives, the planets that place it, the ones its own description names, the ones
+--- the item's names, the planets that list its autoplace control without placing it (Factoriopedia claims those)
+local ow = {}
+local function named_worlds(v, out)
+	if type(v) == "table" then
+		local p = type(v[1]) == "string" and v[1]:match("^space%-location%-name%.(.+)$")
+		if p then out[p] = true end
+		for _, x in pairs(v) do named_worlds(x, out) end
+	end
+	return out
+end
+local function sorted_keys(t)
+	local out = {}
+	for k in pairs(t) do out[#out + 1] = k end
+	table.sort(out)
+	return table.concat(out, ",")
+end
+for name, r in pairs(data.raw.resource) do
+	if r.category == "gt-ore" then
+		local places, claims = {}, {}
+		local control = r.autoplace and r.autoplace.control
+		for pn, p in pairs(data.raw.planet) do
+			local mgs = p.map_gen_settings or {}
+			local entity = mgs.autoplace_settings and mgs.autoplace_settings.entity
+			if entity and entity.settings and entity.settings[name] then
+				places[pn] = true
+			elseif control and mgs.autoplace_controls and mgs.autoplace_controls[control] then
+				claims[pn] = true
+			end
+		end
+		local raw = r.minable.result or r.minable.results[1].name
+		local it = data.raw.item[raw]
+		ow[#ow + 1] = table.concat({ name, raw, sorted_keys(places), sorted_keys(named_worlds(r.localised_description, {})),
+			sorted_keys(named_worlds(it and it.localised_description, {})), sorted_keys(claims), "." }, "\t")
+	end
+end
+section("OREWORLDS", ow)
+
 --- Issue #214: the recipes of me-network (ME_NETWORK.recipes) and which of them prototypes/120-fork-me-network-compat.lua
 --- gives a Gregtorio recipe (FORK_ME_RECIPES) or keeps standalone on purpose (FORK_ME_RECIPES_STANDALONE); one row per
 --- name: name, "me" (a recipe of me-network) or "-", "gregtorio" or "-", the allow-list reason (absent in older versions)
