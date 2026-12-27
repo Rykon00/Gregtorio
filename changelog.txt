@@ -1,4 +1,12 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.6.1
+  Features:
+    - Look at your factories on other worlds from the map (issue #892, asked for by Sunken): the map lists Nauvis and every world a player of your force has been to, by portal or rocket, as in Space Age. In saves from before, the worlds you have explored are on the list at once.
+  Changes:
+    - The Moon and Mars have more to see (issue #893, asked for by Sunken): cliffs on the rims of the larger craters, boulders and stones, and more contrast on the ground. Every crater has gaps to walk in, ore and landing site stay free, boulders give stone. In existing saves the explored part of both worlds stays as it is, new chunks have the new look.
+  Bugfixes:
+    - Factoriopedia said of every ore of the veins that it appears on Nauvis, also of ores that are not there, as Uraninite (issue #891, reported by Sunken). The pages of the raw ores and of the ores on the map now name their veins with the right worlds. The ores of Factorio and Space Age that Gregtorio does not use are gone from it.
+---------------------------------------------------------------------------------------------------
 Version: 0.6.0
 Date: 2026-12-23
   Features:

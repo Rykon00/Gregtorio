@@ -2363,7 +2363,68 @@ local function check_moon()
 	log("DEVCHECK-MIGRATE-MOON " .. (#problems == 0 and "ok" or "failed") .. " (" .. table.concat(info, ", ") .. ")")
 end
 
+--- The look of the Moon and Mars (issue #893): the old save has both surfaces with some chunks explored by the players'
+--- force. After the update these chunks have the ground, the ore and the entities they had, and the chunks made from then on
+--- have cliffs and boulders. Issue #892: both worlds are on that force's list of surfaces, not on another force's.
+local LK_WORLDS, LK_R = { "gt-moon", "gt-mars" }, 3
+local function look_of(s)
+	local area = { { -32 * LK_R, -32 * LK_R }, { 32 * LK_R, 32 * LK_R } }
+	local tiles, sum, ore, others = {}, 0, 0, 0
+	for _, t in pairs(s.find_tiles_filtered{ area = area }) do
+		tiles[t.name] = tiles[t.name] or 0
+		tiles[t.name] = tiles[t.name] + 1
+		sum = (sum * 31 + #t.name + t.position.x) % 1000003
+	end
+	for _, e in pairs(s.find_entities(area)) do
+		if e.type == "resource" then ore = ore + e.amount else others = others + 1 end
+	end
+	local out = {}
+	for n, c in pairs(tiles) do out[#out + 1] = n .. "=" .. c end
+	table.sort(out)
+	return table.concat(out, " ") .. " sum=" .. sum .. " ore=" .. ore .. " entities=" .. others
+end
+local function setup_look()
+	storage.look = {}
+	for _, name in pairs(LK_WORLDS) do
+		local planet = game.planets[name]
+		if planet then
+			local s = planet.surface or planet.create_surface()
+			for x = -LK_R, LK_R - 1 do for y = -LK_R, LK_R - 1 do s.request_to_generate_chunks({ x * 32 + 16, y * 32 + 16 }, 0) end end
+			s.force_generate_chunk_requests()
+			game.forces.player.chart(s, { { -32, -32 }, { 32, 32 } })
+			storage.look[name] = look_of(s)
+		end
+	end
+	log("DEVCHECK-MIGRATE-SETUP-LOOK " .. (next(storage.look) and "ok" or "skipped (no worlds of the rockets in this version)"))
+end
+local function check_look()
+	if not next(storage.look or {}) then log("DEVCHECK-MIGRATE-LOOK skipped") return end
+	local problems, info = {}, {}
+	local function expect(ok, what) if not ok then problems[#problems + 1] = what end end
+	local other = game.create_force("devcheck-look")
+	for name, before in pairs(storage.look) do
+		local s = game.surfaces[name]
+		local now = look_of(s)
+		expect(now == before, "an explored chunk of " .. name .. " changed: " .. before .. " -> " .. now)
+		s.request_to_generate_chunks({ 0, 0 }, 9)
+		s.force_generate_chunk_requests()
+		local cliffs = s.count_entities_filtered{ type = "cliff" }
+		local rocks = s.count_entities_filtered{ type = "simple-entity" }
+		--- (a cliff may stand a little over the border of its chunk)
+		local old = s.count_entities_filtered{ type = { "cliff", "simple-entity" }, area = { { -32 * LK_R + 4, -32 * LK_R + 4 }, { 32 * LK_R - 4, 32 * LK_R - 4 } } }
+		expect(cliffs > 20 and rocks > 20, "the new chunks of " .. name .. " have " .. cliffs .. " cliffs and " .. rocks .. " boulders")
+		expect(old == 0, old .. " cliffs and boulders in the explored chunks of " .. name)
+		expect(game.forces.player.is_space_location_unlocked(name), name .. ", explored before the update, is not on the map's list")
+		expect(not other.is_space_location_unlocked(name), name .. " is on the list of a force that was never there")
+		info[#info + 1] = name .. " " .. cliffs .. " cliffs, " .. rocks .. " boulders in new chunks"
+	end
+	game.merge_forces(other, "neutral")
+	for _, m in pairs(problems) do log("DEVCHECK-MIGRATE-FAIL the look of the worlds: " .. m) end
+	log("DEVCHECK-MIGRATE-LOOK " .. (#problems == 0 and "ok" or "failed") .. " (" .. table.concat(info, "; ") .. ")")
+end
+
 script.on_init(function()
+	setup_look()
 	setup_moon()
 	setup_rig()
 	setup_turned()
@@ -2473,6 +2534,10 @@ script.on_nth_tick(30, function(event)
 	if not storage.moon_hurried and event.tick >= 60 then
 		storage.moon_hurried = true
 		hurry_moon()
+	end
+	if not storage.look_checked and event.tick >= 240 then
+		storage.look_checked = true
+		check_look()
 	end
 	if not storage.moon_checked and event.tick >= 300 then
 		storage.moon_checked = true

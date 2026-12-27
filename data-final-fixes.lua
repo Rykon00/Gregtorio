@@ -980,5 +980,29 @@ for tname, tech in pairs(data.raw.technology) do
 	end
 	if dropped then tech.effects = kept end
 end
+--- issue #891: the vanilla and Space Age resources lie on no world (102 took their autoplace), so their pages leave
+--- Factoriopedia and the item choosers; so do the ores of them that no recipe takes or makes (uranium-ore, iron-ore, ...).
+--- Hidden, not deleted: old saves and other mods may hold them. Stone, coal and calcite are items of Gregtorio's recipes.
+do
+	local used = {}
+	for _, r in pairs(data.raw.recipe) do
+		if not r.hidden and not r.parameter then
+			for _, list in pairs({ r.ingredients or {}, r.results or {} }) do
+				for _, x in pairs(list) do used[x.name] = true end
+			end
+		end
+	end
+	local ores = { "holmium-ore" }   -- (Fulgora's, from scrap)
+	for _, name in pairs(FORK_DISABLED_RESOURCES) do
+		ores[#ores + 1] = name
+		if data.raw.resource[name] then data.raw.resource[name].hidden = true end
+	end
+	for _, name in pairs(ores) do
+		if data.raw.item[name] and not used[name] then
+			data.raw.item[name].hidden = true
+			log("FORK-HIDDEN: item " .. name .. " (no ore of it lies on any world, no recipe has it)")
+		end
+	end
+end
 --- Fork: how often the recipe index of prototypes/fork-producers.lua was used (load time)
 FORK_PRODUCERS.log("data-final-fixes")

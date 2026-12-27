@@ -31,6 +31,8 @@ require("scripts.fork-ore-furnaces")
 local fork_gencircuit = require("scripts.fork-generator-circuit")
 --- Fork: the Rocket Launch Pad and the Lunar Lander (issue #880, see prototypes/176-fork-space.lua)
 local fork_space = require("scripts.fork-space")
+--- Fork: the worlds a force has reached are in the map's list of surfaces (issue #892)
+local fork_worlds = require("scripts.fork-worlds")
 
 local function on_built(event)
   local entity = event.entity
@@ -129,10 +131,20 @@ end)
 script.on_event(defines.events.on_rocket_launch_ordered, fork_space.on_rocket_launch_ordered)
 script.on_event({ defines.events.on_player_mined_entity, defines.events.on_robot_mined_entity, defines.events.on_entity_died },
   fork_space.on_removed)
-script.on_event(defines.events.on_player_changed_surface, fork_space.on_player_changed_surface)
+script.on_event(defines.events.on_player_changed_surface, function(event)
+  fork_space.on_player_changed_surface(event)
+  fork_worlds.on_player_moved(event)
+end)
+script.on_event(defines.events.on_player_changed_force, fork_worlds.on_player_moved)
+script.on_event(defines.events.on_player_created, fork_worlds.on_player_created)
+script.on_event(defines.events.on_force_reset, fork_worlds.on_reset)
+script.on_event(defines.events.on_forces_merged, fork_worlds.on_forces_merged)
 script.on_event(defines.events.on_player_respawned, fork_space.on_player_respawned)
---- Fork: the vein recipes an old save keeps for its mines (issue #879)
-script.on_event(defines.events.on_technology_effects_reset, function(event) fork_ore_veins.enable_kept(event.force) end)
+--- Fork: the vein recipes an old save keeps for its mines (issue #879); the worlds on the map (issue #892)
+script.on_event(defines.events.on_technology_effects_reset, function(event)
+  fork_ore_veins.enable_kept(event.force)
+  fork_worlds.on_reset(event)
+end)
 script.on_event(defines.events.on_entity_settings_pasted, function(event)
   fork_ender.on_entity_settings_pasted(event)
   fork_gencircuit.on_entity_settings_pasted(event)
@@ -234,6 +246,7 @@ script.on_configuration_changed(function(data)
 	fork_ore_veins.on_configuration_changed()   -- issue #563: a save whose ore mode changed
 	fork_gencircuit.on_configuration_changed()   -- issue #871: the circuit connections of the generators
 	fork_space.on_configuration_changed()   -- issue #880: the landers
+	fork_worlds.on_configuration_changed()   -- issue #892: the worlds reached before
 end)
 
 --- Fork: a new map notes its ore mode (issue #563, scripts/fork-ore-veins.lua)
