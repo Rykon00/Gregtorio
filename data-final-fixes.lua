@@ -117,16 +117,18 @@ local VANILLA_RECIPES_UNUSED = {
 		"flamethrower", "flamethrower-ammo", "flamethrower-turret", "gate", "grenade", "gun-turret", "heavy-armor",
 		"land-mine", "laser-turret", "personal-laser-defense-equipment", "piercing-rounds-magazine",
 		"piercing-shotgun-shell", "poison-capsule", "railgun", "railgun-ammo", "railgun-turret", "rocket",
-		"rocket-launcher", "rocket-turret", "shotgun", "shotgun-shell", "slowdown-capsule", "solar-panel-equipment",
+		"rocket-launcher", "rocket-turret", "shotgun", "shotgun-shell", "slowdown-capsule",
 		"stone-wall", "submachine-gun", "tank", "tesla-ammo", "tesla-turret", "teslagun", "toolbelt-equipment",
 		"uranium-cannon-shell", "uranium-rounds-magazine"
 	} },
+	-- (not solar-panel-equipment: issue #898 gave it a recipe of Gregtorio, 177, for the mechanical armor)
+	-- (not programmable-speaker: issue #896 gave it back with a recipe of Gregtorio, 11, unlocked by Circuit Network)
 	{ "vanilla machines, power, logistics and modules: Gregtorio builds its GT machines instead", {
 		"accumulator", "assembling-machine-1", "assembling-machine-2", "assembling-machine-3", "beacon",
 		"big-mining-drill", "biolab", "boiler", "centrifuge", "chemical-plant", "construction-robot", "cryogenic-plant",
 		"efficiency-module", "efficiency-module-2", "efficiency-module-3", "electric-mining-drill",
 		"electromagnetic-plant", "foundry", "heat-pipe", "logistic-robot", "nuclear-reactor", "oil-refinery",
-		"productivity-module", "productivity-module-2", "productivity-module-3", "programmable-speaker", "pumpjack",
+		"productivity-module", "productivity-module-2", "productivity-module-3", "pumpjack",
 		"quality-module", "quality-module-2", "quality-module-3", "recycler", "roboport", "solar-panel", "speed-module",
 		"speed-module-2", "speed-module-3", "steam-engine", "steam-turbine", "steel-furnace"
 	} },
@@ -266,6 +268,29 @@ local REMOVED_TECHS = {
 	-- unloading bay, a part of the space platforms' cargo)
 	"stellar-discovery-solar-system-edge", "landing-pad-unloading-bay",
 }
+--- Issue #897: the soundtrack. A track names the planets it plays on, and one without planets plays only on a space
+--- platform or in the space map, so Gregtorio's worlds had no music at all and Space Age's albums were deleted with their
+--- planets. Each album moves to worlds of its mood before the planets go; Nauvis' tracks also play on Ross128b, a dry
+--- Nauvis, and its moon-like neighbour. devcheck fails for a planet without a main track. (A deleted album would be logged
+--- as FORK-REMOVED below; none is left.)
+local MUSIC = {
+	["vulcanus"] = { "gt-nether", "gt-venus" },          -- lava and heat
+	["gleba"] = { "gt-twilight" },                       -- a living, strange forest
+	["fulgora"] = { "gt-mars" },                         -- dust, dunes and ruins
+	["aquilo"] = { "gt-callisto", "gt-europa" },         -- ice
+	["space"] = { "gt-end", "gt-moon", "gt-asteroids" }, -- the platforms' album: no air, black sky
+	["nauvis"] = { "nauvis", "gt-ross128b", "gt-ross128ba" },
+}
+for name, s in pairs(data.raw["ambient-sound"] or {}) do
+	local from = s.planets or (name:find("^space%-") and not s.play_on_all_surfaces and { "space" }) or {}
+	local to, seen = {}, {}
+	for _, p in pairs(from) do
+		for _, w in pairs(MUSIC[p] or { p }) do
+			if data.raw.planet[w] and not seen[w] then to[#to + 1], seen[w] = w, true end
+		end
+	end
+	if #to > 0 then s.planets = to end
+end
 local removed = {}   -- every deleted name a reference may hold: locations, connections, technologies
 for name, t in pairs(REMOVED_LOCATIONS) do
 	if data.raw[t] and data.raw[t][name] then

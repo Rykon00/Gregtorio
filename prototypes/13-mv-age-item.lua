@@ -146,7 +146,7 @@ create_item{
 	subgroup = "subgroup-circuit-parts-assembler",
 	energy_required = 5,
 	ingredients = {
-		{ type = "item", name = "copper-wire", amount = 1 },
+		{ type = "item", name = "gt-copper-wire", amount = 1 },
 		{ type = "fluid", name = "liquid-rubber", amount = 14.4 },
 	}
 }
@@ -156,7 +156,7 @@ create_recipe{
 	subgroup = "subgroup-circuit-parts-assembler",
 	energy_required = 20,
 	ingredients = {
-		{ type = "item", name = "copper-wire", amount = 4 },
+		{ type = "item", name = "gt-copper-wire", amount = 4 },
 		{ type = "item", name = "polydimethylsiloxane", amount = 1 },
 		{ type = "fluid", name = "silicone-rubber", amount = 14.4 },
 	},
@@ -169,7 +169,7 @@ create_item{
 	category = "lv-assembling-machine-recipes",
 	energy_required = 5,
 	ingredients = {
-		{ type = "item", name = "copper-wire", amount = 16 },
+		{ type = "item", name = "gt-copper-wire", amount = 16 },
 		{ type = "fluid", name = "silicone-rubber", amount = 36 },
 	}
 }
@@ -1428,7 +1428,7 @@ create_recipe{
 	recipe_name = "medium-electric-pole",
 	subgroup = "energy-pipe-distribution",
 	ingredients = {
-		{ type = "item", name = "copper-wire", amount = 2 },
+		{ type = "item", name = "gt-copper-wire", amount = 2 },
 		{ type = "item", name = "iron-stick", amount = 4 },
 		{ type = "item", name = "steel-plate", amount = 2 },
     }
@@ -1441,7 +1441,7 @@ create_recipe{
 	recipe_name = "big-electric-pole",
 	subgroup = "energy-pipe-distribution",
 	ingredients = {
-		{ type = "item", name = "copper-wire", amount = 4 },
+		{ type = "item", name = "gt-copper-wire", amount = 4 },
 		{ type = "item", name = "iron-stick", amount = 8 },
 		{ type = "item", name = "steel-plate", amount = 5 },
 

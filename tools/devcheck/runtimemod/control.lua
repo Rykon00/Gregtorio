@@ -202,6 +202,7 @@ local function tests_running()
 	check(storage.turn and storage.turn.done, "turned machines")
 	check(storage.ebf_heat and storage.ebf_heat.done, "ebf heat")
 	check(storage.radiation and storage.radiation.done, "radiation")
+	check(storage.armor_test and storage.armor_test.done, "mechanical armor")
 	check(storage.wireless and storage.wireless.done, "wireless")
 	check(storage.player_paths and storage.player_paths.done, "player paths")
 	check(storage.battery and storage.battery.done, "battery buffers")
@@ -212,6 +213,43 @@ end
 
 --- Issue #844: a recycling recipe (prototypes/157-fork-recycling.lua) is unlocked by a hidden effect of its technology;
 --- researching that technology on a force of its own enables it, and its machine can still be set to it (not hidden)
+
+--- Issues #894 and #896: iron -> Diamond Chest by fast replace keeps the items, the chest takes a wire and sends its
+--- contents, and Diamond -> steel works back; Circuit Network enables the Programmable Speaker on a force of its own
+local function vanilla_ways_test()
+	local problems = {}
+	local function expect(ok, what) if not ok then problems[#problems + 1] = what end end
+	local s = game.surfaces[1]
+	local at = s.find_non_colliding_position("rocket-silo", { 250, 250 }, 100, 1) or { x = 250, y = 250 }
+	local function put(name, dx, more)
+		local def = { name = name, position = { at.x + dx, at.y }, force = "player", raise_built = true }
+		for k, v in pairs(more or {}) do def[k] = v end
+		return s.create_entity(def)
+	end
+	local chest = put("iron-chest", 0)
+	chest.insert{ name = "iron-plate", count = 250 }
+	for _, name in ipairs({ "diamond-chest", "steel-chest", "diamond-chest" }) do
+		local old = chest
+		chest = put(name, 0, { fast_replace = true, spill = false })
+		expect(chest and not old.valid and chest.name == name and chest.get_item_count("iron-plate") == 250,
+			"fast replace to " .. name .. ": " .. tostring(chest and chest.get_item_count("iron-plate")) .. " of 250 iron plates")
+		if not chest then break end
+	end
+	local pole = put("constant-combinator", 3)
+	local W = defines.wire_connector_id
+	local wired = chest and chest.get_wire_connector(W.circuit_red, true)
+	expect(wired and pole and wired.connect_to(pole.get_wire_connector(W.circuit_red, true)), "a red wire does not connect")
+	local cb = chest and chest.get_or_create_control_behavior()
+	expect(cb and cb.type == defines.control_behavior.type.container, "the Diamond Chest has no circuit condition")
+	local force = game.create_force("devcheck-vanilla-ways")
+	expect(force.recipes["programmable-speaker"] and not force.recipes["programmable-speaker"].enabled, "the speaker is enabled from the start")
+	force.technologies["circuit-network"].researched = true
+	expect(force.recipes["programmable-speaker"].enabled, "Circuit Network does not enable the Programmable Speaker")
+	for _, p in pairs(problems) do log("DEVCHECK-RUNTIME-FAIL vanilla ways test: " .. p) end
+	log("DEVCHECK-RUNTIME-VANILLAWAYS " .. (#problems == 0 and "ok" or "failed") .. " (Diamond Chest over iron and steel "
+		.. "with its items and back, a circuit wire on it; the Programmable Speaker with Circuit Network)")
+end
+
 local function recycling_unlock_test()
 	local problems = {}
 	local function expect(ok, what) if not ok then problems[#problems + 1] = what end end
@@ -254,6 +292,7 @@ function victory_test()
 	if #running > 0 and game.tick < VICTORY_DEADLINE then return end
 	storage.victory_checked = true
 	recycling_unlock_test()
+	vanilla_ways_test()
 	local problems = {}
 	local function expect(ok, what) if not ok then problems[#problems + 1] = what end end
 	expect(#running == 0, "tests still running at tick " .. game.tick .. ": " .. table.concat(running, ", "))
@@ -1663,6 +1702,98 @@ function wireless_test()
 		.. " J left in the account)")
 end
 
+--- Mechanical armor (issue #898, prototypes/177-fork-mechanical-armor.lua): the grids (two Sprint Boosters at most, only in
+--- the grid of IV; the cores and the ME module in both), the sun charges the core, and a walk of AT_TICKS ticks over a
+--- strip of The End's void: who has no jetpack stops, the jetpack crosses it, two Sprint Boosters are three times as fast
+--- while the core has power; the corpse keeps the armor with its grid
+local AT_TICKS, AT_VOID = 200, { 10, 25 }
+local AT_ARMOR = defines.inventory.character_armor
+local function wears(c, armor, parts)
+	c.get_inventory(AT_ARMOR).insert{ name = armor, count = 1 }
+	local grid = c.get_inventory(AT_ARMOR)[1].grid
+	for _, p in pairs(parts or {}) do grid.put{ name = p } end
+	return grid
+end
+local function grid_names(c)
+	local slot = c.valid and c.get_inventory(AT_ARMOR)
+	local names = {}
+	if slot and slot[1].valid_for_read and slot[1].grid then
+		for name, n in pairs(slot[1].grid.get_contents()) do names[#names + 1] = type(n) == "table" and n.count .. " " .. n.name or n .. " " .. name end
+	end
+	table.sort(names)
+	return table.concat(names, ", ")
+end
+function setup_armor_test(_)
+	local problems = {}
+	local function expect(ok, what) if not ok then problems[#problems + 1] = what end end
+	local s = game.create_surface("devcheck-armor")
+	s.generate_with_lab_tiles = true
+	s.request_to_generate_chunks({ 48, 0 }, 4)
+	s.force_generate_chunk_requests()
+	s.always_day = true
+	local tiles = {}
+	for x = AT_VOID[1], AT_VOID[2] - 1 do for y = -20, 40 do tiles[#tiles + 1] = { name = "gt-end-void", position = { x, y } } end end
+	s.set_tiles(tiles)
+	local t = { problems = problems, start = 0, c = {} }
+	for i, kind in ipairs({ "none", "mechanical-armor", "mechanical-armor-jetpack", "mechanical-armor-vectored-jetpack", "empty" }) do
+		t.c[kind] = s.create_entity{ name = "character", position = { 0, i * 5 - 15 }, force = "player" }
+	end
+	local g = wears(t.c["mechanical-armor"], "mechanical-armor", { "armor-core-nano", "me-wireless-module" })
+	expect(g.count() == 2, "the grid of the Mechanical Armor takes " .. grid_names(t.c["mechanical-armor"]))
+	expect(not g.put{ name = "sprint-boosters" }, "the grid of HV took Sprint Boosters")
+	g = wears(t.c["mechanical-armor-jetpack"], "mechanical-armor-jetpack", { "armor-core-nano", "solar-panel-equipment" })
+	expect(not g.put{ name = "sprint-boosters" }, "the grid of EV took Sprint Boosters")
+	t.sun = true
+	local parts = { "sprint-boosters", "sprint-boosters", "armor-core-quantum" }
+	for _, kind in ipairs({ "mechanical-armor-vectored-jetpack", "empty" }) do
+		g = wears(t.c[kind], "mechanical-armor-vectored-jetpack", parts)
+		expect(g.count("sprint-boosters") == 2 and g.count("armor-core-quantum") == 1, "the grid of IV holds " .. grid_names(t.c[kind]))
+		expect(not g.put{ name = "sprint-boosters" }, "a third pair of Sprint Boosters fits into the grid")
+		if kind ~= "empty" then g.find("armor-core-quantum").energy = 1e8 end
+	end
+	storage.armor_test = t
+	return {}
+end
+
+function armor_walk(tick)
+	local t = storage.armor_test
+	if not t or t.done then return end
+	if t.start == 0 then t.start = tick end
+	if tick - t.start < AT_TICKS then
+		for _, c in pairs(t.c) do if c.valid then c.walking_state = { walking = true, direction = defines.direction.east } end end
+		return
+	end
+	t.done = true
+	local problems, x = t.problems, {}
+	local function expect(ok, what) if not ok then problems[#problems + 1] = what end end
+	for kind, c in pairs(t.c) do x[kind] = c.valid and c.position.x or -1 end
+	local plain = prototypes.entity.character.running_speed * AT_TICKS
+	local function far(kind, factor, what)
+		expect(math.abs(x[kind] / (plain * factor) - 1) < 0.1, string.format("%s walked %.1f tiles, not %.1f", what, x[kind], plain * factor))
+	end
+	expect(x.none > AT_VOID[1] - 2 and x.none < AT_VOID[1] + 1, "without a jetpack the void stopped the character at " .. x.none)
+	expect(x["mechanical-armor"] > AT_VOID[1] - 2 and x["mechanical-armor"] < AT_VOID[1] + 1, "the armor of HV crossed the void")
+	far("mechanical-armor-jetpack", 1, "the jetpack")
+	far("mechanical-armor-vectored-jetpack", 3, "two Sprint Boosters")
+	far("empty", 1, "two Sprint Boosters without power")
+	local function part(kind, name) return t.c[kind].get_inventory(AT_ARMOR)[1].grid.find(name) end
+	local charged = part("mechanical-armor-jetpack", "armor-core-nano").energy
+	expect(charged > 0, "the solar panel does not charge the core")
+	local used = 1e8 - part("mechanical-armor-vectored-jetpack", "armor-core-quantum").energy
+	expect(used > 0 and used < 40000 * (AT_TICKS / 60) * 1.5, "two Sprint Boosters used " .. used .. " J")
+	--- death: the corpse has the armor with its grid
+	local dead = t.c["mechanical-armor-vectored-jetpack"]
+	local had, s, pos = grid_names(dead), dead.surface, dead.position
+	dead.die()
+	local corpse = s.find_entities_filtered{ type = "character-corpse", position = pos, radius = 2 }[1]
+	local kept = corpse and corpse.get_inventory(defines.inventory.character_corpse).find_item_stack("mechanical-armor-vectored-jetpack")
+	expect(kept and kept.grid and kept.grid.count() == 3, "the corpse does not have the armor with " .. had)
+	for _, p in pairs(problems) do log("DEVCHECK-RUNTIME-FAIL mechanical armor test: " .. p) end
+	log("DEVCHECK-RUNTIME-ARMOR " .. (#problems == 0 and "ok" or "failed") .. string.format(" (in %d ticks: jetpack %.1f tiles over the "
+		.. "void, two Sprint Boosters %.1f, without power %.1f; %.1f kJ charged; the corpse keeps %s)", AT_TICKS,
+		x["mechanical-armor-jetpack"], x["mechanical-armor-vectored-jetpack"], x.empty, charged / 1000, had))
+end
+
 --- Radiation (issue #621, scripts/fork-radiation.lua): with the setting off nothing is radioactive; with it on a
 --- character with a stack of the most radioactive item takes level x (stack / 64) damage a check, and none in a
 --- Hazmat Suit
@@ -1710,9 +1841,18 @@ function radiation_test()
 	hp = c.health
 	dose = remote.call("fork-radiation", "check", c)
 	if dose ~= 0 or c.health < hp then problems[#problems + 1] = "the Hazmat Suit does not protect (" .. dose .. " damage)" end
+	--- issue #898: the Mechanical Armor protects with the Hazmat Augment in its grid, not without
+	local worn = c.get_inventory(defines.inventory.character_armor)
+	worn.clear()
+	worn.insert{ name = "mechanical-armor", count = 1 }
+	c.health = c.max_health
+	if remote.call("fork-radiation", "check", c) ~= want then problems[#problems + 1] = "the Mechanical Armor protects without the Hazmat Augment" end
+	worn[1].grid.put{ name = "hazmat-augment" }
+	dose = remote.call("fork-radiation", "check", c)
+	if dose ~= 0 then problems[#problems + 1] = "the Hazmat Augment does not protect (" .. dose .. " damage)" end
 	for _, p in pairs(problems) do log("DEVCHECK-RUNTIME-FAIL radiation test: " .. p) end
 	log("DEVCHECK-RUNTIME-RADIATION " .. (#problems == 0 and "ok" or "failed") .. " (" .. st.stack .. " " .. st.item
-		.. ": " .. want .. " damage a check, none in the Hazmat Suit)")
+		.. ": " .. want .. " damage a check, none in the Hazmat Suit or with the Hazmat Augment)")
 end
 
 --- Blast furnace heat (issue #620, scripts/fork-ebf-heat.lua): a blast furnace with the coil it is built with and a
@@ -2544,6 +2684,10 @@ function setup_portal_test(s)
 		local portal = s.create_entity{ name = "nether-portal", position = { PT_X, PT_Y }, force = "player", raise_built = true }
 		local c = s.create_entity{ name = "character", position = { PT_X, PT_Y + 3 }, force = "player" }
 		c.insert{ name = "iron-plate", count = 7 }
+		--- issue #898: the armor and the equipment in its grid come along
+		local worn = c.get_inventory(defines.inventory.character_armor)
+		worn.insert{ name = "mechanical-armor-jetpack", count = 1 }
+		worn[1].grid.put{ name = "armor-core-nano" }
 		local out = remote.call("fork-portals", "travel", c, portal)
 		local problems = {}
 		local function expect(ok2, what) if not ok2 then problems[#problems + 1] = what end end
@@ -2623,6 +2767,9 @@ function setup_portal_test(s)
 		expect(eback == ep, "the way back from The End leads to " .. tostring(eback and eback.position.x) .. ","
 			.. tostring(eback and eback.position.y) .. ", not to the first portal")
 		expect(c.valid and c.surface.name == "nauvis", "the character did not come back from The End")
+		worn = c.get_inventory(defines.inventory.character_armor)
+		expect(worn[1].valid_for_read and worn[1].grid and worn[1].grid.count("armor-core-nano") == 1,
+			"the armor or its grid did not come back through three portals")
 		pt.problems = problems
 	end)
 	if not ok then fails[#fails + 1] = "portal test: " .. tostring(err) end
@@ -4659,6 +4806,7 @@ end
 
 script.on_event(defines.events.on_tick, function(event)
 	fuel_window_tick()
+	armor_walk(event.tick)
 	chain_tick(event.tick)
 	lsc_tick(event.tick)
 	cooled_load_tick(event.tick)
@@ -4795,6 +4943,7 @@ script.on_init(function()
 	for _, f in pairs(setup_turn_test(s)) do fails[#fails + 1] = f end
 	for _, f in pairs(setup_ebf_heat_test(s)) do fails[#fails + 1] = f end
 	for _, f in pairs(setup_radiation_test(s)) do fails[#fails + 1] = f end
+	for _, f in pairs(setup_armor_test(s)) do fails[#fails + 1] = f end
 	for _, f in pairs(setup_wireless_test(s)) do fails[#fails + 1] = f end
 	for _, f in pairs(setup_player_test(s)) do fails[#fails + 1] = f end
 	for _, f in pairs(setup_battery_test(s)) do fails[#fails + 1] = f end

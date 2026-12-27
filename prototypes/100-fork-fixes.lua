@@ -219,6 +219,40 @@ end
 
 FORK_TRIGGER_ONLY_ITEMS = {}
 
+--------------------------------------------------------------------------------
+--- THE DIAMOND CHEST AS A VANILLA CHEST (issue #894): upstream's prototype (14) has a picture and its slots and nothing
+--- else, so it could not be placed over a smaller chest or take a circuit wire. It takes every field it lacks from the
+--- steel chest: the fast replace group, the circuit connector, sounds, resistances, explosion, reflection. Its name,
+--- picture, 64 slots and 400 health stay, and a placed one needs no migration.
+--- devcheck fails for a chest that players build without a fast replace group or a circuit connection unless it is in
+--- FORK_CONTAINERS_PLAIN with its reason.
+--------------------------------------------------------------------------------
+do
+	local chest = data.raw.container["diamond-chest"]
+	for key, value in pairs(data.raw.container["steel-chest"]) do
+		if chest[key] == nil then chest[key] = table.deepcopy(value) end
+	end
+end
+FORK_CONTAINERS_PLAIN = {
+	["me-chest"] = "ME Network's block: it is wired by ME cable, not replaced by a chest",
+	["me-network-interface"] = "ME Network's block: it is replaced by no chest (its slots belong to the network)",
+}
+
+--------------------------------------------------------------------------------
+--- THE WIRE SHORTCUTS (issue #895): Factorio unlocks "Make copper wire" with Electronics, a technology Gregtorio disables,
+--- so a fresh profile never got the button. Circuit Network, which unlocks the red and green wire, gives it too.
+--- devcheck fails for a shortcut whose technology is missing or disabled unless it is in FORK_SHORTCUTS_LOCKED.
+--------------------------------------------------------------------------------
+if data.raw.shortcut["give-copper-wire"] then
+	data.raw.shortcut["give-copper-wire"].technology_to_unlock = "circuit-network"
+end
+FORK_SHORTCUTS_LOCKED = {
+	["give-artillery-targeting-remote"] = "Gregtorio has no artillery",
+	["give-discharge-defense-remote"] = "Gregtorio has no military equipment",
+	["give-spidertron-remote"] = "Gregtorio has no spidertron",
+	["toggle-personal-roboport"] = "Gregtorio has no personal roboport",
+}
+
 
 
 --------------------------------------------------------------------------------

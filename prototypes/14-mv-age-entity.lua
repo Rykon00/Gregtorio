@@ -738,7 +738,7 @@ create_item{
 	subgroup = "mv-age-production-machine",
 	ingredients = {
 		{type = "item", name = "steel-rod", amount = 2},
-		{type = "item", name = "copper-wire", amount = 8},
+		{type = "item", name = "gt-copper-wire", amount = 8},
 		{type = "item", name = "copper-cable", amount = 2},
 		{type = "item", name = "mv-machine-hull", amount = 1},
 	},
