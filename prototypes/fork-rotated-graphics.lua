@@ -186,7 +186,9 @@ for _, machine_type in pairs({ "assembling-machine", "furnace" }) do
 			local a, b = box[1] or box.left_top, box[2] or box.right_bottom
 			local w, h = (b[1] or b.x) - (a[1] or a.x), (b[2] or b.y) - (a[2] or a.y)
 			if math.abs(w - h) < 0.05 then
-				local v = { always_draw = true, render_layer = "object" }
+				--- (secondary_draw_order: over the pipe stubs of the fluid boxes, whose default is 1; facing south the stub hid
+				--- the whole marker, east and west half of it)
+				local v = { always_draw = true, render_layer = "object", secondary_draw_order = 100 }
 				for direction in pairs(MARKER_FRAME) do v[direction .. "_animation"] = marker(direction, w) end
 				gs.working_visualisations = gs.working_visualisations or {}
 				table.insert(gs.working_visualisations, v)

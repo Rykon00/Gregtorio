@@ -7,6 +7,7 @@ Version: 0.6.1
     - The Large Bronze Boiler and the Large Steel Boiler turn their picture with their box and pipe connections (issue #890, reported by Tumorzerreblar): facing east or west they drew their upright picture over a lying box.
     - The Small Coal Boiler, the Large Coal Boiler, the LV, MV and HV Advanced Boiler and the Large Titanium Boiler show the front marker of the other square machines, an arrow on the side where the steam comes out (issue #890).
     - The LV, MV and HV Advanced Boiler show their fire only while they burn, like the Large Coal Boiler; they drew it all the time (issue #890).
+    - The front marker of the square machines is drawn over their pipe connections: facing south the pipe hid it, facing east and west half of it (issue #890).
 ---------------------------------------------------------------------------------------------------
 Version: 0.6.0
 Date: 2026-12-23
