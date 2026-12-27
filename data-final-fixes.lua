@@ -117,10 +117,11 @@ local VANILLA_RECIPES_UNUSED = {
 		"flamethrower", "flamethrower-ammo", "flamethrower-turret", "gate", "grenade", "gun-turret", "heavy-armor",
 		"land-mine", "laser-turret", "personal-laser-defense-equipment", "piercing-rounds-magazine",
 		"piercing-shotgun-shell", "poison-capsule", "railgun", "railgun-ammo", "railgun-turret", "rocket",
-		"rocket-launcher", "rocket-turret", "shotgun", "shotgun-shell", "slowdown-capsule", "solar-panel-equipment",
+		"rocket-launcher", "rocket-turret", "shotgun", "shotgun-shell", "slowdown-capsule",
 		"stone-wall", "submachine-gun", "tank", "tesla-ammo", "tesla-turret", "teslagun", "toolbelt-equipment",
 		"uranium-cannon-shell", "uranium-rounds-magazine"
 	} },
+	-- (not solar-panel-equipment: issue #898 gave it a recipe of Gregtorio, 177, for the mechanical armor)
 	-- (not programmable-speaker: issue #896 gave it back with a recipe of Gregtorio, 11, unlocked by Circuit Network)
 	{ "vanilla machines, power, logistics and modules: Gregtorio builds its GT machines instead", {
 		"accumulator", "assembling-machine-1", "assembling-machine-2", "assembling-machine-3", "beacon",

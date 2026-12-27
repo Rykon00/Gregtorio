@@ -19,7 +19,10 @@ end
 --- a character with every slot full, armour, a gun and ammunition
 local function traveller(surface, position)
 	local c = surface.create_entity{ name = "character", position = position, force = "player" }
-	c.insert{ name = "modular-armor", count = 1 }
+	--- (issue #898: the flying armor with its equipment)
+	c.insert{ name = "mechanical-armor-vectored-jetpack", count = 1 }
+	local grid = c.get_inventory(defines.inventory.character_armor)[1].grid
+	for _, e in ipairs({ "sprint-boosters", "sprint-boosters", "armor-core-quantum" }) do grid.put{ name = e } end
 	c.insert{ name = "submachine-gun", count = 1 }
 	c.insert{ name = "firearm-magazine", count = 20 }
 	local inv = c.get_inventory(defines.inventory.character_main)
@@ -31,6 +34,8 @@ local function carried(c)
 	for _, id in pairs({ "character_main", "character_armor", "character_guns", "character_ammo" }) do
 		for _, i in pairs(c.get_inventory(defines.inventory[id]).get_contents()) do out[#out + 1] = i.count .. " " .. i.name end
 	end
+	local worn = c.get_inventory(defines.inventory.character_armor)[1]
+	out[#out + 1] = (worn.valid_for_read and worn.grid and worn.grid.count() or "no") .. " parts in the armor"
 	return table.concat(out, ", ")
 end
 --- on foot on a surface

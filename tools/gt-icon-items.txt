@@ -5806,3 +5806,12 @@ tiny-pile-of-pentacadmium-magnesium-hexaoxid-dust
 tiny-pile-of-tantalum-hafnium-carbide-dust
 tiny-pile-of-titaniumonabarium-decacoppereikosaoxid-dust
 tiny-pile-of-uranium-triplatinid-dust
+mechanical-armor
+mechanical-armor-jetpack
+mechanical-armor-vectored-jetpack
+armor-core-nano
+armor-core-quantum
+sprint-boosters
+hazmat-augment
+basic-armor-chip
+advanced-armor-chip

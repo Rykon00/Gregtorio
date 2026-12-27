@@ -767,6 +767,28 @@ def check_vanilla_ways(sec):
             f"({len(allow.get('shortcut', {}))} off on purpose), {len(planets)} planets with music"), out
 
 
+def check_armors(m, sec):
+    """Issue #898: every equipment item that a recipe makes (enabled or unlocked by a researchable technology, not hidden)
+    fits into the grid of an armor that a recipe makes (size and category), and such an armor with a grid or flight has the
+    character's pictures (walking; in the air when it flies) and a corpse picture. Returns (info line, problems)."""
+    made = {x for r in m.unlocked if not m.R[r]["hidden"] for x in m.R[r]["res"]}
+    armors = {r[0]: (r + [""] * 6)[1:6] for r in sec.get("ARMORS", []) if r[0] in made}
+    equipment = {r[0]: r[1:4] for r in sec.get("EQUIPMENT", []) if r[0] in made}
+    problems = []
+    for name, (w, h, cats) in sorted(equipment.items()):
+        if not any(int(w) <= int(gw) and int(h) <= int(gh) and set(cats.split(",")) & set(gc.split(","))
+                   for gw, gh, gc, _, _ in armors.values()):
+            problems.append(f"{name}: no armor that can be made has a grid for it ({w} x {h}, {cats})")
+    for name, (gw, _, _, flies, pics) in sorted(armors.items()):
+        need = {"walk", "corpse"} if gw != "0" else set()
+        need |= {"walk", "fly", "corpse"} if flies == "true" else set()
+        if need - set(pics.split(",")):
+            problems.append(f"{name}: an armor without pictures of the character: {', '.join(sorted(need - set(pics.split(','))))}")
+    grids = [n for n, a in armors.items() if a[0] != "0"]
+    return (f"{len(armors)} armors can be made, {len(grids)} with a grid, {sum(a[3] == 'true' for a in armors.values())} fly; "
+            f"{len(equipment)} pieces of equipment"), problems
+
+
 def check_trigger_items(m, sec):
     """Issue #547: an item that a technology's craft-item trigger asks for and that has no use besides it fails: no recipe
     (enabled or unlocked by a researchable technology, not hidden, not a recycling recipe) takes it, no technology's
@@ -3484,6 +3506,9 @@ def check(a):
     ways_info, vanilla_ways = check_vanilla_ways(sec)
     print(f"\nchests, cursor items, shortcuts and music (issues #894, #895, #897): {ways_info}")
     report("vanilla ways Gregtorio breaks (prototypes/100-fork-fixes.lua, data-final-fixes.lua)", vanilla_ways)
+    armor_info, armors = check_armors(m, sec)
+    print(f"\narmors and equipment (issue #898): {armor_info}")
+    report("equipment without an armor for it, armors without pictures (prototypes/177-fork-mechanical-armor.lua)", armors)
     oc_info, overclock = check_overclocking(sec)
     print(f"\nGT overclocking (issue #616): {oc_info}")
     report("machines whose power does not follow the GT overclocking setting (prototypes/fork-gt-overclocking.lua)", overclock)
@@ -3709,7 +3734,7 @@ def check(a):
               or new_drafts or fluid_problems or locked or one_pack or fluid_steps or table_only or me_recipes or me_tab
               or extractor_split or ore_mixes or ore_chain or ore_baths or ore_o34 or ore_hammer
               or circuit_icons or pgm_dusts or qft_focus or recycling or quiet or unused_parts or blocks or names or gaps or tree or vanilla or lenses or cut_dry or families or mine_twins
-              or unplaceable or pipe_inside or rot_bad or not_mirrored or turned_bad or tool_chain or stale_unlocks or removed_keys or trigger_only or vanilla_ways or spoiling or classic_veins or early
+              or unplaceable or pipe_inside or rot_bad or not_mirrored or turned_bad or tool_chain or stale_unlocks or removed_keys or trigger_only or vanilla_ways or armors or spoiling or classic_veins or early
               or furnace or research_counts or nyi_icons or gtnh_icons or overclock or ivm or maint or ebf_heat or radiation
               or steam or steam_first or nugget or steam_rates or boiler_output or vein_doc or renames or gtnh_numbers or parts_recycling or part_routes or part_crafting or chemistry or metallurgy
               or tick_clashes or png_trns)
@@ -3846,7 +3871,7 @@ def runtime(a):
     print(f"benchmark: {ran.group(0) if ran else 'did not run'}")
     # the ME network's runtime tests are in me-network since issue #83 (its tools/devcheck)
     tests = (("MOLD", "mold test"), ("LENS", "lens test"), ("MOLDCLONE", "cloned mold machine test"), ("POWER", "power test"), ("FUEL", "fuel check test"), ("COOLED", "cooled fluid test"),
-             ("TIERS", "turbine tier test"), ("RECIPES", "recipe test"), ("CRUSH", "raw ore crushing test"), ("OREFURNACE", "ore furnace line test"), ("STEAM", "steam turbine test"), ("CHAIN", "nuclear chain test"), ("LFTR", "LFTR test"), ("DYSON", "Dyson Swarm test"), ("LSC", "supercapacitor test"), ("LSUP", "supercapacitor upgrade test"), ("ELEVATOR", "space elevator test"), ("MELT", "melt and cast test"), ("OFFER", "offered recipes test"), ("EMINE", "electric mine test"), ("SOLAR", "solar boiler test"), ("COALBOILER", "coal boiler test"),("TORCH", "torch test"), ("MAINT", "maintenance test"), ("WATERPUMP", "steam water pump test"), ("MACHINEFAMILY", "machine family test"), ("RIG", "drilling rig output test"), ("TURN", "turned machine test"), ("EBFHEAT", "blast furnace heat test"), ("RADIATION", "radiation test"), ("WIRELESS", "wireless energy test"), ("PLAYER", "player path test"), ("BATTERY", "battery buffer test"), ("GENCIRCUIT", "generator circuit test"), ("GENCIRCUIT2", "generator circuit test 2"), ("VEINS", "map vein test"), ("CLASSIC", "classic vein test"), ("DRILLS", "mining drill test"), ("PORTAL", "portal test"), ("ENDER", "ender storage test"), ("RECYCLEUNLOCK", "recycling unlock test"), ("VANILLAWAYS", "Diamond Chest and speaker test"), ("VICTORY", "victory test"),
+             ("TIERS", "turbine tier test"), ("RECIPES", "recipe test"), ("CRUSH", "raw ore crushing test"), ("OREFURNACE", "ore furnace line test"), ("STEAM", "steam turbine test"), ("CHAIN", "nuclear chain test"), ("LFTR", "LFTR test"), ("DYSON", "Dyson Swarm test"), ("LSC", "supercapacitor test"), ("LSUP", "supercapacitor upgrade test"), ("ELEVATOR", "space elevator test"), ("MELT", "melt and cast test"), ("OFFER", "offered recipes test"), ("EMINE", "electric mine test"), ("SOLAR", "solar boiler test"), ("COALBOILER", "coal boiler test"),("TORCH", "torch test"), ("MAINT", "maintenance test"), ("WATERPUMP", "steam water pump test"), ("MACHINEFAMILY", "machine family test"), ("RIG", "drilling rig output test"), ("TURN", "turned machine test"), ("EBFHEAT", "blast furnace heat test"), ("RADIATION", "radiation test"), ("ARMOR", "mechanical armor test"), ("WIRELESS", "wireless energy test"), ("PLAYER", "player path test"), ("BATTERY", "battery buffer test"), ("GENCIRCUIT", "generator circuit test"), ("GENCIRCUIT2", "generator circuit test 2"), ("VEINS", "map vein test"), ("CLASSIC", "classic vein test"), ("DRILLS", "mining drill test"), ("PORTAL", "portal test"), ("ENDER", "ender storage test"), ("RECYCLEUNLOCK", "recycling unlock test"), ("VANILLAWAYS", "Diamond Chest and speaker test"), ("VICTORY", "victory test"),
              ("POSTVICTORY", "post-victory test"))
     for key, label in tests:
         m = re.search(rf"DEVCHECK-RUNTIME-{key} (.*)", log)

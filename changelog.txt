@@ -1,6 +1,9 @@
 ---------------------------------------------------------------------------------------------------
 Version: 0.6.1
   Features:
+    - GT New Horizons' mechanical armor (issue #898, asked for by Sunken), at GTNH's tiers and with its recipes. HV: the Mechanical Armor, an armor with an equipment grid, with the Armor Core (Nano) and portable solar panels for power. EV: the same with a Jetpack; you fly over buildings, cliffs, water and the void of The End and the Asteroid Belt. IV: the Vectored Jetpack with a larger grid for the Armor Core (Quantum) and up to two Sprint Boosters, each +100 % walking and flying speed. The shortcut for the movement bonus switches them off.
+    - The ME Wireless Terminal Module can be made (issue #898): ME Wireless unlocks it, it goes into the grid of the Mechanical Armor.
+    - With the radiation setting on, the Hazmat Augment protects the wearer of a Mechanical Armor from radioactive items (issue #898).
     - The Programmable Speaker is back (issue #896, asked for by Totue and Sunken): Circuit Network unlocks it, in saves that have the technology too. It is made of 3 iron plates, 4 iron sticks, 8 fine copper wires and 4 electronic circuits, next to the Power Switch and the Display Panel.
     - Every world has music (issue #897, found through a question of Sunken): Vulcanus' tracks play in the Nether and on Venus, Gleba's in the Twilight Forest, Fulgora's on Mars, Aquilo's on Callisto and Europa, the space tracks in The End, on the Moon and in the Asteroid Belt, Nauvis' tracks also on Ross128b and Ross128ba. There was none outside Nauvis.
     - Wind blows on Mars, Venus and Ross128b (issue #897). The worlds without air stay silent.
