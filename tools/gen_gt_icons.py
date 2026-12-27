@@ -1011,6 +1011,23 @@ def icon_table(c):
         T[name] = lambda i=i: c.wrap(f"{M3}{i}")
     T["quark-creation-catalyst"] = lambda: c.gt(f"{M3}241")
 
+    # the mechanical armor (issue #898): GT's chestplate as its item renderer draws it (skeleton, frame in the frame's
+    # colour, core in the core's), with the Jetpack augment; the chips, cores and augments
+    MECH = "gt:gregtech/textures/items/mech_armor/chestplate/chestplate_"
+    IT = "gt:gregtech/textures/items/"
+    def chestplate(frame, core, *augments):
+        return fit(over(c.t.load(f"{MECH}skeleton"), tint(c.t.load(f"{MECH}frame"), frame),
+                        tint(c.t.load(f"{MECH}core"), core), *[c.t.load(f"{MECH}augment_{x}") for x in augments]))
+    T["mechanical-armor"] = lambda: chestplate((103, 90, 104), (220, 40, 60))
+    T["mechanical-armor-jetpack"] = lambda: chestplate((103, 90, 104), (220, 40, 60), "jetpack")
+    T["mechanical-armor-vectored-jetpack"] = lambda: chestplate((182, 35, 40), (60, 200, 50), "jetpack")
+    T["armor-core-nano"] = lambda: c.gt(f"{IT}gt.armorcore1")
+    T["armor-core-quantum"] = lambda: c.gt(f"{IT}gt.armorcore2")
+    T["sprint-boosters"] = lambda: c.gt(f"{IT}gt.augmentspeedboost")
+    T["hazmat-augment"] = lambda: c.gt(f"{IT}gt.augmenthazmat")
+    T["basic-armor-chip"] = lambda: c.gt(f"{M3}256")
+    T["advanced-armor-chip"] = lambda: c.gt(f"{M3}257")
+
     # energy storage and nuclear
     T["energy-module"] = lambda: c.gt(f"{M1}736")
     T["lapotronic-energy-orb-cluster"] = lambda: c.gt(f"{M1}599")

@@ -41,6 +41,7 @@ local NET = "gregtorio-me-network"
 --- issue #552: the migration files of the old save's version (devcheck writes them into old-version.lua): Factorio runs a
 --- migration once per save and marks every one of a new map's version as done, so a check of a migration the old version
 --- has already is skipped
+local WIRE = require("wire")                     -- issue #895: copper-wire -> gt-copper-wire
 local ok_old, OLD = pcall(require, "old-version")
 local OLD_MIGRATIONS = ok_old and OLD.migrations or {}
 --- issue #563: the ore mode of the load (the startup setting of the new version; an old version has none: map veins or,
@@ -790,6 +791,7 @@ local function setup_patterns(place)
 			members[#members + 1] = storage.fluid_old.e2
 		end
 		remote.call(NET, "connect", members, 16)
+		WIRE.setup_network(drive, place)
 	else
 		drive = place("me-drive-16k", 8.5, Y + 12.5)
 		drive.insert{ name = "iron-plate", count = 50 }
@@ -2435,6 +2437,7 @@ script.on_init(function()
 	setup_turbine()
 	setup_techs()
 	setup_removed()
+	WIRE.setup()
 	setup_planets()
 	setup_mapgen()
 	storage.items = "skipped"
@@ -2602,6 +2605,7 @@ script.on_nth_tick(30, function(event)
 	check_patterns()
 	check_items()
 	check_me_lenses()
+	WIRE.check()
 	check_gone_parts()
 	check_gone_forms()
 	if storage.state ~= "ready" then

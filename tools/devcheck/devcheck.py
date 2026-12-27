@@ -732,6 +732,64 @@ def check_table_only(m, sec):
     return f"{only_items} reachable items with only crafting table or hand recipes, {len(allow)} recipes in the allow-list", problems + stale
 
 
+def check_vanilla_ways(sec):
+    """Issues #894, #895, #897: things of Factorio that Gregtorio broke without an error. A chest that players place has a
+    fast replace group and a circuit connection; an item of the cursor (flag spawnable or only-in-cursor: the wire tools,
+    planners and remotes) keeps its type and flags, so no prototype of ours replaces it; the technology a shortcut needs
+    exists and can be researched; every planet has a main track of the soundtrack. Chests and shortcuts that differ on
+    purpose are in FORK_CONTAINERS_PLAIN and FORK_SHORTCUTS_LOCKED (prototypes/100-fork-fixes.lua) with their reason, an
+    entry that is no such case fails. Returns (info line, problems)."""
+    allow = {}
+    for rule, name, why in ((r + [""] * 3)[:3] for r in sec.get("VANILLAWAYSOK", [])):
+        allow.setdefault(rule, {})[name] = why
+    bad, out = {"container": {}, "shortcut": {}}, []
+    chests = [(r + [""] * 3)[:3] for r in sec.get("CONTAINERS", [])]
+    for name, group, wire in chests:
+        lacks = ([] if group else ["fast_replaceable_group"]) + ([] if float(wire or 0) > 0 else ["circuit_wire_max_distance"])
+        if lacks:
+            bad["container"][name] = f"a chest without {' and '.join(lacks)}"
+    shortcuts = [(r + [""] * 3)[:3] for r in sec.get("SHORTCUTS", [])]
+    for name, tech, state in shortcuts:
+        if state != "ok":
+            bad["shortcut"][name] = f"a shortcut that needs the technology {tech} ({state})"
+    lists = {"container": "FORK_CONTAINERS_PLAIN", "shortcut": "FORK_SHORTCUTS_LOCKED"}
+    for rule, found in bad.items():
+        ok = allow.get(rule, {})
+        out += [f"{n}: {what} (fix it, or add it to {lists[rule]} with its reason)" for n, what in sorted(found.items())
+                if n not in ok]
+        out += [f"{lists[rule]}: {n} has no reason" for n, why in sorted(ok.items()) if not why]
+        out += [f"{lists[rule]}: {n} is no such case (remove the entry)" for n in sorted(ok) if n not in found]
+    cursor = [(r + [""] * 5)[:5] for r in sec.get("CURSORITEMS", [])]
+    out += [f"{n}: an item of the cursor ({t}; {f}) is now {t2 or 'gone'}{'; ' + (f2 or 'no flags') if t2 else ''}: a "
+            "prototype replaced it, give ours another name" for n, t, f, t2, f2 in cursor if (t, f) != (t2, f2)]
+    planets = sec.get("PLANETS", [])
+    out += [f"{r[0]}: a planet without a main track (MUSIC in data-final-fixes.lua)" for r in planets if r[1] == "0"]
+    return (f"{len(chests)} chests, {len(cursor)} items of the cursor, {len(shortcuts)} shortcuts with a technology "
+            f"({len(allow.get('shortcut', {}))} off on purpose), {len(planets)} planets with music"), out
+
+
+def check_armors(m, sec):
+    """Issue #898: every equipment item that a recipe makes (enabled or unlocked by a researchable technology, not hidden)
+    fits into the grid of an armor that a recipe makes (size and category), and such an armor with a grid or flight has the
+    character's pictures (walking; in the air when it flies) and a corpse picture. Returns (info line, problems)."""
+    made = {x for r in m.unlocked if not m.R[r]["hidden"] for x in m.R[r]["res"]}
+    armors = {r[0]: (r + [""] * 6)[1:6] for r in sec.get("ARMORS", []) if r[0] in made}
+    equipment = {r[0]: r[1:4] for r in sec.get("EQUIPMENT", []) if r[0] in made}
+    problems = []
+    for name, (w, h, cats) in sorted(equipment.items()):
+        if not any(int(w) <= int(gw) and int(h) <= int(gh) and set(cats.split(",")) & set(gc.split(","))
+                   for gw, gh, gc, _, _ in armors.values()):
+            problems.append(f"{name}: no armor that can be made has a grid for it ({w} x {h}, {cats})")
+    for name, (gw, _, _, flies, pics) in sorted(armors.items()):
+        need = {"walk", "corpse"} if gw != "0" else set()
+        need |= {"walk", "fly", "corpse"} if flies == "true" else set()
+        if need - set(pics.split(",")):
+            problems.append(f"{name}: an armor without pictures of the character: {', '.join(sorted(need - set(pics.split(','))))}")
+    grids = [n for n, a in armors.items() if a[0] != "0"]
+    return (f"{len(armors)} armors can be made, {len(grids)} with a grid, {sum(a[3] == 'true' for a in armors.values())} fly; "
+            f"{len(equipment)} pieces of equipment"), problems
+
+
 def check_trigger_items(m, sec):
     """Issue #547: an item that a technology's craft-item trigger asks for and that has no use besides it fails: no recipe
     (enabled or unlocked by a researchable technology, not hidden, not a recycling recipe) takes it, no technology's
@@ -1486,7 +1544,7 @@ def check_gtnh_recycling(sec, write=False):
         return info, [f"{path.name} is not what `devcheck.py check --gtnh-recycling` writes (run it)"]
     # (a recipe of an item that data-final-fixes.lua deletes, a vanilla or Space Age item, goes with it)
     recipes = {r[1] for r in sec.get("DUMP", []) if r[0] == "R"}
-    gone = [e for e in entries if f"recycling-{e['kind']}-{e['item']}" not in recipes]
+    gone = [e for e in entries if f"recycling-{e['kind']}-{gtnh_map.PART_OF.get(e['item'], e['item'])}" not in recipes]
     return info + f"; the table is up to date ({len(gone)} deleted with their item)", []
 
 
@@ -2020,6 +2078,8 @@ def check_recycling(m, sec):
     recipe recycling-<machine>-<item> takes the one item (and oxygen in the arc furnace, the mold in the alloy smelter,
     issue #686) and gives dusts, ingots, nuggets, a melt or the platinum line's powders; every entry of FORK_RECYCLING_BLACKLIST names an item and says why. Returns
     (info line, problems)."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    import gtnh_map
     out, kinds = [], {"macerator": 0, "arc-furnace": 0, "fluid-extractor": 0, "alloy-smelter": 0, "furnace": 0}
     for name, r in sorted(m.R.items()):
         if not name.startswith("recycling-"):
@@ -2030,6 +2090,7 @@ def check_recycling(m, sec):
             continue
         kinds[kind] += 1
         item = name[len(f"recycling-{kind}-"):]
+        item = gtnh_map.PART_NAME.get(item, item)   # (issue #895: gt-copper-wire's recipe is recycling-<machine>-copper-wire)
         extra = [i for i in r["ing"] if i != item and not (kind == "arc-furnace" and i == "oxygen")
                  and not (kind == "alloy-smelter" and i == "mold")]
         if item not in r["ing"] or extra:
@@ -3469,6 +3530,12 @@ def check(a):
     trigger_info, trigger_only = check_trigger_items(m, sec)
     print(f"\nitems of craft triggers (issue #547): {trigger_info}")
     report("items whose only use is a technology's craft trigger (prototypes/100-fork-fixes.lua)", trigger_only)
+    ways_info, vanilla_ways = check_vanilla_ways(sec)
+    print(f"\nchests, cursor items, shortcuts and music (issues #894, #895, #897): {ways_info}")
+    report("vanilla ways Gregtorio breaks (prototypes/100-fork-fixes.lua, data-final-fixes.lua)", vanilla_ways)
+    armor_info, armors = check_armors(m, sec)
+    print(f"\narmors and equipment (issue #898): {armor_info}")
+    report("equipment without an armor for it, armors without pictures (prototypes/177-fork-mechanical-armor.lua)", armors)
     oc_info, overclock = check_overclocking(sec)
     print(f"\nGT overclocking (issue #616): {oc_info}")
     report("machines whose power does not follow the GT overclocking setting (prototypes/fork-gt-overclocking.lua)", overclock)
@@ -3697,7 +3764,7 @@ def check(a):
               or new_drafts or fluid_problems or locked or one_pack or fluid_steps or table_only or me_recipes or me_tab
               or extractor_split or ore_mixes or ore_chain or ore_baths or ore_o34 or ore_hammer
               or circuit_icons or pgm_dusts or qft_focus or recycling or quiet or unused_parts or blocks or names or gaps or tree or vanilla or lenses or cut_dry or families or mine_twins
-              or unplaceable or pipe_inside or rot_bad or not_mirrored or turned_bad or tool_chain or stale_unlocks or removed_keys or trigger_only or spoiling or classic_veins or early
+              or unplaceable or pipe_inside or rot_bad or not_mirrored or turned_bad or tool_chain or stale_unlocks or removed_keys or trigger_only or vanilla_ways or armors or spoiling or classic_veins or early
               or furnace or research_counts or nyi_icons or gtnh_icons or overclock or ivm or maint or ebf_heat or radiation
               or steam or steam_first or nugget or steam_rates or boiler_output or vein_doc or ore_worlds or renames or gtnh_numbers or parts_recycling or part_routes or part_crafting or chemistry or metallurgy
               or tick_clashes or png_trns)
@@ -3834,7 +3901,7 @@ def runtime(a):
     print(f"benchmark: {ran.group(0) if ran else 'did not run'}")
     # the ME network's runtime tests are in me-network since issue #83 (its tools/devcheck)
     tests = (("MOLD", "mold test"), ("LENS", "lens test"), ("MOLDCLONE", "cloned mold machine test"), ("POWER", "power test"), ("FUEL", "fuel check test"), ("COOLED", "cooled fluid test"),
-             ("TIERS", "turbine tier test"), ("RECIPES", "recipe test"), ("CRUSH", "raw ore crushing test"), ("OREFURNACE", "ore furnace line test"), ("STEAM", "steam turbine test"), ("CHAIN", "nuclear chain test"), ("LFTR", "LFTR test"), ("DYSON", "Dyson Swarm test"), ("LSC", "supercapacitor test"), ("LSUP", "supercapacitor upgrade test"), ("ELEVATOR", "space elevator test"), ("MELT", "melt and cast test"), ("OFFER", "offered recipes test"), ("EMINE", "electric mine test"), ("SOLAR", "solar boiler test"), ("COALBOILER", "coal boiler test"),("TORCH", "torch test"), ("MAINT", "maintenance test"), ("WATERPUMP", "steam water pump test"), ("MACHINEFAMILY", "machine family test"), ("RIG", "drilling rig output test"), ("TURN", "turned machine test"), ("EBFHEAT", "blast furnace heat test"), ("RADIATION", "radiation test"), ("WIRELESS", "wireless energy test"), ("PLAYER", "player path test"), ("BATTERY", "battery buffer test"), ("GENCIRCUIT", "generator circuit test"), ("GENCIRCUIT2", "generator circuit test 2"), ("VEINS", "map vein test"), ("CLASSIC", "classic vein test"), ("DRILLS", "mining drill test"), ("PORTAL", "portal test"), ("ENDER", "ender storage test"), ("RECYCLEUNLOCK", "recycling unlock test"), ("VICTORY", "victory test"),
+             ("TIERS", "turbine tier test"), ("RECIPES", "recipe test"), ("CRUSH", "raw ore crushing test"), ("OREFURNACE", "ore furnace line test"), ("STEAM", "steam turbine test"), ("CHAIN", "nuclear chain test"), ("LFTR", "LFTR test"), ("DYSON", "Dyson Swarm test"), ("LSC", "supercapacitor test"), ("LSUP", "supercapacitor upgrade test"), ("ELEVATOR", "space elevator test"), ("MELT", "melt and cast test"), ("OFFER", "offered recipes test"), ("EMINE", "electric mine test"), ("SOLAR", "solar boiler test"), ("COALBOILER", "coal boiler test"),("TORCH", "torch test"), ("MAINT", "maintenance test"), ("WATERPUMP", "steam water pump test"), ("MACHINEFAMILY", "machine family test"), ("RIG", "drilling rig output test"), ("TURN", "turned machine test"), ("EBFHEAT", "blast furnace heat test"), ("RADIATION", "radiation test"), ("ARMOR", "mechanical armor test"), ("WIRELESS", "wireless energy test"), ("PLAYER", "player path test"), ("BATTERY", "battery buffer test"), ("GENCIRCUIT", "generator circuit test"), ("GENCIRCUIT2", "generator circuit test 2"), ("VEINS", "map vein test"), ("CLASSIC", "classic vein test"), ("DRILLS", "mining drill test"), ("PORTAL", "portal test"), ("ENDER", "ender storage test"), ("RECYCLEUNLOCK", "recycling unlock test"), ("VANILLAWAYS", "Diamond Chest and speaker test"), ("VICTORY", "victory test"),
              ("POSTVICTORY", "post-victory test"))
     for key, label in tests:
         m = re.search(rf"DEVCHECK-RUNTIME-{key} (.*)", log)
@@ -4274,6 +4341,8 @@ def migrate(a):
     print(f"map generation of the old save (issue #540): {mapgen.group(1) if mapgen else 'no result'}")
     lenses = re.search(r"DEVCHECK-MIGRATE-MELENSES (.*)", log)
     print(f"lenses of the old save in its ME network renamed (issue #580): {lenses.group(1) if lenses else 'no result'}")
+    wire = re.search(r"DEVCHECK-MIGRATE-WIRE (.*)", log)
+    print(f"Copper Wire of the old save (issue #895): {wire.group(1) if wire else 'no result'}")
     gone = re.search(r"DEVCHECK-MIGRATE-GONEPARTS (.*)", log)
     print(f"removed material parts of the old save in a chest and its ME network (issue #844): "
           f"{gone.group(1) if gone else 'no result'}")
@@ -4307,6 +4376,7 @@ def migrate(a):
         and techs and not techs.group(1).startswith("failed") \
         and removed and not removed.group(1).startswith("failed")         and furnaces and not furnaces.group(1).startswith("failed")         and planets and not planets.group(1).startswith("failed")         and veingrid and not veingrid.group(1).startswith("failed")         and veinores and not veinores.group(1).startswith("failed") \
         and mapgen and not mapgen.group(1).startswith("failed")         and lenses and not lenses.group(1).startswith("failed") \
+        and wire and not wire.group(1).startswith("failed") \
         and gone and not gone.group(1).startswith("failed") and forms and not forms.group(1).startswith("failed")
     return 0 if ok else 1
 

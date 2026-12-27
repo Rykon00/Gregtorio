@@ -190,7 +190,7 @@ create_item{
 	ingredients = {
 		{ type = "item", name = "iron-stick", amount = 2 },
 		{ type = "item", name = "magnetic-iron-rod", amount = 1 },
-		{ type = "item", name = "copper-wire", amount = 4 },
+		{ type = "item", name = "gt-copper-wire", amount = 4 },
 		{ type = "item", name = "tin-cable", amount = 2 },
 	}
 }
@@ -1158,7 +1158,7 @@ create_item{
 		{ type = "item", name = "electronic-circuit", amount = 3 },
 		{ type = "item", name = "diode", amount = 2 },
 		{ type = "item", name = "phenolic-printed-circuit-board", amount = 1 },
-		{ type = "item", name = "copper-wire", amount = 2 },
+		{ type = "item", name = "gt-copper-wire", amount = 2 },
 	},
 	results = {
 		{ type = "item", name = "advanced-circuit", amount = 1 },
@@ -1172,7 +1172,7 @@ create_recipe{
 		{ type = "item", name = "electronic-circuit", amount = 2 },
 		{ type = "item", name = "diode", amount = 2 },
 		{ type = "item", name = "phenolic-printed-circuit-board", amount = 1 },
-		{ type = "item", name = "copper-wire", amount = 2 },
+		{ type = "item", name = "gt-copper-wire", amount = 2 },
 		{ type = "fluid", name = "soldering-alloy", amount = 7.2 },
 	},
 	results = {
@@ -2357,6 +2357,19 @@ create_recipe{
 		{type = "item", name = "iron-plate", amount = 4},
 		{type = "item", name = "fine-copper-wire", amount = 8},
 		{type = "item", name = "electronic-circuit", amount = 2},
+	}
+}
+
+--- Fork (issue #896): the vanilla speaker, a Gregtorio recipe like the power switch's (vanilla's with GT's fine wire)
+---PROGRAMMABLE SPEAKER
+create_recipe{
+	recipe_name = "programmable-speaker",
+	subgroup = "circuit-network",
+	ingredients = {
+		{type = "item", name = "iron-plate", amount = 3},
+		{type = "item", name = "iron-stick", amount = 4},
+		{type = "item", name = "fine-copper-wire", amount = 8},
+		{type = "item", name = "electronic-circuit", amount = 4},
 	}
 }
 

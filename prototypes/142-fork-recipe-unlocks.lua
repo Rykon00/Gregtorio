@@ -1022,9 +1022,7 @@ FORK_RECIPES_LOCKED = {
 	["calcium"] = "upstream placeholder without ingredients (an item from nothing); calcium comes from fluorspar",
 	["cerium-rich-mixture"] = "upstream placeholder without ingredients; the mixture comes from bastnasite",
 	["phosphorus"] = "upstream placeholder without ingredients; phosphorus comes from the phosphorus line",
-	--- issue #215 (the maintainer's decision): armour equipment that needs an armour with an equipment grid and a power
-	--- source in it, which Gregtorio does not have (the vanilla armour and equipment technologies are disabled)
-	["me-wireless-module"] = "armour equipment; Gregtorio has no armour with an equipment grid (the Wireless ME Terminal item does the same)",
+	--- (not me-wireless-module any more, issue #215: issue #898's mechanical armor has a grid with a power source, 177)
 }
 --- issue #861 (me-network 0.7.10, its issue #854): the ME Preservation Storage Cell stores items that spoil, and Gregtorio has
 --- none (issue #602: GT New Horizons has no spoiling; the Gleba chain is deleted, the UV science pack does not spoil). Its GT

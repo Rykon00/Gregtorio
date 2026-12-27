@@ -616,7 +616,7 @@ function FORK_GT_PARTS.run()
 	---    The other sizes and the cables of metals without a Gregtorio wire stay out (tools/gtnh_map.py counts them).
 	--------------------------------------------------------------------------------
 	for _, m in pairs(FORK_GT_PARTS.cables) do
-		local wire = data.raw.item[m .. "-wire"]
+		local wire = data.raw.item[FORK_PART_NAME[m .. "-wire"] or m .. "-wire"]
 		if wire then add_item(m .. "-cable", wire.subgroup, (wire.order or m) .. "-cable") end
 	end
 

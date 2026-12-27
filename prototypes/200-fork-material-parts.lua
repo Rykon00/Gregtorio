@@ -15,7 +15,7 @@
 ---
 --- Items only: the recipes keep the subgroup of their machine, so the machine tabs do not change.
 ---
---- A part is an item named after a form of a material (FORMS; the vanilla names iron-stick and iron-gear-wheel are listed in
+--- A part is an item named after a form of a material (FORMS; iron-stick, iron-gear-wheel and gt-copper-wire are listed in
 --- SPECIAL) where the form is an ingot or a plate, or the material has at least two forms (a lone `red-wire` or
 --- `blaze-rod` is no part of a material).
 --- The tier of a material (issue #145: the order inside a row) is the tier of the TECHNOLOGY that unlocks its ingot, the
@@ -67,7 +67,8 @@ local MATCH = { "hot-ingot", "superdense-plate", "dense-plate", "double-plate", 
 	"quintuple-plate", "long-rod", "large-gear", "fine-wire",
 	"small-spring", "item-casing", "ingot", "nugget", "plate", "foil", "block", "rod", "round", "bolt", "screw", "ring", "gear",
 	"rotor", "spring", "wire", "cable" }
-local SPECIAL = { ["iron-stick"] = { "iron", "rod" }, ["iron-gear-wheel"] = { "iron", "gear" } }
+local SPECIAL = { ["iron-stick"] = { "iron", "rod" }, ["iron-gear-wheel"] = { "iron", "gear" },
+	["gt-copper-wire"] = { "copper", "wire" } }   -- (issue #895)
 local TIERS = { lv = 1, mv = 2, hv = 3, ev = 4, iv = 5, luv = 6, zpm = 7, uv = 8, uhv = 9, uev = 10, uiv = 11, umv = 12,
 	uxv = 13, max = 14 }
 local NO_TIER = 99
@@ -77,6 +78,7 @@ for i, f in pairs(FORMS) do rank[f[1]] = i; pattern[f[1]] = f end
 
 local function parse(name)
 	if SPECIAL[name] then return SPECIAL[name][1], SPECIAL[name][2] end
+	if FORK_PART_NAME[name] then return nil end   -- (issue #895: copper-wire is the wire tool)
 	for _, form in pairs(MATCH) do
 		local pre, suf = pattern[form][2], pattern[form][3]
 		if #name > #pre + #suf and name:sub(1, #pre) == pre and (suf == "" or name:sub(-#suf) == suf) then

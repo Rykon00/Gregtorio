@@ -17,6 +17,9 @@
 ---   * the day, in days of Nauvis': GTNH's where its source has one (Galacticraft's WorldProviderMoon 192000 ticks and
 ---     WorldProviderMars 24660, bartworks' WorldProviderRoss128b 9.9); Callisto and Venus (17 and 117 real days) take the
 ---     Moon's 8, Europa its real 3.5, Ross128ba (GTNH's 0.1 would flicker) 1;
+---   * ambient sounds (issue #897; the music is in data-final-fixes.lua): quiet wind where there is air: Mars Fulgora's
+---     without the thunder, Venus Vulcanus', as the Nether, Ross128b Nauvis'. The Moon, the Asteroid Belt, Callisto, Europa
+---     and Ross128ba have no air to carry a sound: silent on purpose;
 ---   * solar power: bartworks' multipliers for Ross128b (138 %) and Ross128ba (190 %), else the sunlight at the distance
 ---     from the sun.
 --------------------------------------------------------------------------------
@@ -132,9 +135,18 @@ local function stones(world, t)
 end
 
 local nauvis, vulcanus = data.raw.planet.nauvis, data.raw.planet.vulcanus
+--- Fulgora's wind without its thunder (issue #897)
+local mars_wind = table.deepcopy(data.raw.planet.fulgora.persistent_ambient_sounds)
+do
+	local gusts = {}
+	for _, s in ipairs(mars_wind.semi_persistent or {}) do
+		if not serpent.line(s):find("thunder", 1, true) then gusts[#gusts + 1] = s end
+	end
+	mars_wind.semi_persistent = gusts
+end
 local DAY = nauvis.surface_properties["day-night-cycle"]
 
---- a world: name, dimension, day (in Nauvis'), solar (%), gravity, tiles (else its own map_gen_settings), render
+--- a world: name, dimension, day (in Nauvis'), solar (%), gravity, tiles (else its own map_gen_settings), render, sounds
 local function world(w)
 	local mgs = w.map_gen_settings
 	if not mgs then
@@ -162,7 +174,7 @@ local function world(w)
 		map_gen_settings = mgs,
 		surface_properties = { ["gt-dimension"] = w.dimension, ["day-night-cycle"] = w.day * DAY,
 			["magnetic-field"] = w.magnetic or 0, ["solar-power"] = w.solar, pressure = 100 * w.gravity, gravity = w.gravity },
-		surface_render_parameters = w.render or { shadow_opacity = 0.9 },
+		surface_render_parameters = w.render or { shadow_opacity = 0.9 }, persistent_ambient_sounds = w.sounds,
 	} })
 end
 
@@ -222,7 +234,7 @@ world{ name = "gt-mars", dimension = 6, day = 1.03, solar = 43, gravity = 3.7, t
 	{ "stones", "medium-rock", { 0.85, 0.52, 0.4 }, "0.006 + 0.03 * gt_mars_basalt + 0.1 * gt_mars_ejecta" },
 	{ "small-stones", "small-rock", { 0.85, 0.52, 0.4 }, "0.015 + 0.06 * gt_mars_basalt + 0.2 * gt_mars_ejecta" },
 	{ "tiny-stones", "tiny-rock", { 0.85, 0.52, 0.4 }, "0.03 + 0.08 * gt_mars_basalt + 0.25 * gt_mars_ejecta" },
-} }
+}, sounds = mars_wind }
 
 --------------------------------------------------------------------------------
 --- THE ASTEROID BELT: one rock with holes and hardly an island (nothing is built or walked on the void), so that nearly
@@ -284,6 +296,7 @@ do
 	mgs.property_expression_names = { moisture = "gt-ross128b-moisture", aux = "gt-ross128b-aux" }
 	local lut = "__space-age__/graphics/lut/vulcanus-"
 	world{ name = "gt-ross128b", dimension = 10, day = 9.9, solar = 138, gravity = 10, magnetic = 90, map_gen_settings = mgs,
+		sounds = nauvis.persistent_ambient_sounds,
 		render = { shadow_opacity = 0.7, day_night_cycle_color_lookup = { { 0, lut .. "1-day.png" }, { 0.2, lut .. "1-day.png" },
 			{ 0.45, lut .. "2-night.png" }, { 0.55, lut .. "2-night.png" }, { 0.8, lut .. "1-day.png" } } } }
 end
@@ -297,7 +310,7 @@ world{ name = "gt-venus", dimension = 11, day = 8, solar = 190, gravity = 8.9, t
 	{ "plain", "dust-flat", { 0.95, 0.74, 0.42 }, { 176, 134, 72 }, "1" },
 	{ "ridge", "dust-crests", { 1, 0.84, 0.52 }, { 206, 164, 96 }, "2 * gt_venus_ridge" },
 	{ "lava-field", "volcanic-folds-flat", { 0.8, 0.66, 0.52 }, { 78, 60, 46 }, "3 * gt_venus_flow" },
-}, render = table.deepcopy(vulcanus.surface_render_parameters) }
+}, render = table.deepcopy(vulcanus.surface_render_parameters), sounds = vulcanus.persistent_ambient_sounds }
 
 craters("gt_ross128ba_crater", 121, 128, 0.25, 0.05, 0.21)
 expression("gt_ross128ba_dark", noise(122, 140) .. " + 0.25 * " .. noise(123, 22) .. " > 0.3")

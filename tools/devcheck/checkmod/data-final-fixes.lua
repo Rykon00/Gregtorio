@@ -221,6 +221,85 @@ local to = {}
 for name, reason in pairs(FORK_TRIGGER_ONLY_ITEMS or {}) do to[#to + 1] = name .. "\t" .. reason end
 section("TRIGGERONLYOK", to)
 
+--- Issues #894, #895, #897: rules about vanilla things Gregtorio must not break, read by check_vanilla_ways.
+--- CONTAINERS name, fast_replaceable_group, circuit_wire_max_distance: the chests a player can place (not hidden)
+--- CURSORITEMS name, type and flags before Gregtorio (FORK_CURSOR_ITEMS), type and flags after the load ("" when gone)
+--- SHORTCUTS name, technology, its state (ok, missing, disabled) | PLANETS name, number of its main tracks
+--- VANILLAWAYSOK rule, name, reason: the allow-lists of prototypes/100-fork-fixes.lua
+local cont, cur, short, plan, ways = {}, {}, {}, {}, {}
+local placeable = {}
+for t in pairs(defines.prototypes.item) do
+	for _, it in pairs(data.raw[t] or {}) do
+		if it.place_result and not it.hidden then placeable[it.place_result] = true end
+	end
+end
+for name, c in pairs(data.raw.container or {}) do
+	if placeable[name] and not c.hidden then
+		cont[#cont + 1] = name .. "\t" .. (c.fast_replaceable_group or "") .. "\t" .. tostring(c.circuit_wire_max_distance or 0)
+	end
+end
+for name, old in pairs(FORK_CURSOR_ITEMS or {}) do
+	local now, flags = "", ""
+	for t in pairs(defines.prototypes.item) do
+		local it = data.raw[t] and data.raw[t][name]
+		if it then now, flags = t, table.concat(it.flags or {}, ",") end
+	end
+	cur[#cur + 1] = table.concat({ name, old.type, old.flags, now, flags }, "\t")
+end
+for name, s in pairs(data.raw.shortcut or {}) do
+	local t = s.technology_to_unlock
+	if t then
+		local tech = data.raw.technology[t]
+		short[#short + 1] = name .. "\t" .. t .. "\t"
+			.. (not tech and "missing" or (tech.enabled == false or tech.hidden) and "disabled" or "ok")
+	end
+end
+for name in pairs(data.raw.planet or {}) do
+	local n = 0
+	for _, s in pairs(data.raw["ambient-sound"] or {}) do
+		for _, p in pairs(s.track_type == "main-track" and s.planets or {}) do if p == name then n = n + 1 end end
+	end
+	plan[#plan + 1] = name .. "\t" .. n
+end
+for name, why in pairs(FORK_CONTAINERS_PLAIN or {}) do ways[#ways + 1] = "container\t" .. name .. "\t" .. why end
+for name, why in pairs(FORK_SHORTCUTS_LOCKED or {}) do ways[#ways + 1] = "shortcut\t" .. name .. "\t" .. why end
+section("CONTAINERS", cont)
+section("CURSORITEMS", cur)
+section("SHORTCUTS", short)
+section("PLANETS", plan)
+section("VANILLAWAYSOK", ways)
+
+--- Issue #898: ARMORS armor, width, height and categories of its grid, flies (true/false), its pictures (walk, fly, corpse)
+--- EQUIPMENT item, width, height and categories of the equipment it places
+local arm, equ = {}, {}
+for name, a in pairs(data.raw.armor or {}) do
+	local grid = a.equipment_grid and data.raw["equipment-grid"][a.equipment_grid]
+	local pics = {}
+	for _, set in pairs(data.raw.character.character.animations or {}) do
+		for _, n in pairs(set.armors or {}) do
+			if n == name then
+				pics[#pics + 1] = "walk"
+				if set.idle_with_gun_in_air and set.take_off and set.landing then pics[#pics + 1] = "fly" end
+			end
+		end
+	end
+	if data.raw["character-corpse"]["character-corpse"].armor_picture_mapping[name] then pics[#pics + 1] = "corpse" end
+	arm[#arm + 1] = table.concat({ name, grid and grid.width or 0, grid and grid.height or 0,
+		grid and table.concat(grid.equipment_categories, ",") or "", tostring(a.provides_flight == true), table.concat(pics, ",") }, "\t")
+end
+local equipments = {}
+for t in pairs(defines.prototypes.equipment) do for n, e in pairs(data.raw[t] or {}) do equipments[n] = e end end
+for t in pairs(defines.prototypes.item) do
+	for _, it in pairs(data.raw[t] or {}) do
+		local e = it.place_as_equipment_result and equipments[it.place_as_equipment_result]
+		if e then
+			equ[#equ + 1] = table.concat({ it.name, e.shape.width, e.shape.height, table.concat(e.categories, ",") }, "\t")
+		end
+	end
+end
+section("ARMORS", arm)
+section("EQUIPMENT", equ)
+
 --- Issue #616: the machines GT overclocking changed (prototypes/fork-gt-overclocking.lua) with their factor, and every
 --- electric crafting machine with its crafting speed (and, issue #864, its tier's speed: a multiblock's crafting speed holds
 --- GT's parallels, FORK_MACHINE_TIER_SPEED); the first row says whether the setting is on (absent in older versions)

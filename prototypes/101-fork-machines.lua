@@ -470,7 +470,7 @@ end
 do
 	local FURNACES = {
 		--  tier  path                    energy    speed  cable             circuit               coil                 tech
-		{ "lv", "lv-electric-furnace", EU8_LV, 1, "tin-cable",       "electronic-circuit", "copper-wire",       "wiremill" },
+		{ "lv", "lv-electric-furnace", EU8_LV, 1, "tin-cable",       "electronic-circuit", "gt-copper-wire",       "wiremill" },
 		{ "mv", "mv-electric-furnace", EU8_MV, 2, "copper-cable",    "advanced-circuit",   "cupronickel-wire",  "mv-machines" },
 		{ "hv", "mv-electric-furnace", EU8_HV, 4, "gold-cable",      "processing-unit",    "kanthal-wire",      "hv-machines" },
 		{ "ev", "mv-electric-furnace", EU8_EV, 8, "aluminium-cable", "ev-circuit",         "nichrome-wire",     "ev-machines" },
@@ -567,7 +567,7 @@ recipe_category_and_subgroup("mv-thermal-centrifuge-recipes")
 do
 	local TCS = {
 		--  tier  path                      energy    speed  cable             circuit               coil                tech
-		{ "lv", "lv-thermal-centrifuge", EU32_LV, 1, "tin-cable",       "electronic-circuit", "copper-wire",      "ore-crushing" },
+		{ "lv", "lv-thermal-centrifuge", EU32_LV, 1, "tin-cable",       "electronic-circuit", "gt-copper-wire",      "ore-crushing" },
 		{ "mv", "mv-thermal-centrifuge", EU32_MV, 2, "copper-cable",    "advanced-circuit",   "cupronickel-wire", "mv-machines" },
 		{ "hv", "mv-thermal-centrifuge", EU32_HV, 4, "gold-cable",      "processing-unit",    "kanthal-wire",     "hv-machines" },
 		{ "ev", "mv-thermal-centrifuge", EU32_EV, 8, "aluminium-cable", "ev-circuit",         "nichrome-wire",    "ev-machines" },
@@ -702,8 +702,8 @@ do
 	local EMS = {
 		--  tier  path                            energy    speed  cable             circuit               coil                        rod              tech
 		{ "lv", "lv-electromagnetic-separator", EU24_LV, 1, "tin-cable",       "electronic-circuit", { "tin-wire", 4 },             "iron-stick",    "ore-washing" },
-		{ "mv", "mv-electromagnetic-separator", EU24_MV, 2, "copper-cable",    "advanced-circuit",   { "copper-wire", 4 },          "steel-rod",     "mv-machines" },
-		{ "hv", "mv-electromagnetic-separator", EU24_HV, 4, "gold-cable",      "processing-unit",    { "copper-wire", 8 },          "steel-rod",     "hv-machines" },
+		{ "mv", "mv-electromagnetic-separator", EU24_MV, 2, "copper-cable",    "advanced-circuit",   { "gt-copper-wire", 4 },          "steel-rod",     "mv-machines" },
+		{ "hv", "mv-electromagnetic-separator", EU24_HV, 4, "gold-cable",      "processing-unit",    { "gt-copper-wire", 8 },          "steel-rod",     "hv-machines" },
 		{ "ev", "mv-electromagnetic-separator", EU24_EV, 8, "aluminium-cable", "ev-circuit",         { "annealed-copper-wire", 16 }, "neodymium-rod", "ev-machines" },
 	}
 	for _, a in ipairs(EMS) do
@@ -798,7 +798,7 @@ create_item{
 	subgroup = "lv-age-production-machine",
 	ingredients = {
 		{ type = "item", name = "lv-piston", amount = 1 },
-		{ type = "item", name = "copper-wire", amount = 16 },
+		{ type = "item", name = "gt-copper-wire", amount = 16 },
 		{ type = "item", name = "pipe", amount = 1 },
 		{ type = "item", name = "electronic-circuit", amount = 2 },
 		{ type = "item", name = "lv-machine-hull", amount = 1 },
@@ -1922,7 +1922,7 @@ for _, t in pairs(TIERS) do recipe_category_and_subgroup(t .. "-fluid-heater-rec
 do
 	local TIERS_635 = {
 		--  tier  path  energy   speed  cable             circuit               coil wire
-		{ "lv", "lv", "30kW",  1, "tin-cable",       "electronic-circuit", "copper-wire" },
+		{ "lv", "lv", "30kW",  1, "tin-cable",       "electronic-circuit", "gt-copper-wire" },
 		{ "mv", "mv", "60kW",  2, "copper-cable",    "advanced-circuit",   "cupronickel-wire" },
 		{ "hv", "mv", "120kW", 4, "gold-cable",      "processing-unit",    "kanthal-wire" },
 		{ "ev", "mv", "240kW", 8, "aluminium-cable", "ev-circuit",         "nichrome-wire" },
