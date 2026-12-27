@@ -2389,11 +2389,12 @@ def check_rotated_graphics(sec):
     """Issue #812: an entity this mod creates or changes whose collision box is not square turns its box when it is
     rotated (section ROTATE of checkmod/control.lua: each is placed facing east and reports the direction it took); when
     its graphics have one direction only (section ROTATEGFX of checkmod/data-final-fixes.lua: no north/east/south/west key
-    and no direction_count), the picture no longer covers the tiles it takes (the Bricked Blast Furnace, 3x4). Such an
+    and no direction_count; issue #890: or the same picture in all four directions), the picture no longer covers the tiles it takes (the Bricked Blast Furnace, 3x4). Such an
     entity fails unless it has the flag not-rotatable (then east is refused) or is in the allow-list
     FORK_ROTATED_GRAPHICS_OK of prototypes/fork-rotated-graphics.lua with its reason (section ROTATEGFXOK); an entry that is
     no such entity fails too. Issue #850: the square assembling machines and furnaces are placed too; one that turns
-    needs the front marker of prototypes/fork-rotated-graphics.lua (a working visualisation per direction). Returns
+    needs the front marker of prototypes/fork-rotated-graphics.lua (a working visualisation per direction). Issue #890: the
+    square boilers too (their marker is a layer of the picture per direction). Returns
     (info line, problems)."""
     if "ROTATE" not in sec:
         return "", ["no DEVCHECK-ROTATE section in the log (checkmod/control.lua did not run)"]
@@ -2422,7 +2423,7 @@ def check_rotated_graphics(sec):
     return (f"{len(rows) - square} entities with a box that is not square, {len(locked)} not rotatable"
             + (f" ({', '.join(sorted(locked))})" if locked else "") + f", {len(bad)} turn with one picture, "
             f"{len(kept)} kept on purpose" + (f" ({', '.join(kept)})" if kept else "")
-            + f"; {square} square crafting machines, {marked} of them turn with a front marker (issue #850)"), problems
+            + f"; {square} square crafting machines and boilers, {marked} of them turn with a front marker (issues #850, #890)"), problems
 
 
 ROTATED_TURNS = (("east", "ROTATE_270"), ("south", "ROTATE_180"), ("west", "ROTATE_90"))
@@ -2802,6 +2803,41 @@ def check_boiler_output(sec):
     info = (f"factor {boiler_factor(sec):g}, {len(changed)} multiplied ({', '.join(changed)}), {len(left)} left out ("
             + "; ".join(f"{n}: {why}" for n, why in sorted(left.items())) + ")")
     return info, problems
+
+
+def check_steam_power(sec):
+    """Issue #889: no free energy from steam: a recipe that makes steam or superheated steam in an electric machine (every
+    machine of every tier that runs it) must draw more energy than the best generator gets back out of the steam (section
+    STEAMPOWER of checkmod/data-final-fixes.lua, computed from the prototypes: the machine's power x the time at its
+    speed; the generator's effectivity x the fluid's fuel value). The Fluid Heaters drew 1/20 of GT's power. A recipe
+    whose energy comes from the chemicals that go in is in the allow-list FORK_STEAM_POWER_OK of
+    prototypes/101-fork-machines.lua with its reason (section STEAMPOWEROK); an entry that is not needed fails. Returns
+    (info line, problems)."""
+    if "STEAMPOWER" not in sec:
+        return "", ["no DEVCHECK-STEAMPOWER section in the log"]
+    worth = {r[1]: (float(r[2]), r[3]) for r in sec["STEAMPOWER"] if r[0] == "#worth"}
+    rows = [r for r in sec["STEAMPOWER"] if r[0] != "#worth" and len(r) > 5]
+    problems = [f"{fluid}: no generator burns it (the check has nothing to compare with)"
+                for fluid, (j, _by) in sorted(worth.items()) if not j > 0]
+    allow = {r[0]: (r[1] if len(r) > 1 else "") for r in sec.get("STEAMPOWEROK", [])}
+    share, kept = [], set()
+    for machine, recipe, _fluid, cost, back, by in rows:
+        cost, back = float(cost), float(back)
+        if back >= cost and allow.get(recipe, "").strip():
+            kept.add(recipe)
+        elif back >= cost:
+            problems.append(f"{machine}: {recipe} draws {cost / 1e3:g} kJ, {by} gets {back / 1e3:g} kJ out of its steam")
+        elif cost > 0:
+            share.append(back / cost)
+    # (GT overclocking makes the machines from MV up draw more, so an entry can be without need with it)
+    if not any(r[:2] == ["setting", "true"] for r in sec.get("OVERCLOCK", [])):
+        problems += [f"{name}: in FORK_STEAM_POWER_OK without need or without a reason (remove or complete the entry)"
+                     for name in sorted(set(allow) - kept)]
+    if not rows:
+        problems.append("no electric machine makes steam (the Fluid Heaters should)")
+    return (f"{len(rows)} pairs of an electric machine and a recipe that makes steam, "
+            f"{len({r[0] for r in rows})} machines, {len(kept)} recipes kept on purpose; the best generator gets back at most {100 * max(share, default=0):.0f} % ("
+            + ", ".join(f"{f}: {j / 1e3:g} kJ by {by}" for f, (j, by) in sorted(worth.items())) + ")"), sorted(problems)
 
 
 def check_required(m):
@@ -3603,7 +3639,7 @@ def check(a):
            "entity to FORK_PIPE_CONNECTIONS_INSIDE of prototypes/199-fork-finalize.lua with its reason)", pipe_inside)
     rot_info, rot_bad = check_rotated_graphics(sec)
     print(f"\nrotated graphics (issue #812): {rot_info}")
-    report("entities with a collision box that is not square, and square crafting machines (issue #850), that turn but "
+    report("entities with a collision box that is not square, and square crafting machines and boilers (issues #850, #890), that turn but "
            "have one picture (add the flag not-rotatable, give them graphics per direction (a square one its front "
            "marker), or add the entity to FORK_ROTATED_GRAPHICS_OK of "
            "prototypes/fork-rotated-graphics.lua with its reason)", rot_bad)
@@ -3640,6 +3676,9 @@ def check(a):
     rates_info, steam_rates = check_steam_rates(sec)
     print(f"\nsteam per second in the descriptions (issue #564): {rates_info}")
     report("steam per second that differs from GTNH's (prototypes/fork-steam-rates.lua)", steam_rates)
+    steam_power_info, steam_power = check_steam_power(sec)
+    print(f"\nsteam from electric machines (issue #889): {steam_power_info}")
+    report("electric machines whose steam gives more power than they draw (free energy)", steam_power)
     boilers_info, boiler_output = check_boiler_output(sec)
     print(f"\nboiler output (issue #593): {boilers_info}")
     report("steam makers neither multiplied nor left out (prototypes/fork-boiler-output.lua)", boiler_output)
@@ -3766,7 +3805,7 @@ def check(a):
               or circuit_icons or pgm_dusts or qft_focus or recycling or quiet or unused_parts or blocks or names or gaps or tree or vanilla or lenses or cut_dry or families or mine_twins
               or unplaceable or pipe_inside or rot_bad or not_mirrored or turned_bad or tool_chain or stale_unlocks or removed_keys or trigger_only or vanilla_ways or armors or spoiling or classic_veins or early
               or furnace or research_counts or nyi_icons or gtnh_icons or overclock or ivm or maint or ebf_heat or radiation
-              or steam or steam_first or nugget or steam_rates or boiler_output or vein_doc or ore_worlds or renames or gtnh_numbers or parts_recycling or part_routes or part_crafting or chemistry or metallurgy
+              or steam or steam_first or nugget or steam_rates or steam_power or boiler_output or vein_doc or ore_worlds or renames or gtnh_numbers or parts_recycling or part_routes or part_crafting or chemistry or metallurgy
               or tick_clashes or png_trns)
     print("\nRESULT:", "OK" if ok else "PROBLEMS FOUND")
     return 0 if ok else 1

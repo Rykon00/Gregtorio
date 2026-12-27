@@ -196,7 +196,8 @@ end
 --- graphics have one direction only, the picture then no longer covers the tiles it takes (the Bricked Blast Furnace,
 --- 3x4). Every such entity is placed here facing east; devcheck.py fails when it took the direction and the data stage
 --- (section ROTATEGFX of data-final-fixes.lua) found no graphics per direction. Issue #850: the square assembling machines
---- and furnaces of this mod are placed too; one that turns needs its front marker (graphics per direction) as well.
+--- and furnaces of this mod are placed too; one that turns needs its front marker (graphics per direction) as well. Issue
+--- #890: the square boilers too.
 --- type, name, created by, width, height, not-rotatable flag, supports_direction, direction it took facing east
 --- recipe category -> a recipe of it that takes or gives a fluid (issue #850)
 local fluid_recipe
@@ -227,7 +228,8 @@ local function rotate_rows()
 		local cb = p.collision_box
 		local w, ht = cb.right_bottom.x - cb.left_top.x, cb.right_bottom.y - cb.left_top.y
 		--- issue #850: the square crafting machines too (they keep their picture and draw a front marker per direction)
-		local crafting = p.type == "assembling-machine" or p.type == "furnace"
+		--- (issue #890: and the square boilers)
+		local crafting = p.type == "assembling-machine" or p.type == "furnace" or p.type == "boiler"
 		if ours and (math.abs(w - ht) > 0.05 or crafting) and w > 0 and ht > 0 then
 			x = x + 40
 			local took = "not placed"

@@ -17,9 +17,10 @@ require("prototypes.fork-part-names")
 require("prototypes.fork-producers")
 
 --- Fork: issue #824: the crafting machines that exist before this mod (base game, Space Age, mods loaded earlier);
---- 199 lets every machine with fluid boxes that is not in this list, so one this mod makes, be mirrored
+--- 199 lets every machine with fluid boxes that is not in this list, so one this mod makes, be mirrored (issue #890: the
+--- boilers too, for fork-rotated-graphics.lua)
 FORK_FOREIGN_MACHINES = {}
-for _, t in pairs({ "assembling-machine", "furnace" }) do
+for _, t in pairs({ "assembling-machine", "furnace", "boiler" }) do
 	for name, _ in pairs(data.raw[t] or {}) do FORK_FOREIGN_MACHINES[t .. "/" .. name] = true end
 end
 --- Fork: issue #853: the recipe categories that exist before this mod; 201 leaves them out of the machine families

@@ -6536,7 +6536,8 @@ end
 ---     shortened by full IC2 coolant (7 % of the cycle a second, 5000 L a tick x energy multiplier, into hot coolant)
 ---     and full distilled water (3 %, 1000 L a tick x the multiplier; GT makes 160 times that in steam, dropped here, #767:
 ---     2.7M steam a cycle could not leave through a pipe and no GT machine here takes 15 °C steam): about 9.9 s; energy
----     multiplier = base x multiplier^exponent; 512000 L helium lose 0.05 % a cycle (256 L); 1536 EU/t (IV / 5, :175).
+---     multiplier = base x multiplier^exponent; 512000 L helium lose 0.05 % a cycle (256 L); 1536 EU/t (IV / 5, :175),
+---     here a fifth of EU30_IV, 1.92 MW (issue #889: it was 60 kW).
 ---     Fluids a tenth, as everywhere; its fluid boxes hold a cycle.
 ---   * the structure (MTE:105-165, its blocks counted; the recipes HTGRLoader.java:363-434): graphite moderator,
 ---     insulated fluid pipe and beryllium integrated reactor casings, the refined graphite block, the beryllium shielding
@@ -6645,7 +6646,7 @@ do
 		{ { "iv-machine-casing", 4 }, { "iv-circuit", 4 }, { "nuclear-reactor-primary-chamber", 1 } },
 		{ { HTGR .. "-controller", 1 } })
 	machine{
-		name = HTGR, category = "htgr-recipes", speed = 1, energy = "60kW", list = R,
+		name = HTGR, category = "htgr-recipes", speed = 1, energy = "1.92MW", list = R,   -- (EU30_IV / 5)
 		ports = { port("input", N, { -1, -1 }), port("input", N, { 0, -1 }, 240000), port("input", N, { 1, -1 }, 50000),
 			port("output", S, { -1, 1 }, 240000) },
 		recipe = { "crafting-or-assembling-recipes", 1, { item(HTGR .. "-controller", 1), item("iv-machine-casing", 23),

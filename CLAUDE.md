@@ -606,6 +606,16 @@
   to the description of the entity and of its items (not for a `boiler`: the game shows its output itself) (`[fork-steam]` locale keys; a steam age machine also names its Small Coal Boilers);
   `FORK_STEAM_RATES` is devcheck's section STEAMRATES, which checks the Small Coal Boiler (1.2), the Large Bronze Boiler
   (160) and the Steam Alloy Smelter (3.2).
+- Steam from electricity (issue #889): the scale is 1 EU/t = 20 kW (`EU30_LV` = 600 kW, doubled per tier; the constants of
+  `05-definitions-module.lua`), so write a machine's power with them, not as a literal copied from GT's EU/t. devcheck
+  (section STEAMPOWER) fails for an electric machine of any tier whose recipe makes steam or superheated steam that gives
+  more energy in the best generator than the machine draws; a recipe whose energy comes from its chemicals goes into the
+  allow-list `FORK_STEAM_POWER_OK` (101 section 2j'') with its reason.
+- Pictures per direction (issues #812, #850, #890): `prototypes/fork-rotated-graphics.lua` (required from
+  `data-final-fixes.lua`) turns the picture of every crafting machine and boiler whose box is not square (files
+  `-east`, `-south`, `-west`, written by `devcheck.py check --rotated-sprites`) and gives the square ones that turn a front
+  marker (a boiler on the side of its steam output). devcheck's section ROTATE counts four directions that draw the same
+  as one picture; the allow-list is `FORK_ROTATED_GRAPHICS_OK`.
 - Boiler output (issue #593): the startup setting `gregtorio-continued-boiler-output` (a double from the list 1, 1.5, 2,
   3, 4, 6, 8, 16; default 1, GTNH) makes every steam boiler bigger, not more efficient: `prototypes/fork-boiler-output.lua`
   (required from `data-final-fixes.lua` before `fork-steam-rates.lua`) multiplies a burner or fluid `boiler`'s
