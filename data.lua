@@ -10,6 +10,9 @@ FORK_CLASSIC_ORES = FORK_ORE_MODE == "vein-recipes"
 require("prototypes.fork-locale")
 --- Fork: Factorio 2.1 (issue #535): the keys that changed (fork_category, fork_set_category, fork_generator_pictures, ...)
 require("prototypes.fork-factorio-21")
+--- Fork: issue #895: the parts whose item is not <material>-<form> (GT's Copper Wire is gt-copper-wire, copper-wire is the
+--- engine's wire tool)
+require("prototypes.fork-part-names")
 --- Fork: load time, the index of the recipes by their results (FORK_PRODUCERS.recipes)
 require("prototypes.fork-producers")
 

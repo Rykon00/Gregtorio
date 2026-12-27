@@ -1801,7 +1801,7 @@ create_recipe{
 		{type = "item", name = "copper-plate", amount = 1}
     },
 	results = {
-		{type = "item", name = "copper-wire", amount = 1}
+		{type = "item", name = "gt-copper-wire", amount = 1}
     }
 }
 
@@ -1966,7 +1966,7 @@ create_recipe{
 	ingredients = {
       {type = "item", name = "glass-tube", amount = 1},
       {type = "item", name = "steel-bolt", amount = 2},
-      {type = "item", name = "copper-wire", amount = 3}
+      {type = "item", name = "gt-copper-wire", amount = 3}
     },
 	results = {
       {type = "item", name = "vacuum-tube", amount = 1}
@@ -1980,7 +1980,7 @@ create_item{
 	ingredients = {
       {type = "item", name = "glass-tube", amount = 1},
       {type = "item", name = "steel-bolt", amount = 1},
-      {type = "item", name = "copper-wire", amount = 2},
+      {type = "item", name = "gt-copper-wire", amount = 2},
       {type = "fluid", name = "molten-red-alloy", amount = 1.8}
     },
 	results = {

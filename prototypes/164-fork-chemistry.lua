@@ -6466,7 +6466,7 @@ do
 		twin("resin-printed-circuit-board-" .. p[1], "resin-printed-circuit-board", p[2], AS, 80, LV_SPEED,
 			{ { "plank", 8 }, { "copper-foil", 32 }, { p[1], c[1] } }, { { "resin-printed-circuit-board", c[2] } })
 	end
-	F.replace_ingredient("resin-printed-circuit-board-crafting-table", "fine-copper-wire", "copper-wire", 8)
+	F.replace_ingredient("resin-printed-circuit-board-crafting-table", "fine-copper-wire", "gt-copper-wire", 8)
 	--- phenolic board
 	redo("phenolic-circuit-board", AS, 120, LV_SPEED, { { "wood-pulp", 8 }, { "glue", 28.8 } },
 		{ { "phenolic-circuit-board", 8 } })

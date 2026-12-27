@@ -212,6 +212,43 @@ end
 
 --- Issue #844: a recycling recipe (prototypes/157-fork-recycling.lua) is unlocked by a hidden effect of its technology;
 --- researching that technology on a force of its own enables it, and its machine can still be set to it (not hidden)
+
+--- Issues #894 and #896: iron -> Diamond Chest by fast replace keeps the items, the chest takes a wire and sends its
+--- contents, and Diamond -> steel works back; Circuit Network enables the Programmable Speaker on a force of its own
+local function vanilla_ways_test()
+	local problems = {}
+	local function expect(ok, what) if not ok then problems[#problems + 1] = what end end
+	local s = game.surfaces[1]
+	local at = s.find_non_colliding_position("rocket-silo", { 250, 250 }, 100, 1) or { x = 250, y = 250 }
+	local function put(name, dx, more)
+		local def = { name = name, position = { at.x + dx, at.y }, force = "player", raise_built = true }
+		for k, v in pairs(more or {}) do def[k] = v end
+		return s.create_entity(def)
+	end
+	local chest = put("iron-chest", 0)
+	chest.insert{ name = "iron-plate", count = 250 }
+	for _, name in ipairs({ "diamond-chest", "steel-chest", "diamond-chest" }) do
+		local old = chest
+		chest = put(name, 0, { fast_replace = true, spill = false })
+		expect(chest and not old.valid and chest.name == name and chest.get_item_count("iron-plate") == 250,
+			"fast replace to " .. name .. ": " .. tostring(chest and chest.get_item_count("iron-plate")) .. " of 250 iron plates")
+		if not chest then break end
+	end
+	local pole = put("constant-combinator", 3)
+	local W = defines.wire_connector_id
+	local wired = chest and chest.get_wire_connector(W.circuit_red, true)
+	expect(wired and pole and wired.connect_to(pole.get_wire_connector(W.circuit_red, true)), "a red wire does not connect")
+	local cb = chest and chest.get_or_create_control_behavior()
+	expect(cb and cb.type == defines.control_behavior.type.container, "the Diamond Chest has no circuit condition")
+	local force = game.create_force("devcheck-vanilla-ways")
+	expect(force.recipes["programmable-speaker"] and not force.recipes["programmable-speaker"].enabled, "the speaker is enabled from the start")
+	force.technologies["circuit-network"].researched = true
+	expect(force.recipes["programmable-speaker"].enabled, "Circuit Network does not enable the Programmable Speaker")
+	for _, p in pairs(problems) do log("DEVCHECK-RUNTIME-FAIL vanilla ways test: " .. p) end
+	log("DEVCHECK-RUNTIME-VANILLAWAYS " .. (#problems == 0 and "ok" or "failed") .. " (Diamond Chest over iron and steel "
+		.. "with its items and back, a circuit wire on it; the Programmable Speaker with Circuit Network)")
+end
+
 local function recycling_unlock_test()
 	local problems = {}
 	local function expect(ok, what) if not ok then problems[#problems + 1] = what end end
@@ -254,6 +291,7 @@ function victory_test()
 	if #running > 0 and game.tick < VICTORY_DEADLINE then return end
 	storage.victory_checked = true
 	recycling_unlock_test()
+	vanilla_ways_test()
 	local problems = {}
 	local function expect(ok, what) if not ok then problems[#problems + 1] = what end end
 	expect(#running == 0, "tests still running at tick " .. game.tick .. ": " .. table.concat(running, ", "))

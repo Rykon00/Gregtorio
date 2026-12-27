@@ -756,7 +756,7 @@ do
 		for _, n in ipairs({ 1, 2, 3, 4 }) do
 			local slots = n * n
 			local name = tier .. "-battery-buffer-" .. slots
-			local wire = n == 4 and { b[12] .. "-16x", 4 } or { b[12], 4 * ({ 1, 4, 8 })[n] }
+			local wire = n == 4 and { b[12] .. "-16x", 4 } or { FORK_PART_NAME[b[12]] or b[12], 4 * ({ 1, 4, 8 })[n] }
 			create_item{
 				name = name,
 				subgroup = "energy",

@@ -23,8 +23,12 @@ local ME = ME_NETWORK
 --- from migrations/*.json) is renamed for the ME network too: the engine renames it in inventories only, the network keeps
 --- its contents in script storage and maps them when it loads a save without the old item (me-network issue #503;
 --- ME_NETWORK.replace_item exists since me-network 0.5.10)
+--- Issue #895: an item renamed because its old name belongs to Factorio (FORK_PART_NAME: copper-wire, the wire tool) is
+--- replaced although an item of that name still exists (the third argument, me-network 0.7.15)
 if ME.replace_item then
-	for _, pair in ipairs(require("prototypes.data.item-renames")) do ME.replace_item(pair[1], pair[2]) end
+	for _, pair in ipairs(require("prototypes.data.item-renames")) do
+		ME.replace_item(pair[1], pair[2], FORK_PART_NAME[pair[1]] == pair[2])
+	end
 end
 
 --- Issue #214: every recipe of me-network (ME_NETWORK.recipes) gets its Gregtorio recipe in this file. FORK_ME_RECIPES

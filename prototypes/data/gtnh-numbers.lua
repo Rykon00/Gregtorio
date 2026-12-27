@@ -374,7 +374,7 @@ return {
 	["coke-oven-brick"] = { t = "lv", e = 10, i = { ["clay-ball"] = 1, ["sand"] = 1 }, o = { { "coke-oven-brick", 2 } } },
 	["coolant"] = { t = "mv", e = 25.6, i = { ["lapis-dust"] = 1 }, o = {  }, fi = { ["distilled-water"] = 100 }, fo = { ["coolant"] = 100 } },
 	["copper-foil"] = { t = "lv", e = 6.3, i = { ["copper-ingot"] = 1 }, o = { { "copper-foil", 4 } } },
-	["copper-wire"] = { t = "lv", e = 5, i = { ["copper-ingot"] = 1 }, o = { { "copper-wire", 2 } } },
+	["copper-wire"] = { t = "lv", e = 5, i = { ["copper-ingot"] = 1 }, o = { { "gt-copper-wire", 2 } } },
 	["copper-wire-16x"] = { t = "lv", e = 17.5, i = { ["copper-ingot"] = 8 }, o = { { "copper-wire-16x", 1 } } },
 	["cosmic-neutronium-bolt"] = { t = "zpm", e = 1254.4, i = { ["cosmic-neutronium-rod"] = 1 }, o = { { "cosmic-neutronium-bolt", 4 } }, fi = { ["water"] = 100 } },
 	["cosmic-neutronium-foil"] = { t = "zpm", e = 313.6, i = { ["cosmic-neutronium-plate"] = 1 }, o = { { "cosmic-neutronium-foil", 4 } } },
