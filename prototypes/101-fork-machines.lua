@@ -1913,19 +1913,30 @@ end
 ---    ruthenium solution of 146, the diluted acetone of 159, the cyanoacrylate polymer of 142, the sodium fluoride melt
 ---    of 164). Machine recipe as GT's "OGO", "PMP", "WCW" (MTERecipeLoader.java:927-934): 2 double heating coils (GT's
 ---    4x wire of copper, cupronickel, kanthal and nichrome, GTModHandler.java:793-797; here 4 wires each), the glass, 2
----    pumps, the hull, 2 wires (the tier's cable) and the circuit. Power 30 EU/t at LV as GT's (it heats), doubled per
----    tier. Sprites: tools/gen_sprites.py (fluid_heater_lv_mv: the fluid solidifier's frame with GT's heater front,
----    its active front while it works); IV to MAX through IV_BASIC_MACHINES (GT's heater ends at UMV).
+---    pumps, the hull, 2 wires (the tier's cable) and the circuit. Power GT's 30 EU/t of the tier (EU30_LV = 600 kW at
+---    20 kW per EU/t, doubled per tier; issue #889: it was 30 kW, so a steam turbine gave ten times what the heater drew).
+---    GT's steam gives back less than it costs in every turbine; devcheck's section STEAMPOWER checks that for every
+---    electric machine and recipe that makes steam (allow-list FORK_STEAM_POWER_OK). Sprites:
+---    tools/gen_sprites.py (fluid_heater_lv_mv: the fluid solidifier's frame with GT's heater front, its active front
+---    while it works); IV to MAX through IV_BASIC_MACHINES (GT's heater ends at UMV).
 --------------------------------------------------------------------------------
 
+--- issue #889: recipe -> reason: the recipes whose steam may give more power than the electric machine draws, because the
+--- energy comes from the chemicals that go in (and those cost more power than the steam gives)
+FORK_STEAM_POWER_OK = {
+	["nitric-acid"] = "the steam is the burnt ammonia's byproduct (1 steam per nitric acid); its hydrogen costs about 90 MJ "
+		.. "in the electrolyzer for 6.25 MJ out of the steam",
+	["gt-blast-tungsten-dust-from-tungsten-trioxide-with-hydrogen"] = "the steam is the burnt hydrogen's byproduct; 600 "
+		.. "hydrogen cost 180 MJ in the electrolyzer for 18.75 MJ out of the steam",
+}
 for _, t in pairs(TIERS) do recipe_category_and_subgroup(t .. "-fluid-heater-recipes") end
 do
 	local TIERS_635 = {
 		--  tier  path  energy   speed  cable             circuit               coil wire
-		{ "lv", "lv", "30kW",  1, "tin-cable",       "electronic-circuit", "copper-wire" },
-		{ "mv", "mv", "60kW",  2, "copper-cable",    "advanced-circuit",   "cupronickel-wire" },
-		{ "hv", "mv", "120kW", 4, "gold-cable",      "processing-unit",    "kanthal-wire" },
-		{ "ev", "mv", "240kW", 8, "aluminium-cable", "ev-circuit",         "nichrome-wire" },
+		{ "lv", "lv", EU30_LV, 1, "tin-cable",       "electronic-circuit", "copper-wire" },
+		{ "mv", "mv", EU30_MV, 2, "copper-cable",    "advanced-circuit",   "cupronickel-wire" },
+		{ "hv", "mv", EU30_HV, 4, "gold-cable",      "processing-unit",    "kanthal-wire" },
+		{ "ev", "mv", EU30_EV, 8, "aluminium-cable", "ev-circuit",         "nichrome-wire" },
 	}
 	local TECH_OF = { lv = "extractor", mv = "mv-machines", hv = "hv-machines", ev = "ev-machines" }
 	for _, a in ipairs(TIERS_635) do

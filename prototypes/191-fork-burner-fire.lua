@@ -31,9 +31,12 @@ for _, def in pairs({ { "stone-furnace", "furnace-fire.png" }, { "iron-furnace",
 	end
 end
 
---- (issue #446: the Large Coal Boiler of 101, the small one in steel, the same way with the same fire)
+--- (issue #446: the Large Coal Boiler of 101, the small one in steel, the same way with the same fire; issue #890: the
+--- Advanced Boilers of 145 too, copies of it made before this file, which burnt when they were cold)
+local LARGE_OFF = "large-coal-boiler/large-coal-boiler-off.png"
 for name, off in pairs({ ["small-coal-boiler"] = "small-coal-boiler/steam-boiler-off.png",
-		["large-coal-boiler"] = "large-coal-boiler/large-coal-boiler-off.png" }) do
+		["large-coal-boiler"] = LARGE_OFF, ["lv-advanced-boiler"] = LARGE_OFF, ["mv-advanced-boiler"] = LARGE_OFF,
+		["hv-advanced-boiler"] = LARGE_OFF }) do
 	local boiler = data.raw.boiler[name]
 	if boiler and boiler.pictures then
 		for _, dir in pairs({ "north", "east", "south", "west" }) do
