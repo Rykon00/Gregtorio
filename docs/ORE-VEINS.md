@@ -160,8 +160,8 @@ that hold it. The table of every placed vein, generated from the mod's data (`pr
 | Nether | `gt-nether` | Nether Portal (10 obsidian, Flint and Steel), Reach the Nether (after Iron Furnace and, #573, Steam Macerator) | Steam | 11 | Vulcanus' volcanic rock and lava, no water, no sun; 1:8 |
 | Twilight Forest | `gt-twilight` | Twilight Portal (4 buckets of water, Twilight Crystal), Reach the Twilight Forest | LV | 15 | Nauvis as a dense forest, permanent dusk, half the sun; 1:1 |
 | The End | `gt-end` | End Portal (12 Eyes of Ender), Reach the End | HV | 7 | islands of end stone in the void, permanent night |
-| Moon | `gt-moon` | Tier 1 Rocket from the Rocket Launch Pad (#880), Reach the Moon (#879) | HV | 8 | grey regolith, darker maria and craters, no water; a day of 8 of Nauvis' |
-| Mars, Phobos, Deimos | `gt-mars` | Tier 2 Rocket, Reach Mars (#878) | EV | 23 | rust-red dust, dunes, dark basalt, a few large craters; a day of 1.03 |
+| Moon | `gt-moon` | Tier 1 Rocket from the Rocket Launch Pad (#880), Reach the Moon (#879) | HV | 8 | grey regolith, darker maria, craters with light rims and cliffs, boulders and stones (#893), no water; a day of 8 of Nauvis' |
+| Mars, Phobos, Deimos | `gt-mars` | Tier 2 Rocket, Reach Mars (#878) | EV | 23 | rust-red dust, dunes, dark basalt, a few large craters with cliffs, boulders and stones (#893); a day of 1.03 |
 | Asteroid Belt | `gt-asteroids` | Tier 3 Rocket, Reach the Asteroid Belt | IV | 8 | one rock with holes to the void; the sun stands still |
 | Callisto | `gt-callisto` | Tier 3 Rocket, Reach the Jovian Moons | IV | 9 | dark ground, craters with bright ice; a day of 8 |
 | Europa | `gt-europa` | Tier 3 Rocket, Reach the Jovian Moons | IV | 5 | ice with rust-brown cracks; a day of 3.5 |
@@ -175,6 +175,16 @@ Age's own planets are deleted (#529, `data-final-fixes.lua`); the Nether keeps V
 controls of Vulcanus' resources stay hidden because its lava reads their sliders. Recipes of one dimension carry `surface_conditions` on `gt-dimension` (nether air, glowstone, ender air, end stone;
 moon turf; the water drilling rig on Nauvis only). devcheck counts an ore placed only on a planet behind its reach technology as
 obtainable from that technology on (`planet-mining:<resource>`).
+
+The cliffs of the Moon and Mars stand on the rims of their craters, with three gaps per crater. Cliffs and boulders keep 7
+tiles off a vein, so no ore is lost to them, and stay away from the landing site; boulders give stone. Explored chunks of
+saves from before #893 stay as they are (`migrations/2026-12-27-issue-893-crater-cliffs.lua`), new ones get them.
+
+A world a player of the force has been to is on the map's list of surfaces (#892, `scripts/fork-worlds.lua`), as in Space Age.
+
+In Factoriopedia an ore's page names its worlds from the vein data (#891): the raw ore in "Found in", the ore on the map in
+"In the veins of" (map veins). The ores have no autoplace control, by which Factorio would name Nauvis for all of them.
+`check` compares both with the veins of 165.
 
 Between the surfaces: EnderStorage's Ender Chest and Ender Tank (Ender Storage, MV; `scripts/fork-ender.lua`).
 

@@ -32,6 +32,7 @@ zips into a folder and pass --mods-from DIR.
     never be obtained, or no reachable machine with enough fluid inputs/outputs
   * an enabled technology cannot be researched and is not in UNRESEARCHABLE_OK (empty since issue #640: the
     vanilla techs behind a disabled one are disabled), or one of the issue #29 QoL techs is neither researchable nor hidden
+  * a raw ore or an ore on the map names other worlds than those of its veins (issue #891)
   * a fluid that is not hidden (the parameter fluids excepted) is not in the Fluids tab: its subgroup is missing or
     not in the item group "fluids"; fluids in the fallback row gregtorio-fluids-unsorted are a warning
 It also reports how many technologies are researchable and where progression stops.
@@ -1246,6 +1247,32 @@ def check_vein_table(sec, write=False):
         return f"{len(sec['VEINTABLE'])} veins, the table written", []
     return "differs", [f"{VEIN_TABLE_DOC.name}: the vein table differs from the mod's veins (run `devcheck.py check "
                        f"--vein-table`)"]
+
+
+def check_ore_worlds(sec):
+    """Issue #891: a vein ore's page and the page of the raw ore it gives name exactly the worlds whose map generation
+    places it, and no planet lists the ore's autoplace control without placing the ore (Factoriopedia's "Appears on" and
+    the planet's "Contains" would claim it). Returns (info line, problems)."""
+    if "OREWORLDS" not in sec:
+        return "skipped (no OREWORLDS section)", []
+
+    def worlds(text):
+        return {w for w in text.split(",") if w}
+
+    def text(found):
+        return ", ".join(PLANET_NAMES.get(w, w) for w in sorted(found)) or "no world"
+    problems, items, named = [], {}, {}
+    for name, raw, places, entity, item, claims, *_ in sec["OREWORLDS"]:
+        real = worlds(places)
+        items.setdefault(raw, set()).update(real)
+        named[raw] = worlds(item)
+        if worlds(entity) != real:
+            problems.append(f"{name}: lies on {text(real)}, its description names {text(worlds(entity))}")
+        if worlds(claims):
+            problems.append(f"{name}: Factoriopedia lists it on {text(worlds(claims))}, which only has its autoplace control")
+    problems += [f"{raw}: its ore lies on {text(real)}, its description names {text(named[raw])}"
+                 for raw, real in items.items() if named[raw] != real]
+    return f"{len(sec['OREWORLDS'])} vein ores, {sum(1 for r in items.values() if r)} raw ores with their worlds", sorted(problems)
 
 
 ITEM_RENAMES = ROOT / "prototypes" / "data" / "item-renames.lua"
@@ -3692,6 +3719,9 @@ def check(a):
     table_info, vein_doc = check_vein_table(sec, getattr(a, "vein_table", False))
     print(f"\nvein table of docs/ORE-VEINS.md (issue #574): {table_info}")
     report("the vein table of docs/ORE-VEINS.md", vein_doc)
+    worlds_info, ore_worlds = check_ore_worlds(sec)
+    print(f"\nworlds named on the pages of the vein ores (issue #891, prototypes/165-fork-ore-veins.lua): {worlds_info}")
+    report("vein ores whose pages name the wrong worlds", ore_worlds)
     renames_info, renames = check_item_renames(m, getattr(a, "item_renames", False))
     print(f"\nitem renames for the ME network (issue #580, prototypes/data/item-renames.lua): {renames_info}")
     report("the item renames of prototypes/data/item-renames.lua", renames)
@@ -3736,7 +3766,7 @@ def check(a):
               or circuit_icons or pgm_dusts or qft_focus or recycling or quiet or unused_parts or blocks or names or gaps or tree or vanilla or lenses or cut_dry or families or mine_twins
               or unplaceable or pipe_inside or rot_bad or not_mirrored or turned_bad or tool_chain or stale_unlocks or removed_keys or trigger_only or vanilla_ways or armors or spoiling or classic_veins or early
               or furnace or research_counts or nyi_icons or gtnh_icons or overclock or ivm or maint or ebf_heat or radiation
-              or steam or steam_first or nugget or steam_rates or boiler_output or vein_doc or renames or gtnh_numbers or parts_recycling or part_routes or part_crafting or chemistry or metallurgy
+              or steam or steam_first or nugget or steam_rates or boiler_output or vein_doc or ore_worlds or renames or gtnh_numbers or parts_recycling or part_routes or part_crafting or chemistry or metallurgy
               or tick_clashes or png_trns)
     print("\nRESULT:", "OK" if ok else "PROBLEMS FOUND")
     return 0 if ok else 1
@@ -4228,6 +4258,8 @@ def migrate(a):
     print(f"old save with a logistic ME network (items): {setup.group(1) if setup else 'no result'}")
     setup = re.search(r"DEVCHECK-MIGRATE-SETUP-HANDOVER (.*)", log)
     print(f"old save with a network for the hand-over (issue #83): {setup.group(1) if setup else 'no result'}")
+    setup = re.search(r"DEVCHECK-MIGRATE-SETUP-LOOK (.*)", log)
+    print(f"old save with a visited Moon and Mars (issue #893): {setup.group(1) if setup else 'no result'}")
     setup = re.search(r"DEVCHECK-MIGRATE-SETUP-TECHS (.*)", log)
     print(f"old save with researched technologies (issue #91): {setup.group(1) if setup else 'no result'}")
     setup = re.search(r"DEVCHECK-MIGRATE-SETUP-REMOVED (.*)", log)
@@ -4280,6 +4312,9 @@ def migrate(a):
     print(f"turned machines of the old save stay as they are (issue #812): {turned.group(1) if turned else 'no result'}")
     moon = re.search(r"DEVCHECK-MIGRATE-MOON (.*)", log)
     print(f"the Moon's mines of the old save go on (issue #879): {moon.group(1) if moon else 'no result'}")
+    look = re.search(r"DEVCHECK-MIGRATE-LOOK (.*)", log)
+    print(f"explored chunks of the Moon and Mars stay, new ones have cliffs, both on the map's list (issues #893, #892): "
+          f"{look.group(1) if look else 'no result'}")
     patterns = re.search(r"DEVCHECK-MIGRATE-PATTERNS (.*)", log)
     print(f"pattern providers of the old save: {patterns.group(1) if patterns else 'no result'}")
     job = re.search(r"DEVCHECK-MIGRATE-JOB (.*)", log)
@@ -4335,6 +4370,7 @@ def migrate(a):
         and rig and not rig.group(1).startswith("failed") \
         and turned and not turned.group(1).startswith("failed") \
         and moon and not moon.group(1).startswith("failed") \
+        and look and not look.group(1).startswith("failed") \
         and patterns and not patterns.group(1).startswith("failed") and job and not job.group(1).startswith("failed") \
         and items and not items.group(1).startswith("failed") and handover_ok \
         and techs and not techs.group(1).startswith("failed") \

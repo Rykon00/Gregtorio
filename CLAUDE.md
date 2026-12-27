@@ -372,7 +372,7 @@
     gt-end (`tools/gen_icons.py --drawn`); `FORK_ORE_VEINS.table` is devcheck's section VEINTABLE, `check --vein-table`
     writes the vein table of `docs/ORE-VEINS.md` and `check` fails when it differs; the names check fails for a vein control
     without its description; issue #879: the Moon, the planet `gt-moon` (tiles `gt-moon-regolith`, `-mare`, `-crater` and
-    `-crater-rim`: Aquilo's dust tinted grey, placed by `gt_moon_mare` and `gt_moon_crater`; no water, trees or cliffs), its 8
+    `-crater-rim`: Aquilo's dust tinted grey, placed by `gt_moon_mare` and `gt_moon_crater`; no water or trees), its 8
     veins, reached by rocket (176's `WORLDS`: its rocket tier and Reach technology); the next
     world is a row there, a planet in `prototypes/fork-space-planets.lua` (required by 165) and an entry in 163's `planets`
     and `techs`; plan #878: Mars (163's `merged`: Phobos' and Deimos' veins lie there too), the Asteroid Belt (its vein ids
@@ -671,6 +671,17 @@
   in 176's `WORLDS`, the next rocket tier a row in its `ROCKETS`. Each tier has a pad prototype with a fixed recipe (the
   engine keeps a ready rocket when a silo's recipe changes); the panel swaps them (`M.set_rocket`) and gives the rocket back. Nothing of the first trip may need an ore of the Moon.
   `devcheck.py space` (part of `all`, `tools/devcheck/spacemod`) plays the flight there and back, for every tier and world.
+- Looks of the Moon and Mars (issue #893, `prototypes/fork-space-planets.lua`): cliffs on the crater rims (`crater_cliffs`:
+  the contour line of `<crater>_elevation`, three gaps of about 12 tiles per crater so that every crater is entered on
+  foot, none near the landing site or a vein), boulders that give only stone, decorative stones, all tinted copies of
+  Factorio's and Space Age's prototypes. Of autoplaced prototypes with the same `order` only the likeliest is placed on a
+  tile. A tile that is there already keeps its colour (explored chunks of old saves); new contrast is a new tile. A surface
+  keeps its map settings in the save: a change of a world's terrain needs a migration that calls the remote
+  `fork-worlds.renew_terrain`, or `fork-ore-veins.migrate` takes the surface for a foreign one and deletes chunks.
+- Other worlds on the map (issue #892, `scripts/fork-worlds.lua`): Factorio lists the surfaces in remote view once a force
+  has a second space location unlocked, also hidden ones and without space platforms. The script unlocks a world for a
+  force when one of its players gets there (again after `reset_technology_effects`, which locks it) and takes the entry
+  "Space map" away. Looking makes no surface.
 - Mechanical armor (issue #898, `prototypes/177-fork-mechanical-armor.lua`, no script): strictly GTNH's tiers, HV the armor
   with a 5 x 5 grid, EV the Jetpack (`provides_flight`, a property of the armor, so an upgrade), IV the Vectored Jetpack
   with a 5 x 7 grid and the equipment category `mechanical-armor-t2`, which only the Sprint Boosters (movement bonus,

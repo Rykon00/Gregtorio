@@ -440,7 +440,9 @@ for _, x in ipairs(ores) do
 	r.category = "gt-ore"
 	r.order = "g-" .. x
 	r.minable = { mining_time = 2, result = raw_of(x) }   -- slower than vanilla ore by hand (1)
-	r.autoplace = { control = GRID, order = "g-" .. x, probability_expression = table.concat(terms, " + "),
+	--- (issue #891: no `control`. Factoriopedia lists a resource under every planet that has its control, so with the grid's
+	--- every ore "appears on" Nauvis; the sliders are read by the expressions, #529)
+	r.autoplace = { order = "g-" .. x, probability_expression = table.concat(terms, " + "),
 		richness_expression = "gt_ore_richness" }
 	r.stage_counts = { 1000, 750, 500, 300, 150, 75, 30, 1 }
 	r.stages.sheet.tint = { 0.72, 0.72, 0.74 }
@@ -518,7 +520,9 @@ FORK_ORE_VEINS.fill = tonumber(E.gt_fill)   -- GT's chance of a tile x this (the
 ---   * every vein control gets a description: one line per ore with its icon and the layers it holds (primary,
 ---     secondary, in between, sporadic; an ore of two layers once), GT's weight, density and size, and per surface its
 ---     share of the cells with a vein (`[fork-vein]` locale keys, the numbers as parameters);
----   * in map-vein mode a raw ore of a vein says in its description which veins hold it and in which layers;
+---   * in map-vein mode a raw ore of a vein says in its description which veins hold it, on which worlds and in which
+---     layers, and an ore on the map names its worlds (issue #891: every world but Nauvis is a hidden planet, which
+---     Factoriopedia leaves out of its own "Appears on"); devcheck's section OREWORLDS compares both with the planets;
 ---   * every surface but Nauvis has an icon of their own (graphics/icons/<planet>.png, drawn by
 ---     tools/gen_icons.py --drawn).
 --- FORK_ORE_VEINS.table (one row per placed vein) is devcheck's section VEINTABLE for the vein table of
@@ -576,15 +580,34 @@ for dim, list in pairs(planet_veins) do
 end
 
 FORK_ORE_VEINS.table = {}
-local found = {}   -- raw ore -> { localised vein lines }
+--- raw ore -> { { key = worlds, planets, veins = { localised } } }: its veins grouped by the worlds they lie on, and
+--- resource -> { planet = true }
+local found, on_planets = {}, {}
+local function add_found(raw, planets, vein)
+	local key, list = table.concat(planets, ","), found[raw] or {}
+	found[raw] = list
+	for _, g in ipairs(list) do
+		if g.key == key then g.veins[#g.veins + 1] = vein return end
+	end
+	list[#list + 1] = { key = key, planets = planets, veins = { vein } }
+end
+local function world_names(planets)
+	local out = {}
+	for i, p in ipairs(planets) do out[i] = { "space-location-name." .. p } end
+	return join(out, ", ")
+end
 for _, v in ipairs(FORK_ORE_VEINS.placed) do
 	local m = v.mix
 	local ores, lines = vein_ores(m), {}
+	local where = {}
+	for i, dim in ipairs(v.dimensions) do where[i] = FORK_ORE_VEINS.planets[dim] end
 	for _, o in ipairs(ores) do
 		local raw = raw_of(o.ore)
 		lines[#lines + 1] = { "fork-vein.ore", raw, item_name(raw), roles_text(o.roles) }
-		found[raw] = found[raw] or {}
-		table.insert(found[raw], { "fork-vein.found-in-vein", m.label, roles_text(o.roles) })
+		add_found(raw, where, { "fork-vein.found-in-vein", m.label, roles_text(o.roles) })
+		local at = on_planets["gt-ore-" .. o.ore] or {}
+		on_planets["gt-ore-" .. o.ore] = at
+		for _, p in ipairs(where) do at[p] = true end
 	end
 	local surfaces, planets = {}, {}
 	for _, dim in ipairs(v.dimensions) do
@@ -605,10 +628,21 @@ if not FORK_CLASSIC_ORES then
 	for raw, list in pairs(found) do
 		local it = data.raw.item[raw]
 		if it then
-			local line = { "fork-vein.found-in", join(list, ", ") }
+			local groups = {}
+			for i, g in ipairs(list) do groups[i] = { "fork-vein.found-on-world", world_names(g.planets), join(g.veins, ", ") } end
+			local line = { "fork-vein.found-in", join(groups, "\n") }
 			local desc = it.localised_description or { "item-description." .. raw }
 			it.localised_description = { "?", { "", desc, "\n", line }, line }
 		end
+	end
+	for name, at in pairs(on_planets) do
+		local list = {}
+		for p in pairs(at) do list[#list + 1] = p end
+		table.sort(list, function(a, b)
+			local pa, pb = data.raw.planet[a].surface_properties, data.raw.planet[b].surface_properties
+			return pa["gt-dimension"] < pb["gt-dimension"]
+		end)
+		data.raw.resource[name].localised_description = { "fork-vein.appears-on", world_names(list) }
 	end
 end
 

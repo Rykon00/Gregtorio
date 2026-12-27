@@ -67,6 +67,60 @@ local function every(list, test)
 	return true
 end
 
+--- issue #893: the cliffs, boulders and stones of a world and the ways into its craters: the world, the expression of its
+--- craters. A path is asked for from the landing site to the middle of the nearest craters with cliffs.
+local LOOK = { { MOON, "gt_moon_crater" }, { "gt-mars", "gt_mars_crater" } }
+local function look(w)
+	local s, crater = game.surfaces[w[1]], w[2]
+	s.request_to_generate_chunks({ 0, 0 }, 11)
+	s.force_generate_chunk_requests()
+	local n = { cliffs = s.count_entities_filtered{ name = w[1] .. "-cliff" }, boulders = s.count_entities_filtered{ name = { w[1] .. "-boulder", w[1] .. "-huge-boulder" } },
+		stones = #s.find_decoratives_filtered{ name = { w[1] .. "-stones", w[1] .. "-small-stones" } } }
+	log("DEVCHECK-SPACE-STEP " .. w[1] .. ": " .. n.cliffs .. " cliffs, " .. n.boulders .. " boulders, " .. n.stones .. " stones")
+	for kind, count in pairs(n) do expect(count > 20, w[1] .. " has " .. count .. " " .. kind) end
+	expect(s.count_entities_filtered{ type = { "cliff", "simple-entity" }, position = { 0, 0 }, radius = 28 } == 0, "a cliff or boulder at the landing site of " .. w[1])
+	for _, e in pairs(s.find_entities_filtered{ type = { "cliff", "simple-entity" } }) do
+		if e.type == "simple-entity" then
+			for _, p in pairs(e.prototype.mineable_properties.products) do expect(p.name == "stone", e.name .. " gives " .. p.name) end
+		end
+		if s.count_entities_filtered{ type = "resource", area = e.bounding_box, limit = 1 } > 0 then
+			fail(e.name .. " on ore of " .. w[1] .. " at " .. e.position.x .. ", " .. e.position.y)
+		end
+	end
+	--- the craters, by the middle that the points of a grid give
+	local at, points = {}, {}
+	for x = -310, 310, 6 do for y = -310, 310, 6 do points[#points + 1] = { x, y } end end
+	local v = s.calculate_tile_properties({ crater, crater .. "_cx", crater .. "_cy", crater .. "_radius" }, points)
+	for i = 1, #points do
+		if v[crater][i] < 0.9 and v[crater .. "_radius"][i] >= 12 then
+			local c = { x = v[crater .. "_cx"][i], y = v[crater .. "_cy"][i], r = v[crater .. "_radius"][i] }
+			local known = false
+			for _, k in pairs(at) do if (k.x - c.x) ^ 2 + (k.y - c.y) ^ 2 < 25 then known = true end end
+			if not known and math.max(math.abs(c.x), math.abs(c.y)) + c.r < 300 then at[#at + 1] = c end
+		end
+	end
+	expect(#at > 0, w[1] .. " has no crater with cliffs near the landing site")
+	table.sort(at, function(a, b) return a.x ^ 2 + a.y ^ 2 < b.x ^ 2 + b.y ^ 2 end)
+	local char = prototypes.entity.character
+	local start = s.find_non_colliding_position("character", { 0, 27 }, 5, 0.5)   -- (beside the walls that a step built)
+	for i = 1, math.min(#at, 12) do
+		local c = at[i]
+		local goal = s.find_non_colliding_position("character", { c.x, c.y }, 8, 0.5)
+		local id = s.request_path{ bounding_box = char.collision_box, collision_mask = char.collision_mask, start = start, goal = goal,
+			force = "player", radius = 2, pathfind_flags = { cache = false, low_priority = false } }
+		storage.paths[id] = w[1] .. "'s crater at " .. math.floor(c.x) .. ", " .. math.floor(c.y)
+		storage.walks = storage.walks + 1
+	end
+end
+
+script.on_event(defines.events.on_script_path_request_finished, function(event)
+	local what = storage.paths and storage.paths[event.id]
+	if not what then return end
+	expect(event.path and not event.try_again_later, "no way on foot from the landing site to " .. what .. (event.try_again_later and " (pathfinder busy)" or ""))
+	storage.paths[event.id] = nil
+	storage.walks = storage.walks - 1
+end)
+
 local STEPS = {
 	{ "nothing of a space platform shows", 60, function() return true end, function()
 		for _, n in pairs({ "space-platform-foundation", "asteroid-collector", "thruster", "cargo-landing-pad", "rocket-silo" }) do
@@ -141,6 +195,23 @@ local STEPS = {
 	{ "both land on the Moon", 3000, function() return stands(storage.cs[1], MOON) and stands(storage.cs[2], MOON) end, function()
 		local m, f = game.surfaces[MOON], game.forces.player
 		storage.flight = game.tick - storage.since
+		--- issue #892: the map's list of surfaces has the worlds the force has reached, for good, and nothing of platforms
+		--- (characters stand in for players, whose arrival the script sees itself)
+		local other = game.create_force("devcheck-other")
+		expect(not f.is_space_location_unlocked(MOON), "the Moon is on the map's list before a player is there")
+		remote.call("fork-worlds", "arrive", MOON, "player")
+		expect(f.is_space_location_unlocked(MOON) and f.is_space_location_unlocked("nauvis"), "the reached Moon is not on the map's list")
+		f.reset_technology_effects()
+		expect(f.is_space_location_unlocked(MOON), "the Moon leaves the map's list when the technology effects are reset")
+		remote.call("fork-worlds", "on_update")
+		expect(not other.is_space_location_unlocked(MOON), "a force that was never there has the Moon on its list")
+		other.chart(m, { { 0, 0 }, { 1, 1 } })   -- (charted in the next ticks: the next step looks)
+		for name, planet in pairs(game.planets) do
+			if name ~= "nauvis" and name ~= MOON then
+				expect(not f.is_space_location_unlocked(name) and not planet.surface, name .. " is on the map's list or has a surface, nobody was there")
+			end
+		end
+		expect(not f.is_space_platforms_unlocked() and not other.is_space_platforms_unlocked(), "the space platforms are unlocked")
 		expect(m.get_property("gt-dimension") == 5, "the Moon's gt-dimension is " .. m.get_property("gt-dimension"))
 		local landers = m.find_entities_filtered{ name = LANDER }
 		expect(#landers == 1, #landers .. " landers on the Moon")
@@ -175,6 +246,10 @@ local STEPS = {
 		storage.cs[2] = m.create_entity{ name = "character", position = m.find_non_colliding_position("character", { 0, 0 }, 50, 0.5), force = f }
 	end },
 	{ "the lander is ready", 2400, function() return storage.lander.rocket_silo_status == READY end, function()
+		local other = game.forces["devcheck-other"]
+		remote.call("fork-worlds", "on_update")
+		expect(other.is_space_location_unlocked(MOON) and other.is_space_location_unlocked("nauvis"), "an update does not put the Moon a force has charted on its list")
+		game.merge_forces(other, "neutral")
 		local ok, why = space("home", storage.lander, storage.cs[1])
 		expect(ok, "the lander does not take the first character: " .. tostring(why))
 		refused("lander-not-ready", space("home", storage.lander, storage.cs[2]))
@@ -277,6 +352,11 @@ local STEPS = {
 			expect(free > 1600, t[4] .. " has " .. free .. " tiles of ground around the landing site")
 		end
 	end },
+	{ "the Moon and Mars have their look", 10, function() return true end, function()
+		storage.paths, storage.walks = {}, 0
+		for _, w in ipairs(LOOK) do look(w) end
+	end },
+	{ "every crater is reached on foot", 1800, function() return storage.walks == 0 end, function() end },
 	{ "seven landers are ready", 2400, function()
 		return every(TIERS, function(_, i) return storage.landers[i] and storage.landers[i].rocket_silo_status == READY end)
 	end, function()
