@@ -873,6 +873,7 @@ data:extend({
       { type = "unlock-recipe", recipe = "constant-combinator" },
       { type = "unlock-recipe", recipe = "display-panel" },
       { type = "unlock-recipe", recipe = "power-switch" },
+      { type = "unlock-recipe", recipe = "programmable-speaker" },   -- fork, issue #896
     },
 	prerequisites = { "automation-2" },
 	unit =

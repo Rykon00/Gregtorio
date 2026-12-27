@@ -84,6 +84,10 @@ PREFIX = {
     "nanite": ["%s-nanite", "%s-nanites"], "dustRefined": ["refined-%s-dust"],
     "milled": ["milled-%s"], "plateDoubleHybrid": [], "sheetmetal": [],
 }
+#: issue #895: the parts whose Gregtorio item is not <material>-<form> (FORK_PART_NAME of prototypes/fork-part-names.lua:
+#: copper-wire is Factorio's wire tool, GT's Copper Wire is gt-copper-wire); recipe names keep <material>-<form>
+PART_NAME = {"copper-wire": "gt-copper-wire"}
+PART_OF = {v: k for k, v in PART_NAME.items()}
 #: ore dictionary prefixes GT's ore blocks use (oreEndstone, oreNetherrack, ...): all are the raw ore
 ORE_BLOCK = re.compile(r"^ore[A-Z]\w*$")
 #: prefixes of items that are fluid containers: the fluid they hold, 1000 L per item
@@ -342,16 +346,17 @@ class Gregtorio:
                     section = m.group(1)
                 elif "=" in line and section in ("item-name", "entity-name", "fluid-name"):
                     k, v = line.split("=", 1)
-                    if k in self.items or k in self.fluids:
+                    if (k in self.items or k in self.fluids) and k not in PART_NAME:
                         self.locale.setdefault(v.strip().lower(), k)
         # material index per pattern: nohyphen(material) -> item
+        # (issue #895: a part under another name counts under its form's, whose own name is no part)
         self.forms = {}
         pats = {p for ps in PREFIX.values() for p in ps}
         for p in pats:
             rx = re.compile("^" + re.escape(p).replace("%s", "(.+)") + "$")
             idx = {}
             for it in self.items:
-                m = rx.match(it)
+                m = None if it in PART_NAME else rx.match(PART_OF.get(it, it))
                 # (issue #836: raw-silicon is GT's dust of Silicon, not its raw ore)
                 if m and not (p.startswith("raw-") and it in NOT_ORE_FORM):
                     idx.setdefault(nohyphen(m.group(1)), it)
@@ -1188,7 +1193,7 @@ def recycling_imports(dump, g):
         if r.get("hidden") or len(items) != 1:
             continue
         kind = next((k for k, f in KIND_FAMILY.items() if f == r["family"]), None)
-        if kind and r["name"] == f"recycling-{kind}-{items[0]}":
+        if kind and r["name"] == f"recycling-{kind}-{PART_OF.get(items[0], items[0])}":
             continue
         taken[r["family"]].add(items[0])
     out, seen, skipped, others = [], set(), Counter(), set()
@@ -1383,7 +1388,7 @@ def route_imports(dump, g, table=None, chemistry=False):
                 left["more fluids than the machines have"] += 1
                 continue
         src = first or next(iter(mapped["fin"]))
-        name = f"gt-{verb}-{product}-from-{src}"
+        name = f"gt-{verb}-{PART_OF.get(product, product)}-from-{PART_OF.get(src, src)}"
         fluid = next((f for f in mapped["fin"] if f != src), None)
         if fluid:
             name += f"-with-{fluid}"
@@ -1497,10 +1502,11 @@ def crafting_imports(dump, g):
                g.by_main.get(("crafting-or-assembling", next(iter(mapped["ins"])), product), [])):
             left["hand route Gregtorio has (with or without tools)"] += 1
             continue
-        name = f"{product}-crafting-table"
+        part = PART_OF.get(product, product)
+        name = f"{part}-crafting-table"
         if name in taken_names or name in out:
             src = next((i for i in mapped["ins"] if i not in TOOL_CHARGES.values()), next(iter(mapped["ins"])))
-            name = f"{product}-crafting-table-from-{src}"
+            name = f"{part}-crafting-table-from-{PART_OF.get(src, src)}"
         if name in taken_names or name in out:
             left["same name"] += 1
             continue

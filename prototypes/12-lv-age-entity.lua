@@ -778,7 +778,7 @@ create_item{
 	name = "lv-alloy-smelter",
 	subgroup = "lv-age-production-machine",
 	ingredients = {
-		{type = "item", name = "copper-wire", amount = 16},
+		{type = "item", name = "gt-copper-wire", amount = 16},
 		{type = "item", name = "tin-cable", amount = 2},
 		{type = "item", name = "electronic-circuit", amount = 2},
 		{type = "item", name = "lv-machine-hull", amount = 1},

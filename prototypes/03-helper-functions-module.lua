@@ -517,12 +517,15 @@ function create_metal_parts(def)
 	end
 
 	if def.make_wire then
+		local wire = FORK_PART_NAME[material .. "-wire"] or material .. "-wire"   -- Fork: issue #895
 		create_item{
-			name = material .. "-wire",
+			name = wire,
+			icon = ICON_PATH .. material .. "-wire.png",
+			recipe_name = material .. "-wire",
 			category = "lv-wiremill-recipes",
 			energy_required = speed * 1.5,
 			ingredients = {{type = "item", name = material .. "-ingot", amount = 1}},
-			results = {{type = "item", name = material .. "-wire", amount = 2}},
+			results = {{type = "item", name = wire, amount = 2}},
 			order = "e[wire]"
 		}
 	end

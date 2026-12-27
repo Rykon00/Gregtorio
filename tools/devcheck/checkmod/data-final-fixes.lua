@@ -221,6 +221,54 @@ local to = {}
 for name, reason in pairs(FORK_TRIGGER_ONLY_ITEMS or {}) do to[#to + 1] = name .. "\t" .. reason end
 section("TRIGGERONLYOK", to)
 
+--- Issues #894, #895, #897: rules about vanilla things Gregtorio must not break, read by check_vanilla_ways.
+--- CONTAINERS name, fast_replaceable_group, circuit_wire_max_distance: the chests a player can place (not hidden)
+--- CURSORITEMS name, type and flags before Gregtorio (FORK_CURSOR_ITEMS), type and flags after the load ("" when gone)
+--- SHORTCUTS name, technology, its state (ok, missing, disabled) | PLANETS name, number of its main tracks
+--- VANILLAWAYSOK rule, name, reason: the allow-lists of prototypes/100-fork-fixes.lua
+local cont, cur, short, plan, ways = {}, {}, {}, {}, {}
+local placeable = {}
+for t in pairs(defines.prototypes.item) do
+	for _, it in pairs(data.raw[t] or {}) do
+		if it.place_result and not it.hidden then placeable[it.place_result] = true end
+	end
+end
+for name, c in pairs(data.raw.container or {}) do
+	if placeable[name] and not c.hidden then
+		cont[#cont + 1] = name .. "\t" .. (c.fast_replaceable_group or "") .. "\t" .. tostring(c.circuit_wire_max_distance or 0)
+	end
+end
+for name, old in pairs(FORK_CURSOR_ITEMS or {}) do
+	local now, flags = "", ""
+	for t in pairs(defines.prototypes.item) do
+		local it = data.raw[t] and data.raw[t][name]
+		if it then now, flags = t, table.concat(it.flags or {}, ",") end
+	end
+	cur[#cur + 1] = table.concat({ name, old.type, old.flags, now, flags }, "\t")
+end
+for name, s in pairs(data.raw.shortcut or {}) do
+	local t = s.technology_to_unlock
+	if t then
+		local tech = data.raw.technology[t]
+		short[#short + 1] = name .. "\t" .. t .. "\t"
+			.. (not tech and "missing" or (tech.enabled == false or tech.hidden) and "disabled" or "ok")
+	end
+end
+for name in pairs(data.raw.planet or {}) do
+	local n = 0
+	for _, s in pairs(data.raw["ambient-sound"] or {}) do
+		for _, p in pairs(s.track_type == "main-track" and s.planets or {}) do if p == name then n = n + 1 end end
+	end
+	plan[#plan + 1] = name .. "\t" .. n
+end
+for name, why in pairs(FORK_CONTAINERS_PLAIN or {}) do ways[#ways + 1] = "container\t" .. name .. "\t" .. why end
+for name, why in pairs(FORK_SHORTCUTS_LOCKED or {}) do ways[#ways + 1] = "shortcut\t" .. name .. "\t" .. why end
+section("CONTAINERS", cont)
+section("CURSORITEMS", cur)
+section("SHORTCUTS", short)
+section("PLANETS", plan)
+section("VANILLAWAYSOK", ways)
+
 --- Issue #616: the machines GT overclocking changed (prototypes/fork-gt-overclocking.lua) with their factor, and every
 --- electric crafting machine with its crafting speed (and, issue #864, its tier's speed: a multiblock's crafting speed holds
 --- GT's parallels, FORK_MACHINE_TIER_SPEED); the first row says whether the setting is on (absent in older versions)
