@@ -23,8 +23,12 @@ local ME = ME_NETWORK
 --- from migrations/*.json) is renamed for the ME network too: the engine renames it in inventories only, the network keeps
 --- its contents in script storage and maps them when it loads a save without the old item (me-network issue #503;
 --- ME_NETWORK.replace_item exists since me-network 0.5.10)
+--- Issue #895: an item renamed because its old name belongs to Factorio (FORK_PART_NAME: copper-wire, the wire tool) is
+--- replaced although an item of that name still exists (the third argument, me-network 0.7.15)
 if ME.replace_item then
-	for _, pair in ipairs(require("prototypes.data.item-renames")) do ME.replace_item(pair[1], pair[2]) end
+	for _, pair in ipairs(require("prototypes.data.item-renames")) do
+		ME.replace_item(pair[1], pair[2], FORK_PART_NAME[pair[1]] == pair[2])
+	end
 end
 
 --- Issue #214: every recipe of me-network (ME_NETWORK.recipes) gets its Gregtorio recipe in this file. FORK_ME_RECIPES
@@ -1131,10 +1135,11 @@ end
 
 --- issue #212: IV, after the cards (the Wireless Booster goes into the access point's card slots), which come after the
 --- battery, the EV electrolyzer of the charger and the ender pearl of the booster (me-network: after me-upgrade-cards and
---- battery, 500 units of 3 packs); issue #215: the ME Wireless Terminal Module stays locked (FORK_RECIPES_LOCKED)
+--- battery, 500 units of 3 packs); issue #898: with the ME Wireless Terminal Module, for the mechanical armor's grid (177;
+--- locked by issue #215 while no armor had a grid)
 if HAS_WIRELESS then
 	tech("me-wireless", { "me-upgrade-cards" }, 6, 1200, {
-		"me-wireless-access-point", "me-wireless-booster", "me-wireless-terminal", "me-charger",
+		"me-wireless-access-point", "me-wireless-booster", "me-wireless-terminal", "me-charger", "me-wireless-module",
 	})
 	--- issue #352: the Wireless Link (me-network 0.5.4) after the wireless terminal, as me-network puts it
 	if data.raw.technology["me-wireless-link"] then

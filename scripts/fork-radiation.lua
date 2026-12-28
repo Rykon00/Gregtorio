@@ -2,7 +2,7 @@
 --- FORK RADIATION (issue #621; prototypes/172-fork-radiation.lua, startup setting gregtorio-continued-radiation)
 --- Every 60 ticks each player's character takes, for each radioactive item it carries (main inventory, trash, cursor),
 --- GT's level x (the items / 64, at least 1) poison damage, unless its armor is one of the mod data's (the Hazmat Suit,
---- the late armors). Nothing runs with the setting off.
+--- the late armors) or has GT's Hazmat augment in its grid. Nothing runs with the setting off.
 --------------------------------------------------------------------------------
 
 local M = {}
@@ -27,6 +27,11 @@ function M.dose(character)
 	local armor = character.get_inventory(defines.inventory.character_armor)
 	local worn = armor and armor[1] and armor[1].valid_for_read and armor[1].name
 	if worn and d.protect[worn] then return 0 end
+	--- (issue #898: the Hazmat augment in the armor's grid)
+	local grid = worn and armor[1].grid
+	if grid then
+		for _, name in pairs(d.equipment) do if grid.find(name) then return 0 end end
+	end
 	local counts = {}
 	for _, id in pairs({ defines.inventory.character_main, defines.inventory.character_trash }) do
 		local inv = character.get_inventory(id)

@@ -76,7 +76,8 @@ local FORMS = {
 	{ "", "-bolt", 1 / 8 }, { "", "-screw", 1 / 8 }, { "", "-ring", 1 / 4 }, { "", "-gear", 1 }, { "", "-rotor", 4.25 },
 	{ "", "-wire", 1 / 2 }, { "", "-cable", 1 / 2 }, { "", "-dust", 1 },
 }
-local SPECIAL = { ["iron-stick"] = { "iron", 1 / 2 }, ["iron-gear-wheel"] = { "iron", 1 } }
+local SPECIAL = { ["iron-stick"] = { "iron", 1 / 2 }, ["iron-gear-wheel"] = { "iron", 1 },
+	["gt-copper-wire"] = { "copper", 1 / 2 } }   -- (issue #895)
 --- a metal's arc smelting material (GT Materials.mArcSmeltInto; iron stays iron: GT5-Unofficial merged the wrought iron it
 --- used to arc-smelt into with Cast Iron, which arc-smelts into itself, issue #448)
 local ARC_INTO = { ["copper"] = "annealed-copper" }
@@ -213,7 +214,7 @@ FORK_RECYCLING.on = settings.startup["gregtorio-continued-recycling-recipes"] ==
 --- unlocks it with a hidden effect, so the technologies' unlock lists do not list it either
 local function recipe(kind, category, item, time, ingredients, results)
 	if not FORK_RECYCLING.on then return end
-	local name = "recycling-" .. kind .. "-" .. item
+	local name = "recycling-" .. kind .. "-" .. (FORK_PART_OF[item] or item)
 	data:extend({ {
 		type = "recipe", name = name, categories = { category }, enabled = false, energy_required = time,
 		ingredients = ingredients, results = results, subgroup = "fork-recycling-" .. kind,
@@ -336,7 +337,7 @@ do
 	FORK_RECYCLING.parts = 0
 	for _, p in pairs(PARTS) do
 		local kind, item = p[1], p[2]
-		if item_exists(item) and not data.raw.recipe["recycling-" .. kind .. "-" .. item] then
+		if item_exists(item) and not data.raw.recipe["recycling-" .. kind .. "-" .. (FORK_PART_OF[item] or item)] then
 			local ing = { { type = "item", name = item, amount = 1 } }
 			for _, f in pairs(p.f or {}) do ing[#ing + 1] = { type = "fluid", name = f[1], amount = grid(f[2]) } end
 			local res = {}

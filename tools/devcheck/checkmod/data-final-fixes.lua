@@ -209,6 +209,89 @@ if FORK_BOILER_OUTPUT then
 end
 section("BOILEROUTPUT", bo)
 
+--- Issue #889: every recipe that makes steam or superheated steam in an electric machine: machine, recipe, fluid, the
+--- power the craft draws (J, the machine's energy_usage x time / speed), the power the best generator gets out of the steam
+--- (J, less the steam that goes in), that generator. A generator's share is its effectivity of the fluid's fuel_value; a
+--- turbine that gives another steam back (145's high pressure one, mod data `fork-power`: cooled, ratio) counts what the
+--- best generator gets out of that one too.
+local sp = {}
+do
+	local energy = require("util").parse_energy
+	local STEAM = { steam = true, ["superheated-steam"] = true }
+	local md = data.raw["mod-data"] and data.raw["mod-data"]["fork-power"]
+	md = md and md.data or {}
+	local best = {}
+	local function worth(fluid, depth)
+		local f = data.raw.fluid[fluid]
+		if not f or not f.fuel_value or depth > 3 then return 0, "-" end
+		if best[fluid] then return best[fluid][1], best[fluid][2] end
+		local top, by = 0, "-"
+		for name, g in pairs(data.raw.generator or {}) do
+			local filter = g.fluid_box and g.fluid_box.filter
+			local burns = filter == fluid
+			if not filter then
+				burns = (md.fuels or {})[name] == nil
+				for _, x in pairs((md.fuels or {})[name] or {}) do if x == fluid then burns = true end end
+			end
+			if g.burns_fluid and burns then
+				local j, back = energy(f.fuel_value) * (g.effectivity or 1), nil
+				for _, t in pairs(md.turbines or {}) do if t == name then back = (md.cooled or {})[fluid] end end
+				if back and STEAM[back] then j = j + ((md.ratio or {})[fluid] or 1) * worth(back, depth + 1) end
+				if j > top then top, by = j, name end
+			end
+		end
+		best[fluid] = { top, by }
+		return top, by
+	end
+	for fluid in pairs(STEAM) do
+		local j, by = worth(fluid, 0)
+		sp[#sp + 1] = table.concat({ "#worth", fluid, string.format("%.6g", j), by }, "\t")
+	end
+	local by_category = {}
+	for rname, r in pairs(data.raw.recipe) do
+		local j, made = 0, nil
+		for _, x in pairs(r.results or {}) do
+			if x.type == "fluid" and STEAM[x.name] then
+				j = j + (x.amount or x.amount_max or 0) * (x.independent_probability or 1) * worth(x.name, 0)
+				made = made or x.name
+			end
+		end
+		for _, x in pairs(made and r.ingredients or {}) do
+			if x.type == "fluid" and STEAM[x.name] then j = j - (x.amount or 0) * worth(x.name, 0) end
+		end
+		if made then
+			for _, c in pairs(r.categories or { "crafting" }) do
+				by_category[c] = by_category[c] or {}
+				table.insert(by_category[c], { rname, made, j, r.energy_required or 0.5 })
+			end
+		end
+	end
+	for _, t in pairs({ "assembling-machine", "furnace" }) do
+		for name, m in pairs(data.raw[t] or {}) do
+			if m.energy_source and m.energy_source.type == "electric" then
+				local seen = {}
+				for _, c in pairs(m.crafting_categories or {}) do
+					for _, r in pairs(by_category[c] or {}) do
+						if not seen[r[1]] and (not m.fixed_recipe or m.fixed_recipe == "" or m.fixed_recipe == r[1]) then
+							seen[r[1]] = true
+							--- (parse_energy gives a power as the energy of a tick)
+							local cost = energy(m.energy_usage) * 60 * r[4] / (m.crafting_speed or 1)
+							local _, by = worth(r[2], 0)
+							sp[#sp + 1] = table.concat({ name, r[1], r[2], string.format("%.6g", cost),
+								string.format("%.6g", r[3]), by }, "\t")
+						end
+					end
+				end
+			end
+		end
+	end
+end
+section("STEAMPOWER", sp)
+--- the recipes whose steam comes from the chemicals that go in (FORK_STEAM_POWER_OK of prototypes/101-fork-machines.lua)
+local spk = {}
+for name, reason in pairs(FORK_STEAM_POWER_OK or {}) do spk[#spk + 1] = name .. "\t" .. reason end
+section("STEAMPOWEROK", spk)
+
 --- Issue #126: the recipes of items only the crafting table, the ME Molecular Assembler or the hand can make, on purpose
 --- (FORK_RECIPES_TABLE_ONLY in prototypes/148-fork-gtnh-table-items.lua; absent in older versions)
 local tk = {}
@@ -220,6 +303,85 @@ section("TABLEONLYOK", tk)
 local to = {}
 for name, reason in pairs(FORK_TRIGGER_ONLY_ITEMS or {}) do to[#to + 1] = name .. "\t" .. reason end
 section("TRIGGERONLYOK", to)
+
+--- Issues #894, #895, #897: rules about vanilla things Gregtorio must not break, read by check_vanilla_ways.
+--- CONTAINERS name, fast_replaceable_group, circuit_wire_max_distance: the chests a player can place (not hidden)
+--- CURSORITEMS name, type and flags before Gregtorio (FORK_CURSOR_ITEMS), type and flags after the load ("" when gone)
+--- SHORTCUTS name, technology, its state (ok, missing, disabled) | PLANETS name, number of its main tracks
+--- VANILLAWAYSOK rule, name, reason: the allow-lists of prototypes/100-fork-fixes.lua
+local cont, cur, short, plan, ways = {}, {}, {}, {}, {}
+local placeable = {}
+for t in pairs(defines.prototypes.item) do
+	for _, it in pairs(data.raw[t] or {}) do
+		if it.place_result and not it.hidden then placeable[it.place_result] = true end
+	end
+end
+for name, c in pairs(data.raw.container or {}) do
+	if placeable[name] and not c.hidden then
+		cont[#cont + 1] = name .. "\t" .. (c.fast_replaceable_group or "") .. "\t" .. tostring(c.circuit_wire_max_distance or 0)
+	end
+end
+for name, old in pairs(FORK_CURSOR_ITEMS or {}) do
+	local now, flags = "", ""
+	for t in pairs(defines.prototypes.item) do
+		local it = data.raw[t] and data.raw[t][name]
+		if it then now, flags = t, table.concat(it.flags or {}, ",") end
+	end
+	cur[#cur + 1] = table.concat({ name, old.type, old.flags, now, flags }, "\t")
+end
+for name, s in pairs(data.raw.shortcut or {}) do
+	local t = s.technology_to_unlock
+	if t then
+		local tech = data.raw.technology[t]
+		short[#short + 1] = name .. "\t" .. t .. "\t"
+			.. (not tech and "missing" or (tech.enabled == false or tech.hidden) and "disabled" or "ok")
+	end
+end
+for name in pairs(data.raw.planet or {}) do
+	local n = 0
+	for _, s in pairs(data.raw["ambient-sound"] or {}) do
+		for _, p in pairs(s.track_type == "main-track" and s.planets or {}) do if p == name then n = n + 1 end end
+	end
+	plan[#plan + 1] = name .. "\t" .. n
+end
+for name, why in pairs(FORK_CONTAINERS_PLAIN or {}) do ways[#ways + 1] = "container\t" .. name .. "\t" .. why end
+for name, why in pairs(FORK_SHORTCUTS_LOCKED or {}) do ways[#ways + 1] = "shortcut\t" .. name .. "\t" .. why end
+section("CONTAINERS", cont)
+section("CURSORITEMS", cur)
+section("SHORTCUTS", short)
+section("PLANETS", plan)
+section("VANILLAWAYSOK", ways)
+
+--- Issue #898: ARMORS armor, width, height and categories of its grid, flies (true/false), its pictures (walk, fly, corpse)
+--- EQUIPMENT item, width, height and categories of the equipment it places
+local arm, equ = {}, {}
+for name, a in pairs(data.raw.armor or {}) do
+	local grid = a.equipment_grid and data.raw["equipment-grid"][a.equipment_grid]
+	local pics = {}
+	for _, set in pairs(data.raw.character.character.animations or {}) do
+		for _, n in pairs(set.armors or {}) do
+			if n == name then
+				pics[#pics + 1] = "walk"
+				if set.idle_with_gun_in_air and set.take_off and set.landing then pics[#pics + 1] = "fly" end
+			end
+		end
+	end
+	if data.raw["character-corpse"]["character-corpse"].armor_picture_mapping[name] then pics[#pics + 1] = "corpse" end
+	arm[#arm + 1] = table.concat({ name, grid and grid.width or 0, grid and grid.height or 0,
+		grid and table.concat(grid.equipment_categories, ",") or "", tostring(a.provides_flight == true), table.concat(pics, ",") }, "\t")
+end
+local equipments = {}
+for t in pairs(defines.prototypes.equipment) do for n, e in pairs(data.raw[t] or {}) do equipments[n] = e end end
+for t in pairs(defines.prototypes.item) do
+	for _, it in pairs(data.raw[t] or {}) do
+		local e = it.place_as_equipment_result and equipments[it.place_as_equipment_result]
+		if e then
+			equ[#equ + 1] = table.concat({ it.name, e.shape.width, e.shape.height, table.concat(e.categories, ",") }, "\t")
+		end
+	end
+end
+section("ARMORS", arm)
+section("EQUIPMENT", equ)
 
 --- Issue #616: the machines GT overclocking changed (prototypes/fork-gt-overclocking.lua) with their factor, and every
 --- electric crafting machine with its crafting speed (and, issue #864, its tier's speed: a multiblock's crafting speed holds
@@ -349,20 +511,35 @@ for name, reason in pairs(FORK_PIPE_CONNECTIONS_INSIDE or {}) do pc[#pc + 1] = n
 section("PIPEINSIDEOK", pc)
 
 --- Issue #812: the entities with a collision box that is not square, and whether their graphics differ per direction
---- (a key north/east/south/west, or north_.../east_..., outside the fluid boxes, the energy source and the circuit
---- connector, or a direction_count above 1); the allow-list FORK_ROTATED_GRAPHICS_OK of
+--- (the keys north/east/south/west, or north_.../east_..., outside the fluid boxes, the energy source and the circuit
+--- connector, or a direction_count above 1; issue #890: four directions that all draw the same count as one picture); the allow-list FORK_ROTATED_GRAPHICS_OK of
 --- prototypes/fork-rotated-graphics.lua (absent in older versions) and the sheets that file needs turned
 --- (FORK_ROTATED_GRAPHICS.files; section ROTATEDSPRITES: file, frame width, height, frame count, line length, x, y).
 --- type, name, "true" with graphics per direction
 local rg = {}
 local ROT_SKIP = { fluid_boxes = true, fluid_box = true, output_fluid_box = true, input_fluid_box = true,
 	energy_source = true, circuit_connector = true, circuit_wire_connection_points = true }
+local ROT_DIRECTIONS = { "north", "east", "south", "west" }
+--- issue #890: whether the values of `t`'s four direction keys (`<direction><suffix>`: suffix "", "_animation" and
+--- the like) are not all the same; a direction that is left out draws `fallback`
+local function directions_differ(t, suffix, fallback)
+	local first
+	for _, d in pairs(ROT_DIRECTIONS) do
+		local v = t[d .. suffix]
+		if v == nil then v = fallback end
+		local s = serpent.line(v, { comment = false, sortkeys = true })
+		if first and s ~= first then return true end
+		first = first or s
+	end
+	return false
+end
 local function per_direction(t, depth)
 	if depth > 8 then return false end
 	for k, v in pairs(t) do
 		if type(k) == "string" and not ROT_SKIP[k] then
-			if k == "north" or k == "east" or k == "south" or k == "west" or k:find("^north_") or k:find("^east_") then
-				return true
+			for _, d in pairs(ROT_DIRECTIONS) do
+				if k == d and directions_differ(t, "", t.north) then return true end
+				if k:sub(1, #d + 1) == d .. "_" and directions_differ(t, k:sub(#d + 1), t[k:sub(#d + 2)]) then return true end
 			end
 			if k == "direction_count" and type(v) == "number" and v > 1 then return true end
 		end
@@ -376,7 +553,7 @@ for t, ps in pairs(data.raw) do
 		if cb and p.selection_box then
 			local a, b = cb[1] or cb.left_top, cb[2] or cb.right_bottom
 			local w, h = (b[1] or b.x) - (a[1] or a.x), (b[2] or b.y) - (a[2] or a.y)
-			if math.abs(w - h) > 0.05 or t == "assembling-machine" or t == "furnace" then   -- (issue #850: square ones too)
+			if math.abs(w - h) > 0.05 or t == "assembling-machine" or t == "furnace" or t == "boiler" then   -- (issues #850, #890: square ones too)
 				rg[#rg + 1] = t .. "\t" .. n .. "\t" .. tostring(per_direction(p, 0))
 			end
 		end
@@ -520,6 +697,45 @@ for _, v in ipairs(FORK_ORE_VEINS and FORK_ORE_VEINS.table or {}) do
 		v.sporadic, tostring(v.weight), tostring(v.density), tostring(v.size) }, "\t")
 end
 section("VEINTABLE", vt)
+
+--- Issue #891: the worlds of every vein ore, read from the planets' map generation, against the worlds its pages name; one
+--- row per resource: resource, the item it gives, the planets that place it, the ones its own description names, the ones
+--- the item's names, the planets that list its autoplace control without placing it (Factoriopedia claims those)
+local ow = {}
+local function named_worlds(v, out)
+	if type(v) == "table" then
+		local p = type(v[1]) == "string" and v[1]:match("^space%-location%-name%.(.+)$")
+		if p then out[p] = true end
+		for _, x in pairs(v) do named_worlds(x, out) end
+	end
+	return out
+end
+local function sorted_keys(t)
+	local out = {}
+	for k in pairs(t) do out[#out + 1] = k end
+	table.sort(out)
+	return table.concat(out, ",")
+end
+for name, r in pairs(data.raw.resource) do
+	if r.category == "gt-ore" then
+		local places, claims = {}, {}
+		local control = r.autoplace and r.autoplace.control
+		for pn, p in pairs(data.raw.planet) do
+			local mgs = p.map_gen_settings or {}
+			local entity = mgs.autoplace_settings and mgs.autoplace_settings.entity
+			if entity and entity.settings and entity.settings[name] then
+				places[pn] = true
+			elseif control and mgs.autoplace_controls and mgs.autoplace_controls[control] then
+				claims[pn] = true
+			end
+		end
+		local raw = r.minable.result or r.minable.results[1].name
+		local it = data.raw.item[raw]
+		ow[#ow + 1] = table.concat({ name, raw, sorted_keys(places), sorted_keys(named_worlds(r.localised_description, {})),
+			sorted_keys(named_worlds(it and it.localised_description, {})), sorted_keys(claims), "." }, "\t")
+	end
+end
+section("OREWORLDS", ow)
 
 --- Issue #214: the recipes of me-network (ME_NETWORK.recipes) and which of them prototypes/120-fork-me-network-compat.lua
 --- gives a Gregtorio recipe (FORK_ME_RECIPES) or keeps standalone on purpose (FORK_ME_RECIPES_STANDALONE); one row per

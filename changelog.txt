@@ -1,4 +1,32 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.6.1
+Date: 2026-12-28
+  Features:
+    - Look at your factories on other worlds from the map (issue #892, asked for by Sunken): the map lists Nauvis and every world a player of your force has been to, by portal or rocket, as in Space Age. In saves from before, the worlds you have explored are on the list at once.
+    - GT New Horizons' mechanical armor (issue #898, asked for by Sunken), at GTNH's tiers and with its recipes. HV: the Mechanical Armor, an armor with an equipment grid, with the Armor Core (Nano) and portable solar panels for power. EV: the same with a Jetpack; you fly over buildings, cliffs, water and the void of The End and the Asteroid Belt. IV: the Vectored Jetpack with a larger grid for the Armor Core (Quantum) and up to two Sprint Boosters, each +100 % walking and flying speed. The shortcut for the movement bonus switches them off.
+    - The ME Wireless Terminal Module can be made (issue #898): ME Wireless unlocks it, it goes into the grid of the Mechanical Armor.
+    - With the radiation setting on, the Hazmat Augment protects the wearer of a Mechanical Armor from radioactive items (issue #898).
+    - The Programmable Speaker is back (issue #896, asked for by Totue and Sunken): Circuit Network unlocks it, in saves that have the technology too. It is made of 3 iron plates, 4 iron sticks, 8 fine copper wires and 4 electronic circuits, next to the Power Switch and the Display Panel.
+    - Every world has music (issue #897, found through a question of Sunken): Vulcanus' tracks play in the Nether and on Venus, Gleba's in the Twilight Forest, Fulgora's on Mars, Aquilo's on Callisto and Europa, the space tracks in The End, on the Moon and in the Asteroid Belt, Nauvis' tracks also on Ross128b and Ross128ba. There was none outside Nauvis.
+    - Wind blows on Mars, Venus and Ross128b (issue #897). The worlds without air stay silent.
+  Changes:
+    - The Moon and Mars have more to see (issue #893, asked for by Sunken): cliffs on the rims of the larger craters, boulders and stones, and more contrast on the ground. Every crater has gaps to walk in, ore and landing site stay free, boulders give stone. In existing saves the explored part of both worlds stays as it is, new chunks have the new look.
+    - Factorio's button and key "Toggle exoskeleton" are called "Toggle Sprint Boosters" (issue #907): they switch the speed of the Sprint Boosters off and on.
+  Balancing:
+    - The High Temperature Gas-Cooled Reactor draws 1.92 MW instead of 60 kW (issue #889), a fifth of IV as GT New Horizons' reactor.
+  Bugfixes:
+    - The Fluid Heaters draw GT New Horizons' power (issue #889, reported by Tumorzerreblar): 600 kW at LV, doubled per tier up to MAX, 20 times what they drew. An LV Fluid Heater drew 30 kW and its steam gave 304 kW in an LV Steam Turbine, free energy without end; now making steam with electricity costs more than any turbine gives back. The recipes are the same. Factories with Fluid Heaters need more power for them.
+    - The Large Bronze Boiler and the Large Steel Boiler turn their picture with their box and pipe connections (issue #890, reported by Tumorzerreblar): facing east or west they drew their upright picture over a lying box.
+    - The Small Coal Boiler, the Large Coal Boiler, the LV, MV and HV Advanced Boiler and the Large Titanium Boiler show the front marker of the other square machines, an arrow on the side where the steam comes out (issue #890).
+    - The LV, MV and HV Advanced Boiler show their fire only while they burn, like the Large Coal Boiler; they drew it all the time (issue #890).
+    - The front marker of the square machines is drawn over their pipe connections: facing south the pipe hid it, facing east and west half of it (issue #890).
+    - Factoriopedia said of every ore of the veins that it appears on Nauvis, also of ores that are not there, as Uraninite (issue #891, reported by Sunken). The pages of the raw ores and of the ores on the map now name their veins with the right worlds. The ores of Factorio and Space Age that Gregtorio does not use are gone from it.
+    - The Diamond Chest works like the other chests (issue #894, reported by Totue): it can be placed directly over a wooden, iron or steel chest and keeps the items in it, it takes circuit wires and sends its contents, and it has their sounds and resistances. Chests that are already built have all of it.
+    - "Make copper wire" works (issue #895, reported by Totue): the button and the key give Factorio's copper wire, with which power poles and power switches are wired by hand. Gregtorio's part Copper Wire had taken the tool's name. Copper Wire in chests, on belts, in machines, filters, the ME network and encoded patterns of old saves stays.
+    - The shortcut bar offers "Make copper wire" once Circuit Network is researched (issue #895). It waited for a technology that Gregtorio does not have.
+  Info:
+    - Requires ME Network 0.7.15 (it keeps the Copper Wire stored in the ME network of old saves under the part's new name).
+---------------------------------------------------------------------------------------------------
 Version: 0.6.0
 Date: 2026-12-23
   Features:

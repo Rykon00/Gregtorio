@@ -10,13 +10,17 @@ FORK_CLASSIC_ORES = FORK_ORE_MODE == "vein-recipes"
 require("prototypes.fork-locale")
 --- Fork: Factorio 2.1 (issue #535): the keys that changed (fork_category, fork_set_category, fork_generator_pictures, ...)
 require("prototypes.fork-factorio-21")
+--- Fork: issue #895: the parts whose item is not <material>-<form> (GT's Copper Wire is gt-copper-wire, copper-wire is the
+--- engine's wire tool)
+require("prototypes.fork-part-names")
 --- Fork: load time, the index of the recipes by their results (FORK_PRODUCERS.recipes)
 require("prototypes.fork-producers")
 
 --- Fork: issue #824: the crafting machines that exist before this mod (base game, Space Age, mods loaded earlier);
---- 199 lets every machine with fluid boxes that is not in this list, so one this mod makes, be mirrored
+--- 199 lets every machine with fluid boxes that is not in this list, so one this mod makes, be mirrored (issue #890: the
+--- boilers too, for fork-rotated-graphics.lua)
 FORK_FOREIGN_MACHINES = {}
-for _, t in pairs({ "assembling-machine", "furnace" }) do
+for _, t in pairs({ "assembling-machine", "furnace", "boiler" }) do
 	for name, _ in pairs(data.raw[t] or {}) do FORK_FOREIGN_MACHINES[t .. "/" .. name] = true end
 end
 --- Fork: issue #853: the recipe categories that exist before this mod; 201 leaves them out of the machine families
@@ -185,6 +189,8 @@ require("prototypes.174-fork-rockets")
 require("prototypes.175-fork-generator-circuit")
 --- issue #880: the Rocket Launch Pad and the Lunar Lander (after 174's rockets)
 require("prototypes.176-fork-space")
+--- issue #898: GT's mechanical armor with jetpack and sprint boosters (after 172's Hazmat Suit and 142)
+require("prototypes.177-fork-mechanical-armor")
 --- issue #190: GTNH's material recycling (macerator, arc furnace, fluid extractor), after every file that makes recipes
 require("prototypes.157-fork-recycling")
 --- issue #689: GT New Horizons' tiers, times, item amounts and chances from the recipe dump (after every file that makes

@@ -59,4 +59,6 @@ return {
 	{ "silicon-dust", "raw-silicon" },
 	{ "small-pile-of-silicon-dust", "small-pile-of-raw-silicon-dust" },
 	{ "tiny-pile-of-silicon-dust", "tiny-pile-of-raw-silicon-dust" },
+	-- 2026-12-27-issue-895-copper-wire.json
+	{ "copper-wire", "gt-copper-wire" },
 }

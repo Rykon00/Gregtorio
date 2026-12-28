@@ -13,7 +13,10 @@
     (`migrations/2026-10-24-issue-555-torch.json`); graphics from `tools/gen_icons.py --drawn`; issue #848: GT's cutting
     machine always takes a fluid, so the upstream cutting recipes without one get GT's water variant (`CUTTING_WATER`; the
     bolts of 03's `make_bolt` and of 158 take rod + water themselves); devcheck fails for a cutting machine recipe without
-    a fluid unless it is in the allow-list `FORK_CUTTING_NO_FLUID` with its reason, section `CUTNOFLUIDOK`)
+    a fluid unless it is in the allow-list `FORK_CUTTING_NO_FLUID` with its reason, section `CUTNOFLUIDOK`; issue #894: the
+    Diamond Chest takes every field it lacks from the steel chest; devcheck fails for a chest players place without a fast
+    replace group or a circuit connection unless it is in `FORK_CONTAINERS_PLAIN`, and, issue #895, for a shortcut whose
+    technology is missing or disabled unless it is in `FORK_SHORTCUTS_LOCKED`, each with its reason)
   - 101 machines (issue #446: the steam age of GTNH, the high pressure machines, the steam furnace, the lava and solar
     boilers; issue #613: section 2m' the Steam Water Pumps (moisture-dependent recipe set by scripts/fork-steam-boilers.lua),
     bartworks' Simple Stirling Water Pump at the start, the offshore pump as GT's Basic Pump on LV power; issue #447: the steam macerator's copies of the LV macerator recipes without byproducts,
@@ -48,7 +51,8 @@
     `FORK_ME_RECIPES_STANDALONE` with its reason; issue #580: every item rename of a JSON migration is told to the network
     with `ME_NETWORK.replace_item`, from `prototypes/data/item-renames.lua`, which `devcheck.py check --item-renames`
     writes from `migrations/*.json`: after a new item rename in a JSON migration run it, `check` fails until the table
-    matches)
+    matches; issue #895: an item renamed because its old name is a vanilla item's (`FORK_PART_NAME`) is told with
+    `always`, me-network 0.7.15)
   - 125 LuV endgame (naquadah: upstream's goodgenerator line with GTNH's numbers and missing recipes, issue #205;
     bacterial vat, crystal processors, fusion MK1)
   - 126 ZPM
@@ -368,7 +372,7 @@
     gt-end (`tools/gen_icons.py --drawn`); `FORK_ORE_VEINS.table` is devcheck's section VEINTABLE, `check --vein-table`
     writes the vein table of `docs/ORE-VEINS.md` and `check` fails when it differs; the names check fails for a vein control
     without its description; issue #879: the Moon, the planet `gt-moon` (tiles `gt-moon-regolith`, `-mare`, `-crater` and
-    `-crater-rim`: Aquilo's dust tinted grey, placed by `gt_moon_mare` and `gt_moon_crater`; no water, trees or cliffs), its 8
+    `-crater-rim`: Aquilo's dust tinted grey, placed by `gt_moon_mare` and `gt_moon_crater`; no water or trees), its 8
     veins, reached by rocket (176's `WORLDS`: its rocket tier and Reach technology); the next
     world is a row there, a planet in `prototypes/fork-space-planets.lua` (required by 165) and an entry in 163's `planets`
     and `techs`; plan #878: Mars (163's `merged`: Phobos' and Deimos' veins lie there too), the Asteroid Belt (its vein ids
@@ -499,7 +503,7 @@
   and tips-and-tricks triggers that name them (a tip's trigger naming a missing recipe fails the load), and logged as `FORK-REMOVED`;
   issue #318 added the vanilla oil recipes. devcheck fails for a new recipe of that class that is neither there nor in the
   allow-list `FORK_VANILLA_RECIPES_KEPT` with its reason. Issue #323 added every other vanilla recipe without a
-  technology (`VANILLA_RECIPES_UNUSED`, by group); the nested tips-and-tricks triggers lose the branches that need a
+  technology (`VANILLA_RECIPES_UNUSED`, by group; issue #896 took `programmable-speaker` out again, it has a recipe in 11); the nested tips-and-tricks triggers lose the branches that need a
   deleted recipe (`FORK-TIP` in the log), and machines lose a deleted fixed recipe (captive biter spawner, rocket silo).
   Issue #529 (its section "SPACE AGE PLANETS AND SPACE PLATFORMS" after #323's):
   the Space Age planets and space locations (`REMOVED_LOCATIONS`), their space connections, the planet discovery and space
@@ -522,6 +526,13 @@
   global `FORK_PRODUCERS_VERIFY = true` in its data.lua before Gregtorio's compares every lookup with a full scan; the
   log line `FORK-PRODUCERS (data-final-fixes)` counts the lookups and scans. A search for "the first technology after
   every group" sorts the technologies by ancestor count once (155's, 168's `after_all`) instead of counting on every call.
+- Never name a prototype like a vanilla item of the cursor (issue #895): the engine knows the wire tools by their item NAME,
+  and upstream's part `copper-wire` replaced Factorio's copper wire tool. The part is `gt-copper-wire`; the material and
+  recipe names keep `copper-wire`, so a file that builds an item name from a material and a form asks
+  `FORK_PART_NAME`/`FORK_PART_OF` (`prototypes/fork-part-names.lua`, in Python `PART_NAME`/`PART_OF` of `tools/gtnh_map.py`).
+  devcheck fails when an item with the flag `spawnable` or `only-in-cursor` has another type or other flags after the load.
+- Music (issue #897): a new planet needs an album in `MUSIC` of `data-final-fixes.lua` (devcheck fails for a planet without a
+  main track) and, where it has air, ambient sounds (`sounds` in `prototypes/fork-space-planets.lua`).
 - Factorio 2.1 (issue #535): the mod is for 2.1 (`factorio_version`, devcheck's `FACTORIO_VERSION`). `prototypes/fork-factorio-21.lua`
   (required at the top of `data.lua`) has the helpers of what changed: a recipe has `categories` (a list) instead of
   `category`, read and set with `fork_category(r)`, `fork_set_category(r, c)`, `fork_has_category(r, c)` and
@@ -595,6 +606,16 @@
   to the description of the entity and of its items (not for a `boiler`: the game shows its output itself) (`[fork-steam]` locale keys; a steam age machine also names its Small Coal Boilers);
   `FORK_STEAM_RATES` is devcheck's section STEAMRATES, which checks the Small Coal Boiler (1.2), the Large Bronze Boiler
   (160) and the Steam Alloy Smelter (3.2).
+- Steam from electricity (issue #889): the scale is 1 EU/t = 20 kW (`EU30_LV` = 600 kW, doubled per tier; the constants of
+  `05-definitions-module.lua`), so write a machine's power with them, not as a literal copied from GT's EU/t. devcheck
+  (section STEAMPOWER) fails for an electric machine of any tier whose recipe makes steam or superheated steam that gives
+  more energy in the best generator than the machine draws; a recipe whose energy comes from its chemicals goes into the
+  allow-list `FORK_STEAM_POWER_OK` (101 section 2j'') with its reason.
+- Pictures per direction (issues #812, #850, #890): `prototypes/fork-rotated-graphics.lua` (required from
+  `data-final-fixes.lua`) turns the picture of every crafting machine and boiler whose box is not square (files
+  `-east`, `-south`, `-west`, written by `devcheck.py check --rotated-sprites`) and gives the square ones that turn a front
+  marker (a boiler on the side of its steam output). devcheck's section ROTATE counts four directions that draw the same
+  as one picture; the allow-list is `FORK_ROTATED_GRAPHICS_OK`.
 - Boiler output (issue #593): the startup setting `gregtorio-continued-boiler-output` (a double from the list 1, 1.5, 2,
   3, 4, 6, 8, 16; default 1, GTNH) makes every steam boiler bigger, not more efficient: `prototypes/fork-boiler-output.lua`
   (required from `data-final-fixes.lua` before `fork-steam-rates.lua`) multiplies a burner or fluid `boiler`'s
@@ -660,6 +681,26 @@
   in 176's `WORLDS`, the next rocket tier a row in its `ROCKETS`. Each tier has a pad prototype with a fixed recipe (the
   engine keeps a ready rocket when a silo's recipe changes); the panel swaps them (`M.set_rocket`) and gives the rocket back. Nothing of the first trip may need an ore of the Moon.
   `devcheck.py space` (part of `all`, `tools/devcheck/spacemod`) plays the flight there and back, for every tier and world.
+- Looks of the Moon and Mars (issue #893, `prototypes/fork-space-planets.lua`): cliffs on the crater rims (`crater_cliffs`:
+  the contour line of `<crater>_elevation`, three gaps of about 12 tiles per crater so that every crater is entered on
+  foot, none near the landing site or a vein), boulders that give only stone, decorative stones, all tinted copies of
+  Factorio's and Space Age's prototypes. Of autoplaced prototypes with the same `order` only the likeliest is placed on a
+  tile. A tile that is there already keeps its colour (explored chunks of old saves); new contrast is a new tile. A surface
+  keeps its map settings in the save: a change of a world's terrain needs a migration that calls the remote
+  `fork-worlds.renew_terrain`, or `fork-ore-veins.migrate` takes the surface for a foreign one and deletes chunks.
+- Other worlds on the map (issue #892, `scripts/fork-worlds.lua`): Factorio lists the surfaces in remote view once a force
+  has a second space location unlocked, also hidden ones and without space platforms. The script unlocks a world for a
+  force when one of its players gets there (again after `reset_technology_effects`, which locks it) and takes the entry
+  "Space map" away. Looking makes no surface.
+- Mechanical armor (issue #898, `prototypes/177-fork-mechanical-armor.lua`, no script): strictly GTNH's tiers, HV the armor
+  with a 5 x 5 grid, EV the Jetpack (`provides_flight`, a property of the armor, so an upgrade), IV the Vectored Jetpack
+  with a 5 x 7 grid and the equipment category `mechanical-armor-t2`, which only the Sprint Boosters (movement bonus,
+  2 x 4 cells: a third does not fit) have. The cores are batteries, the portable solar panel their source. A new armor
+  needs the character's and the corpse's pictures (`looks_like`). Engine facts: a flying character crosses copies of
+  out-of-map (`gt-end-void`, `gt-asteroids-void`) but not `out-of-map` itself; taking the armor off over them kills;
+  a worn armor is no ingredient, and hand crafting gives the grid's equipment back. The armor does not protect from
+  radiation, the Hazmat Augment does (mod data `equipment`). devcheck: sections ARMORS and EQUIPMENT (no equipment
+  without a grid for it, pictures), runtime test ARMOR, the portal, radiation and `space` tests wear it.
 - Generator circuit connection (issue #871, `prototypes/175-fork-generator-circuit.lua`, `scripts/fork-generator-circuit.lua`):
   Factorio 2.1 cannot wire `burner-generator` and `generator`, so every shown generator gets a proxy (a hidden constant
   combinator without collision, flag `player-creation` so blueprints keep it, its hidden item only for that) at the
