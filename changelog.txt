@@ -1,5 +1,6 @@
 ---------------------------------------------------------------------------------------------------
 Version: 0.6.1
+Date: 2026-12-28
   Features:
     - Look at your factories on other worlds from the map (issue #892, asked for by Sunken): the map lists Nauvis and every world a player of your force has been to, by portal or rocket, as in Space Age. In saves from before, the worlds you have explored are on the list at once.
     - GT New Horizons' mechanical armor (issue #898, asked for by Sunken), at GTNH's tiers and with its recipes. HV: the Mechanical Armor, an armor with an equipment grid, with the Armor Core (Nano) and portable solar panels for power. EV: the same with a Jetpack; you fly over buildings, cliffs, water and the void of The End and the Asteroid Belt. IV: the Vectored Jetpack with a larger grid for the Armor Core (Quantum) and up to two Sprint Boosters, each +100 % walking and flying speed. The shortcut for the movement bonus switches them off.
