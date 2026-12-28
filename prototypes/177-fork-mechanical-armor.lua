@@ -190,3 +190,4 @@ FORK5B.tech{ name = "mechanical-armor-quantum", packs = 6, count = 250, time = 4
 
 --- Factorio's button that switches the movement bonus off and on comes with the Sprint Boosters
 data.raw.shortcut["toggle-equipment-movement-bonus"].technology_to_unlock = "mechanical-armor-quantum"
+data.raw.shortcut["toggle-equipment-movement-bonus"].localised_name = { "fork-shortcut.toggle-sprint-boosters" }

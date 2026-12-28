@@ -10,6 +10,7 @@ Version: 0.6.1
     - Wind blows on Mars, Venus and Ross128b (issue #897). The worlds without air stay silent.
   Changes:
     - The Moon and Mars have more to see (issue #893, asked for by Sunken): cliffs on the rims of the larger craters, boulders and stones, and more contrast on the ground. Every crater has gaps to walk in, ore and landing site stay free, boulders give stone. In existing saves the explored part of both worlds stays as it is, new chunks have the new look.
+    - Factorio's button and key "Toggle exoskeleton" are called "Toggle Sprint Boosters" (issue #907): they switch the speed of the Sprint Boosters off and on.
   Balancing:
     - The High Temperature Gas-Cooled Reactor draws 1.92 MW instead of 60 kW (issue #889), a fifth of IV as GT New Horizons' reactor.
   Bugfixes:
