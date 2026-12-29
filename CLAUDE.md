@@ -701,6 +701,15 @@
   a worn armor is no ingredient, and hand crafting gives the grid's equipment back. The armor does not protect from
   radiation, the Hazmat Augment does (mod data `equipment`). devcheck: sections ARMORS and EQUIPMENT (no equipment
   without a grid for it, pictures), runtime test ARMOR, the portal, radiation and `space` tests wear it.
+- Matter Manipulator (issue #910, `prototypes/178-fork-matter-manipulator.lua`, no script): GTNH's MK0 (HV), MKI (IV), MKII
+  (LuV) and MKIII (ZPM) as `roboport-equipment` of 2 x 2 cells for 177's grids (`FORK_ARMOR.equipment` and `.recipe`): the
+  MK0 in both, the later ones only in the one of IV. The robots are the player's T1 Construction Robots, the material comes
+  from the inventory (me-network's ME Wireless Terminal Module refills it). Factorio's own personal roboports stay locked,
+  its shortcut `toggle-personal-roboport` comes with the MK0. The header of 178 has GTNH's numbers, the differences and the
+  reason of every stand-in. Engine facts: a personal roboport works for a character and a vehicle without a player and in
+  chunks nobody has charted; it takes power only to fill its buffer and to charge robots; 19 000 ghosts in the MKIII's
+  radius without material cost 0.09 ms a tick. Runtime test MANIPULATOR (radius, off, no power), the portal test wears a
+  MK0, the `space` stage a MKIII, and there a MK0 builds on every world of the rockets.
 - Generator circuit connection (issue #871, `prototypes/175-fork-generator-circuit.lua`, `scripts/fork-generator-circuit.lua`):
   Factorio 2.1 cannot wire `burner-generator` and `generator`, so every shown generator gets a proxy (a hidden constant
   combinator without collision, flag `player-creation` so blueprints keep it, its hidden item only for that) at the

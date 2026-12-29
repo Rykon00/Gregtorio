@@ -250,7 +250,6 @@ FORK_SHORTCUTS_LOCKED = {
 	["give-artillery-targeting-remote"] = "Gregtorio has no artillery",
 	["give-discharge-defense-remote"] = "Gregtorio has no military equipment",
 	["give-spidertron-remote"] = "Gregtorio has no spidertron",
-	["toggle-personal-roboport"] = "Gregtorio has no personal roboport",
 }
 
 

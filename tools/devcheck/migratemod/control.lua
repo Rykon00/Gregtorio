@@ -2385,8 +2385,13 @@ local function look_of(s)
 	table.sort(out)
 	return table.concat(out, " ") .. " sum=" .. sum .. " ore=" .. ore .. " entities=" .. others
 end
+--- the cliffs and boulders in the explored chunks (a cliff may stand a little over the border of its chunk): none in a save
+--- from before 0.6.1, the same ones after the update in a later save
+local function rocks_of(s)
+	return s.count_entities_filtered{ type = { "cliff", "simple-entity" }, area = { { -32 * LK_R + 4, -32 * LK_R + 4 }, { 32 * LK_R - 4, 32 * LK_R - 4 } } }
+end
 local function setup_look()
-	storage.look = {}
+	storage.look, storage.look_rocks = {}, {}
 	for _, name in pairs(LK_WORLDS) do
 		local planet = game.planets[name]
 		if planet then
@@ -2395,6 +2400,7 @@ local function setup_look()
 			s.force_generate_chunk_requests()
 			game.forces.player.chart(s, { { -32, -32 }, { 32, 32 } })
 			storage.look[name] = look_of(s)
+			storage.look_rocks[name] = rocks_of(s)
 		end
 	end
 	log("DEVCHECK-MIGRATE-SETUP-LOOK " .. (next(storage.look) and "ok" or "skipped (no worlds of the rockets in this version)"))
@@ -2412,10 +2418,9 @@ local function check_look()
 		s.force_generate_chunk_requests()
 		local cliffs = s.count_entities_filtered{ type = "cliff" }
 		local rocks = s.count_entities_filtered{ type = "simple-entity" }
-		--- (a cliff may stand a little over the border of its chunk)
-		local old = s.count_entities_filtered{ type = { "cliff", "simple-entity" }, area = { { -32 * LK_R + 4, -32 * LK_R + 4 }, { 32 * LK_R - 4, 32 * LK_R - 4 } } }
+		local old, had = rocks_of(s), storage.look_rocks[name]
 		expect(cliffs > 20 and rocks > 20, "the new chunks of " .. name .. " have " .. cliffs .. " cliffs and " .. rocks .. " boulders")
-		expect(old == 0, old .. " cliffs and boulders in the explored chunks of " .. name)
+		expect(old == had, old .. " cliffs and boulders in the explored chunks of " .. name .. ", not " .. had)
 		expect(game.forces.player.is_space_location_unlocked(name), name .. ", explored before the update, is not on the map's list")
 		expect(not other.is_space_location_unlocked(name), name .. " is on the list of a force that was never there")
 		info[#info + 1] = name .. " " .. cliffs .. " cliffs, " .. rocks .. " boulders in new chunks"
