@@ -710,6 +710,13 @@
   chunks nobody has charted; it takes power only to fill its buffer and to charge robots; 19 000 ghosts in the MKIII's
   radius without material cost 0.09 ms a tick. Runtime test MANIPULATOR (radius, off, no power), the portal test wears a
   MK0, the `space` stage a MKIII, and there a MK0 builds on every world of the rockets.
+- Moon Buggy (issue #911, `prototypes/179-fork-moon-buggy.lua`, `scripts/fork-moon-buggy.lua`): GTNH's HV vehicle as a `car` of
+  its own beside Factorio's car (unchanged). The equipment grid (5 x 5, equipment category `moon-buggy`: the MKI to MKIII
+  go in, the Sprint Boosters do not) and remote driving are Gregtorio's own. The script charts 80 tiles around every buggy
+  each 60 ticks: a remotely driven car charts and generates nothing. Never set `chunk_exploration_radius` on a car: it
+  crashes multiplayer clients in new chunks (2.1.28). Engine facts: a car refuels from its trunk; remote driving needs a
+  real client to test, headless the `space` stage sets `riding_state`: a buggy drives over the end of the Moon's chunks,
+  one stops at the Asteroid Belt's void, one builds on Callisto.
 - Generator circuit connection (issue #871, `prototypes/175-fork-generator-circuit.lua`, `scripts/fork-generator-circuit.lua`):
   Factorio 2.1 cannot wire `burner-generator` and `generator`, so every shown generator gets a proxy (a hidden constant
   combinator without collision, flag `player-creation` so blueprints keep it, its hidden item only for that) at the

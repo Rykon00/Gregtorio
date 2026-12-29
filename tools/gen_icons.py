@@ -682,6 +682,29 @@ def draw_star(size=192):
     return img
 
 
+def draw_buggy_wheel():
+    """issue #911: the wheel of the Moon Buggy: a tyre with treads around a steel rim with five spokes"""
+    big = 8   # drawn at 8x and scaled down for smooth edges
+    img = Image.new("RGBA", (32 * big, 32 * big), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    c = 16 * big
+
+    def ring(r, **kw):
+        d.ellipse([c - r * big, c - r * big, c + r * big, c + r * big], **kw)
+    for i in range(16):
+        a = math.tau * i / 16
+        x, y = c + 13.6 * big * math.cos(a), c + 13.6 * big * math.sin(a)
+        d.ellipse([x - 1.7 * big, y - 1.7 * big, x + 1.7 * big, y + 1.7 * big], fill=(34, 34, 38, 255))
+    ring(13.6, fill=(52, 52, 58, 255))
+    ring(9.4, fill=(150, 154, 164, 255), outline=(24, 24, 28, 255), width=big)
+    ring(7.2, fill=(66, 68, 76, 255))
+    for i in range(5):
+        a = math.tau * i / 5 - math.pi / 2
+        d.line([(c, c), (c + 8 * big * math.cos(a), c + 8 * big * math.sin(a))], fill=(206, 210, 218, 255), width=2 * big)
+    ring(2.6, fill=(226, 228, 234, 255), outline=(90, 92, 100, 255), width=big // 2)
+    return img.resize((32, 32), Image.LANCZOS)
+
+
 def draw_rocket(body, band):
     """issue #615: a tier's rocket: a white hull with the tier's colour band, a red nose, fins and a flame"""
     img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
@@ -773,6 +796,8 @@ def drawn():
     #  issue #615: the rockets T1 to T5 (the hull grey to white, the band in the tier colour of HV, EV, IV, LuV, ZPM)
     for i, band in enumerate(((235, 140, 40), (150, 150, 160), (60, 110, 200), (200, 60, 200), (220, 220, 60)), 1):
         save_if_changed(draw_rocket((225, 225, 230, 255), band + (255,)), ICONS / f"tier-{i}-rocket.png")
+    #  issue #911: the wheel of the Moon Buggy
+    save_if_changed(draw_buggy_wheel(), ICONS / "buggy-wheel.png")
     #  issue #850: the front marker of the square machines that turn
     save_if_changed(draw_direction_markers(), ENTITY / "direction-marker.png")
 

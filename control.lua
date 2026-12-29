@@ -33,6 +33,8 @@ local fork_gencircuit = require("scripts.fork-generator-circuit")
 local fork_space = require("scripts.fork-space")
 --- Fork: the worlds a force has reached are in the map's list of surfaces (issue #892)
 local fork_worlds = require("scripts.fork-worlds")
+--- Fork: a Moon Buggy shows the chunks around it (issue #911, see prototypes/179-fork-moon-buggy.lua)
+local fork_moon_buggy = require("scripts.fork-moon-buggy")
 
 local function on_built(event)
   local entity = event.entity
@@ -50,6 +52,7 @@ local function on_built(event)
   fork_ore_drills.on_built(entity)
   fork_ender.on_built(entity, event.tags)   -- issue #546: the code of a blueprint
   fork_gencircuit.on_built(entity, event.tags)
+  fork_moon_buggy.on_built(entity)
 end
 script.on_event({ defines.events.on_built_entity, defines.events.on_robot_built_entity }, on_built)
 --- Fork: the vein of a mine about to be replaced (issue #342)
@@ -79,6 +82,7 @@ script.on_event({ defines.events.script_raised_built, defines.events.script_rais
   fork_ore_drills.on_built(event.entity)
   fork_ender.on_built(event.entity, event.tags)
   fork_gencircuit.on_built(event.entity, event.tags)
+  fork_moon_buggy.on_built(event.entity)
 end)
 script.on_event(defines.events.on_entity_cloned, function(event)
   fork_electric_mine.on_built(event.destination)   -- (issue #642: the molds and the mines too)
@@ -92,6 +96,7 @@ script.on_event(defines.events.on_entity_cloned, function(event)
   fork_ore_drills.on_built(event.destination)
   fork_ender.on_built(event.destination)
   fork_gencircuit.on_entity_cloned(event)
+  fork_moon_buggy.on_built(event.destination)
 end)
 --- Fork: a Space Elevator or a module removed (any way): its surface is assigned again
 script.on_event(defines.events.on_object_destroyed, function(event)
