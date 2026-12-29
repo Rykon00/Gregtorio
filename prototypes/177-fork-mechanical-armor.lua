@@ -110,14 +110,16 @@ end
 --- THE RECIPES (GT's amounts; molten metals a tenth of the litres)
 --------------------------------------------------------------------------------
 
-local function recipe(name, category, seconds, ingredients)
+local function recipe(name, category, seconds, ingredients, subgroup)
 	local ing = {}
 	for _, i in ipairs(ingredients) do
 		ing[#ing + 1] = { type = data.raw.fluid[i[1]] and "fluid" or "item", name = i[1], amount = i[2] }
 	end
 	create_recipe{ recipe_name = name, category = category, energy_required = seconds, ingredients = ing,
-		subgroup = SUBGROUP, results = { { type = "item", name = name, amount = 1 } }, main_product = name }
+		subgroup = subgroup or SUBGROUP, results = { { type = "item", name = name, amount = 1 } }, main_product = name }
 end
+--- (178's Matter Manipulators go into the same grids)
+FORK_ARMOR = { equipment = equipment, recipe = recipe, T2 = T2 }
 
 --- helmet, chestplate, leggings and boots: 20 + 32 + 28 + 16 stainless steel plates, 5 + 8 + 7 + 4 carbon plates, 2000 L
 --- coolant and 20 s each

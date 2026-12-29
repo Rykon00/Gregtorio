@@ -19,10 +19,10 @@ end
 --- a character with every slot full, armour, a gun and ammunition
 local function traveller(surface, position)
 	local c = surface.create_entity{ name = "character", position = position, force = "player" }
-	--- (issue #898: the flying armor with its equipment)
+	--- (issue #898: the flying armor with its equipment, issue #910: with a Matter Manipulator)
 	c.insert{ name = "mechanical-armor-vectored-jetpack", count = 1 }
 	local grid = c.get_inventory(defines.inventory.character_armor)[1].grid
-	for _, e in ipairs({ "sprint-boosters", "sprint-boosters", "armor-core-quantum" }) do grid.put{ name = e } end
+	for _, e in ipairs({ "sprint-boosters", "sprint-boosters", "armor-core-quantum", "matter-manipulator-mk3" }) do grid.put{ name = e } end
 	c.insert{ name = "submachine-gun", count = 1 }
 	c.insert{ name = "firearm-magazine", count = 20 }
 	local inv = c.get_inventory(defines.inventory.character_main)
@@ -37,6 +37,25 @@ local function carried(c)
 	local worn = c.get_inventory(defines.inventory.character_armor)[1]
 	out[#out + 1] = (worn.valid_for_read and worn.grid and worn.grid.count() or "no") .. " parts in the armor"
 	return table.concat(out, ", ")
+end
+--- issue #910: beside a lander somebody with a Matter Manipulator MK0 and T1 Construction Robots, and five ghosts to build
+function builder(w, lander)
+	storage.builders = storage.builders or {}
+	local x, y = 26, 0
+	if lander then x, y = lander.position.x + 26, lander.position.y end
+	local c = w.create_entity{ name = "character", position = w.find_non_colliding_position("character", { x, y }, 20, 1), force = "player" }
+	c.insert{ name = "mechanical-armor", count = 1 }
+	local grid = c.get_inventory(defines.inventory.character_armor)[1].grid
+	for _, e in ipairs({ "armor-core-nano", "matter-manipulator-mk0" }) do grid.put{ name = e } end
+	grid.find("armor-core-nano").energy = 1e8
+	c.insert{ name = "construction-robot", count = 10 }
+	c.insert{ name = "wooden-chest", count = 5 }
+	local b = { c = c, ghosts = {} }
+	for i = 1, 5 do
+		local p = w.find_non_colliding_position("wooden-chest", { c.position.x + 2 * i - 6, c.position.y + 4 }, 6, 1)
+		if p then b.ghosts[#b.ghosts + 1] = w.create_entity{ name = "entity-ghost", inner_name = "wooden-chest", position = p, force = "player" } end
+	end
+	storage.builders[w.name] = b
 end
 --- on foot on a surface
 local function stands(c, surface) return c.valid and not c.cargo_pod and c.surface.name == surface end
@@ -350,6 +369,7 @@ local STEPS = {
 			--- ground to build on around the landing site
 			local free = w.count_tiles_filtered{ area = { { -40, -40 }, { 40, 40 } }, collision_mask = { "water_tile", "out_of_map" }, invert = true }
 			expect(free > 1600, t[4] .. " has " .. free .. " tiles of ground around the landing site")
+			builder(w, l[1])
 		end
 	end },
 	{ "the Moon and Mars have their look", 10, function() return true end, function()
@@ -368,6 +388,14 @@ local STEPS = {
 	{ "seven are home", 3000, function()
 		return every(TIERS, function(_, i) return stands(storage.travellers[i], "nauvis") end)
 	end, function()
+		--- issue #910: the Matter Manipulator built the ghosts on every world
+		for _, t in ipairs(TIERS) do
+			local b = storage.builders[t[4]]
+			local left = 0
+			for _, g in pairs(b and b.ghosts or {}) do if g.valid then left = left + 1 end end
+			expect(b and #b.ghosts == 5 and left == 0, "the Matter Manipulator left " .. left .. " of " .. (b and #b.ghosts or 0) .. " ghosts on " .. t[4])
+			if b and b.c.valid then b.c.destroy() end
+		end
 		for i, t in ipairs(TIERS) do
 			local c = storage.travellers[i]
 			expect(carried(c) == storage.carried, "home from " .. t[4] .. " with " .. carried(c))

@@ -1,4 +1,9 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.6.2
+  Features:
+    - GT New Horizons' Matter Manipulators (issue #910, asked for by Sunken), at GTNH's tiers and with its recipes: personal roboports for the grid of the Mechanical Armor. Construction robots from your inventory build, upgrade and deconstruct around you, on every world, with the material you carry. Prototype (HV): 16 tiles, 10 robots, in every Mechanical Armor. MKI (IV): 32 tiles, 25 robots. MKII (LuV): 64 tiles, 50 robots. MKIII (ZPM): 100 tiles, 100 robots. The MKI and later need the larger grid of the Mechanical Armor with Vectored Jetpack. Charging the robots takes power from the Armor Core.
+    - Factorio's button and key "Toggle personal roboport" are called "Toggle Matter Manipulator" (issue #910) and come with the Prototype Matter Manipulator: they switch the building off and on.
+---------------------------------------------------------------------------------------------------
 Version: 0.6.1
 Date: 2026-12-28
   Features:
