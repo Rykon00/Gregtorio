@@ -27,6 +27,13 @@
 local NAME = "moon-buggy"
 local GRID = "moon-buggy-grid"
 local WHITE = { 0.86, 0.92, 1 }
+local BODY = { 0.92, 0.94, 0.96, 0.75 }   -- (the mask over the car's body, which has the player's colour on the car)
+--- the car's picture with the Moon in the corner at the bottom right; `size`: how large the picture is drawn
+local function with_moon(picture, picture_size, size)
+	return { { icon = picture, icon_size = picture_size, tint = WHITE },
+		{ icon = "__gregtorio-continued__/graphics/icons/gt-moon.png", icon_size = 64, scale = size / 64 * 0.45,
+			shift = { size * 0.27, size * 0.27 } } }
+end
 
 --- its own equipment category: the Matter Manipulators MKI to MKIII go into it, the Sprint Boosters (177's T2) do not
 data:extend({
@@ -36,18 +43,20 @@ data:extend({
 for i = 1, 3 do table.insert(data.raw["roboport-equipment"]["matter-manipulator-mk" .. i].categories, NAME) end
 
 --------------------------------------------------------------------------------
---- THE VEHICLE: Factorio's car without its gun, lighter in colour
+--- THE VEHICLE: Factorio's car without its gun. To tell it from the car (issue #919) its body is white in every player's
+--- colour, as a lunar rover, and its icon and the technology's carry the Moon in a corner
 --------------------------------------------------------------------------------
 
 local car = data.raw.car.car
 local buggy = table.deepcopy(car)
 buggy.name = NAME
 buggy.icon, buggy.icon_size = nil, nil
-buggy.icons = { { icon = car.icon, icon_size = car.icon_size or 64, tint = WHITE } }
+buggy.icons = with_moon(car.icon, car.icon_size or 64, 32)
 buggy.minable.result = NAME
 buggy.guns, buggy.turret_animation, buggy.turret_rotation_speed, buggy.turret_return_timeout = nil, nil, nil, nil
 buggy.is_military_target = false
 buggy.animation.layers[1].tint = WHITE
+buggy.animation.layers[2].apply_runtime_tint, buggy.animation.layers[2].tint = nil, BODY
 buggy.immune_to_tree_impacts, buggy.immune_to_rock_impacts, buggy.immune_to_all_impacts = true, true, true
 buggy.inventory_size = 54
 buggy.trash_inventory_size = 20
@@ -81,4 +90,4 @@ FORK5B.tech{ name = NAME, packs = 4, count = 200, time = 45, recipes = { "buggy-
 	prerequisites = { "tier-1-rocketry", "automobilism", "mechanical-armor" } }
 local tech, auto = data.raw.technology[NAME], data.raw.technology["automobilism"]
 tech.icon, tech.icon_size = nil, nil
-tech.icons = { { icon = auto.icon, icon_size = auto.icon_size or 256, tint = WHITE } }
+tech.icons = with_moon(auto.icon, auto.icon_size or 256, 128)
