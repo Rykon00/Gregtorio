@@ -90,6 +90,8 @@ return {
 	{ "gt-alloy-blast-molten-praseodymium-from-praseodymium-dust", cat = "mv-alloy-blast-smelter-recipes", e = 289.9, i = { { "praseodymium-dust", 1 } }, o = {  }, fo = { { "molten-praseodymium", 14.4 } } },
 	{ "gt-alloy-blast-molten-pulsating-iron-from-pulsating-iron-dust", cat = "mv-alloy-blast-smelter-recipes", e = 256, i = { { "pulsating-iron-dust", 1 } }, o = {  }, fo = { { "molten-pulsating-iron", 14.4 } } },
 	{ "gt-alloy-blast-molten-pulsating-iron-from-pulsating-iron-dust-with-oxygen", cat = "mv-alloy-blast-smelter-recipes", e = 128, i = { { "pulsating-iron-dust", 1 } }, f = { { "oxygen", 100 } }, o = {  }, fo = { { "molten-pulsating-iron", 14.4 } } },
+	{ "gt-alloy-blast-molten-red-steel-from-red-steel-dust", cat = "mv-alloy-blast-smelter-recipes", e = 120, i = { { "red-steel-dust", 1 } }, o = {  }, fo = { { "molten-red-steel", 14.4 } } },
+	{ "gt-alloy-blast-molten-red-steel-from-red-steel-dust-with-oxygen", cat = "mv-alloy-blast-smelter-recipes", e = 88, i = { { "red-steel-dust", 1 } }, f = { { "oxygen", 100 } }, o = {  }, fo = { { "molten-red-steel", 14.4 } } },
 	{ "gt-alloy-blast-molten-rose-gold-from-rose-gold-dust", cat = "mv-alloy-blast-smelter-recipes", e = 512, i = { { "rose-gold-dust", 1 } }, o = {  }, fo = { { "molten-rose-gold", 14.4 } } },
 	{ "gt-alloy-blast-molten-samarium-from-samarium-dust", cat = "mv-alloy-blast-smelter-recipes", e = 322.8, i = { { "samarium-dust", 1 } }, o = {  }, fo = { { "molten-samarium", 14.4 } } },
 	{ "gt-alloy-blast-molten-signalium-from-annealed-copper-dust", cat = "luv-alloy-blast-smelter-recipes", e = 9600, i = { { "annealed-copper-dust", 30 }, { "ardite-dust", 10 }, { "redstone-dust", 50 } }, o = {  }, fo = { { "molten-signalium", 72 } } },

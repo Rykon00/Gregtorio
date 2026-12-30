@@ -402,6 +402,7 @@ MATERIALS = {
     "battery-alloy": "BatteryAlloy",
     "black-steel": "BlackSteel",
     "blue-steel": "BlueSteel",
+    "red-steel": "RedSteel",
     "brass": "Brass",
     "bronze": "Bronze",
     "chromium": "Chrome",
@@ -1251,6 +1252,15 @@ def icon_table(c):
     # dehydrator's casings and controllers, GT++'s Integral Encasement I, bartworks' tungstensteel glass
     T["red-algae-biomass"] = lambda: c.gt("gt:miscutils/textures/items/bioscience/MetaItem1/4")
     T["compost"] = lambda: c.gt("gt:miscutils/textures/items/bioscience/MetaItem1/8")
+    # issue #916: GT++'s Large Thermal Refinery and Ore Washing Plant (the controllers and the machine items: the casing with
+    # GT's controller face), GT's steel gear box casing
+    for n, cas, face in (("large-thermal-refinery", "RED_STEEL", "industrialThermalCentrifuge"),
+                         ("ore-washing-plant", "GRISIUM", "industrialWashPlant")):
+        for item in (n + "-controller", "iv-" + n):
+            T[item] = (lambda cas=cas, face=face: c.face(f"{GTPP_TE}MACHINE_CASING_STABLE_{cas}",
+                                                         f"{GTPP}controllerFaces/{face}"))
+    T["thermal-processing-casing"] = lambda: c.gt(f"{GTPP_TE}MACHINE_CASING_STABLE_RED_STEEL")
+    T["steel-gear-box-casing"] = lambda: c.gt(f"{BLK}MACHINE_CASING_GEARBOX_STEEL")
     T["algae-farm-casing"] = lambda: c.gt(f"{BLK}ALGAE_CASING")
     T["algae-farm-controller"] = lambda: c.face(f"{BLK}ALGAE_CASING",
                                                 "gt:miscutils/textures/blocks/iconsets/controllerFaces/algaePondBase")

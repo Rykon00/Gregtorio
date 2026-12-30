@@ -976,6 +976,9 @@ local RT = {
 	{ "lv-ore-washer", "purified-iron" },
 	{ "mv-thermal-centrifuge", "centrifuged-iron" },   -- (issue #724: GT runs it at MV)
 	{ "iv-thermal-centrifuge", "centrifuged-copper-from-crushed" },
+	-- issue #916: GT's ore multiblocks, one furnace with GT's parallels as speed
+	{ "iv-large-thermal-refinery", "centrifuged-copper-from-crushed" },
+	{ "iv-ore-washing-plant", "purified-iron" },
 	{ "lv-macerator", "impure-iron-dust" },
 	{ "lv-macerator", "centrifuged-iron-maceration" },
 	{ "lv-centrifuge", "centrifuging-pure-iron-dust" },
