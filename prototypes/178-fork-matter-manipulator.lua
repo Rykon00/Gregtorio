@@ -43,6 +43,8 @@
 ---   * AE2's quantum ring x 8 and link chamber -> me-network's Quantum Bridge, which is both; the 4096k component
 ---     (Gregtorio: UV) -> four 1024k components; the fluid interface -> the ME Interface, which holds fluids too.
 --- The IV circuits of the MK0 stay: the Microprocessor Mainframe makes them at HV science.
+--- The short range (issue #920, Gregtorio's own): the engine hands out the ghosts of the whole radius in no order of
+--- distance, so far ones hold up the build next to the player. A button narrows the MKI to MKIII to the MK0's radius.
 --- Left out: the upgrades and the Quantum Uplink (they change what the tool does with the ME network and its power).
 --------------------------------------------------------------------------------
 
@@ -76,6 +78,15 @@ for i = 0, 3 do
 		fields[key] = table.deepcopy(base[key])
 	end
 	FORK_ARMOR.equipment(MM .. "mk" .. i, "j" .. i, fields)
+	--- issue #920: the short range, a twin with the MK0's radius that scripts/fork-manipulator-range.lua puts in its place
+	if i > 0 then
+		local twin = table.deepcopy(data.raw["roboport-equipment"][MM .. "mk" .. i])
+		twin.name, twin.take_result = twin.name .. "-near", twin.name
+		twin.localised_name = { "equipment-name.matter-manipulator-near", { "equipment-name." .. MM .. "mk" .. i } }
+		twin.construction_radius = MK[0][2]
+		twin.hidden, twin.hidden_in_factoriopedia = true, true
+		data:extend({ twin })
+	end
 end
 
 --------------------------------------------------------------------------------
@@ -197,3 +208,11 @@ fork_add_unlock(MM .. "mk3", "dense-energy-cell")
 --- Factorio's button and key that switch the personal roboport off and on come with the MK0
 data.raw.shortcut["toggle-personal-roboport"].technology_to_unlock = MM .. "mk0"
 data.raw.shortcut["toggle-personal-roboport"].localised_name = { "fork-shortcut.toggle-matter-manipulator" }
+--- issue #920: the switch to the short range and back comes with the MKI
+data:extend({
+	{ type = "custom-input", name = "fork-manipulator-range", key_sequence = "ALT + SHIFT + F", action = "lua" },
+	{ type = "shortcut", name = "fork-manipulator-range", order = "c[toggles]-a[roboport]-b", action = "lua", toggleable = true,
+		localised_name = { "fork-shortcut.manipulator-range" }, localised_description = { "fork-shortcut.manipulator-range-help" },
+		associated_control_input = "fork-manipulator-range", technology_to_unlock = MM .. "mk1", unavailable_until_unlocked = true,
+		icon = data.raw.item[MM .. "mk0"].icon, icon_size = 32, small_icon = data.raw.item[MM .. "mk0"].icon, small_icon_size = 32 },
+})
