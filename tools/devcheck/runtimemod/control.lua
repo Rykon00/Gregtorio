@@ -1849,6 +1849,19 @@ function setup_manipulator_test()
 		end
 		expect(t.near[kind] == 5 and t.far[kind] == 5, "the ghosts of " .. kind .. " cannot be placed")
 	end
+	--- issue #920: a blueprint of a Moon Buggy at the short range asks for the normal Matter Manipulator
+	local buggy = s.create_entity{ name = "moon-buggy", position = { -40, 0 }, force = "player" }
+	buggy.grid.put{ name = "matter-manipulator-mk3-near" }
+	local inv = game.create_inventory(1)
+	inv.insert{ name = "blueprint", count = 1 }
+	inv[1].create_blueprint{ surface = s, force = "player", area = { { -45, -5 }, { -35, 5 } }, include_trains = true }
+	expect(remote.call("fork-manipulator-range", "clean_blueprint", inv[1]) == 1, "the blueprint of the buggy was not changed")
+	local entity = (inv[1].get_blueprint_entities() or {})[1] or {}
+	expect(entity.grid and entity.grid[1].equipment.name == "matter-manipulator-mk3" and entity.items and #entity.items == 1
+		and entity.items[1].id.name == "matter-manipulator-mk3" and entity.items[1].items.grid_count == 1,
+		"the blueprint of the buggy at the short range: " .. serpent.line(entity))
+	inv.destroy()
+	buggy.destroy()
 	storage.manipulator = t
 end
 

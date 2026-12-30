@@ -78,7 +78,42 @@ function M.toggle(event)
 	show(player)
 end
 
---- for the tests: set(grid, short)
-remote.add_interface("fork-manipulator-range", { set = M.set })
+--- A blueprint of a vehicle at the short range names the twin, which no item places: the game would ask for no Matter
+--- Manipulator. The blueprint gets the full one and its item instead; returns how many it changed
+function M.clean_blueprint(bp)
+	local entities, n = bp.get_blueprint_entities(), 0
+	for _, entity in pairs(entities or {}) do
+		for _, slot in pairs(entity.grid or {}) do
+			local id = slot.equipment
+			if TWIN[id.name] and id.name:sub(-5) == "-near" then
+				id.name = TWIN[id.name]
+				entity.items = entity.items or {}
+				local plan
+				for _, p in pairs(entity.items) do
+					if p.id.name == id.name and (p.id.quality or "normal") == (id.quality or "normal") then plan = p end
+				end
+				if not plan then
+					plan = { id = { name = id.name, quality = id.quality }, items = {} }
+					table.insert(entity.items, plan)
+				end
+				plan.items.grid_count = (plan.items.grid_count or 0) + 1
+				n = n + 1
+			end
+		end
+	end
+	if n > 0 then bp.set_blueprint_entities(entities) end
+	return n
+end
+
+local function usable(bp) return bp and bp.valid_for_read ~= false and bp.valid and bp.is_blueprint_setup and bp.is_blueprint_setup() end
+function M.on_player_setup_blueprint(event)
+	local player = game.get_player(event.player_index)
+	for _, bp in ipairs({ event.record or event.stack or false, player.blueprint_to_setup, player.cursor_stack }) do
+		if bp and usable(bp) then M.clean_blueprint(bp) return end
+	end
+end
+
+--- for the tests: set(grid, short), clean_blueprint(stack)
+remote.add_interface("fork-manipulator-range", { set = M.set, clean_blueprint = M.clean_blueprint })
 
 return M

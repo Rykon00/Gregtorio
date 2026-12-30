@@ -163,6 +163,7 @@ end)
 --- Fork: blueprints keep the colour code of the Ender Chest and Ender Tank (issue #546) and the circuit settings of the
 --- generators (issue #871)
 script.on_event(defines.events.on_player_setup_blueprint, function(event)
+  fork_manipulator.on_player_setup_blueprint(event)   -- issue #920: before the others, it writes the entities anew
   fork_ender.on_player_setup_blueprint(event)
   fork_gencircuit.on_player_setup_blueprint(event)
 end)
