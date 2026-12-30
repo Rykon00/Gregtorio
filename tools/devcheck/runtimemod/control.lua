@@ -1840,6 +1840,21 @@ function setup_manipulator_test()
 	storage.manipulator = t
 end
 
+--- Issue #917: the technologies Gregtorio defines anew keep the base game's effects that are not recipes: personal logistics
+--- (me-network's wireless refill needs them), ghosts of destroyed buildings, the requests of vehicles, the circuit network
+function check_robot_tech_effects()
+	local f, problems = game.create_force("devcheck-robot-techs"), {}
+	for _, v in pairs{ { "circuit-network", "circuit_network_enabled", true }, { "construction-robotics", "create_ghost_on_entity_death", true },
+		{ "logistic-robotics", "character_logistic_requests", true }, { "logistic-robotics", "character_trash_slot_count", 30 },
+		{ "logistic-system", "vehicle_logistics", true } } do
+		if f.technologies[v[1]].researched == false and f[v[2]] == v[3] then problems[#problems + 1] = v[2] .. " is on before " .. v[1] end
+		f.technologies[v[1]].researched = true
+		if f[v[2]] ~= v[3] then problems[#problems + 1] = v[1] .. " leaves " .. v[2] .. " at " .. tostring(f[v[2]]) end
+	end
+	game.merge_forces(f, "player")
+	for _, p in pairs(problems) do log("DEVCHECK-RUNTIME-FAIL robot technologies (issue #917): " .. p) end
+end
+
 function manipulator_tick(tick)
 	local t = storage.manipulator
 	if not t or t.done then return end
@@ -5035,6 +5050,7 @@ script.on_init(function()
 	for _, f in pairs(setup_radiation_test(s)) do fails[#fails + 1] = f end
 	for _, f in pairs(setup_armor_test(s)) do fails[#fails + 1] = f end
 	setup_manipulator_test()
+	check_robot_tech_effects()
 	check_buildable_on()
 	for _, f in pairs(setup_wireless_test(s)) do fails[#fails + 1] = f end
 	for _, f in pairs(setup_player_test(s)) do fails[#fails + 1] = f end
