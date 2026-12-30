@@ -18,6 +18,7 @@
 --- The engine of a car takes its next fuel out of the trunk by itself (Factorio 2.0 and later), so nobody has to come for
 --- it: a stack of coke lasts for almost an hour of full throttle. Boulders, trees and walls do it no harm, as the tank:
 --- nobody is there to repair it. It stops at the void of the Asteroid Belt.
+--- The car's surface condition (gravity) goes at the end of data-final-fixes.lua: every world meets it (issue #918).
 ---
 --- Stand-ins: the compressed plates, meteoric iron, the seat and the frequency module as in 174 (triple plates; iron;
 --- 3 rubber sheets and 5 triple steel plates; an HV sensor); the wheel's titanium (Gregtorio: EV) -> stainless steel; the
