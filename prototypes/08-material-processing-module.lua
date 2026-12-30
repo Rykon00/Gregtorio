@@ -52,6 +52,13 @@ create_ingot("blue-steel", "lv", LV_SPEED * 40, {
 	"mv", MV_SPEED * 10.35, false, true, false, nil, false, false )
 
 		
+---RED STEEL INGOT (EBF only; issue #916: the plates, frames and gears of GT's Large Thermal Refinery. GT: MV blast furnace at
+---1300 K, 55 s with oxygen, no freezer; the dust is in 11-lv-age-item.lua)
+create_ingot("red-steel", nil, nil, nil, nil,
+	"mv", MV_SPEED * 55, {type = "fluid", name = "oxygen", amount = 100},
+	nil, nil, false, true, false, nil, false, false )
+
+
 ---TANTALUM INGOT (EBF only)
 create_ingot("tantalum", nil, nil, nil, nil,
 	"mv", MV_SPEED * 60, {type = "fluid", name = "nitrogen", amount = 100},

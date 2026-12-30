@@ -168,7 +168,7 @@ Each runs the recipe map of a machine Gregtorio has: **leave**.
 | Density^2 (`.../multi/MTEAdvImplosionCompressor.java`) | implosion | implosion compressor HV to MAX |
 | Industrial Autoclave (`MTEMultiAutoclave.java`) | autoclave | autoclave LV to MAX |
 | Industrial Bending Machine, Industrial Forming Press, Industrial Sledgehammer (`MTEIndustrialBendingMachine`, `MTEIndustrialFormingPress`, `MTEIndustrialForgeHammer`) | bender, forming press, hammer | bending machine (and the IV Industrial Material Press), forming press, forge hammer |
-| Large Thermal Refinery, Ore Washing Plant (`MTEIndustrialThermalCentrifuge`, `MTEOreWashingPlant`) | thermal centrifuge, ore washer | thermal centrifuge, ore washer LV to MAX |
+| Large Thermal Refinery, Ore Washing Plant (`MTEIndustrialThermalCentrifuge`, `MTEOreWashingPlant`) | thermal centrifuge, ore washer | built since issue #916: `iv-large-thermal-refinery`, `iv-ore-washing-plant` (`101-fork-machines.lua` section 4; the washer without GT's second mode, the Simple Washer, whose recipes are not in Gregtorio) |
 | Industrial Coke Oven (`MTEIndustrialCokeOven`) | pyrolyse oven, plus its own coal gas, selenium and wood pellet recipes | pyrolyse oven, coke oven (the chains of its own recipes are not in Gregtorio; see the row below) |
 | Boldarnator (`MTEIndustrialRockBreaker`) | its own map, a copy of the rock breaker's | rock crusher |
 | Volcanus, Dangote Distillus, Whakawhiti Wera XL (GT++ `MTEAdvEBF`, `MTEAdvDistillationTower`, `MTEAdvHeatExchanger`); bartworks Mega Blast Furnace and Mega Vacuum Freezer | EBF, distillation, heat exchanger, vacuum freezer | EBF, distillation towers, Large Heat Exchanger, vacuum freezer |
@@ -209,6 +209,8 @@ GT5-Unofficial 1e285a77d4 unless named.
 | Industrial Mixing Machine | MTEIndustrialMixer | 8 per voltage tier: 40 | 1 + (item pipe casing tier + 1): 3 | 120 |
 | TurboCan Pro | MTEMultiCanner | 8 per voltage tier: 40 | 2 | 80 |
 | Zyngen | gtPlusPlus/.../processing/MTEIndustrialAlloySmelter | voltage tier x coil level (cupronickel 1): 5 | 1 + 0.05 per coil level: 1.05 | 5.25 |
+| Large Thermal Refinery (issue #916) | gtPlusPlus/.../processing/MTEIndustrialThermalCentrifuge | 8 per voltage tier + 2 per solenoid level, MV solenoids (level 2): 44 | 2.5 + 0.05 per coil tier above cupronickel: 2.5 | 110 |
+| Ore Washing Plant (issue #916) | gtPlusPlus/.../processing/MTEOreWashingPlant | 4 per voltage tier: 20 | 5 | 100 |
 | Large Sifter (HV) | MTEIndustrialSifter | 4 per voltage tier, at HV: 12 | 5 | 60 HV sifting machines |
 
 The Multi Smelter is left as it is: its own recipes smelt 64 items of one kind in the time of one furnace recipe
