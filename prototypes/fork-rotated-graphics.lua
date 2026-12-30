@@ -25,6 +25,10 @@ FORK_ROTATED_GRAPHICS = { files = {}, machines = 0, skipped = {} }
 FORK_ROTATED_GRAPHICS_OK = {
 	["cryogenic-plant"] = "issue #850: Space Age's machine with its own picture, as the base game's and Space Age's machines "
 		.. "without a front marker (only this mod's square machines draw one)",
+	["straight-rail"] = "issue #918: Factorio's rail, its pictures per direction are in `pictures`",
+	["elevated-straight-rail"] = "issue #918: Factorio's rail, its pictures per direction are in `pictures`",
+	["legacy-straight-rail"] = "issue #918: Factorio's rail, its pictures per direction are in `pictures`",
+	["legacy-curved-rail"] = "issue #918: Factorio's rail, its pictures per direction are in `pictures`",
 }
 
 local PREFIX = "__gregtorio-continued__/"

@@ -989,6 +989,28 @@ require("prototypes.fork-steam-rates")
 --- Fork: issue #812: the machines whose box is not square draw their picture per direction; after every file that
 --- makes or changes a machine's graphics
 require("prototypes.fork-rotated-graphics")
+--- Fork: issue #918: a surface condition that every world meets says nothing but "Buildable on: Nauvis" in the tooltip (the
+--- game lists no other world there), so it goes: the gravity of the car, the Moon Buggy, rails, trains and chests. A
+--- condition that some world does not meet stays
+do
+	local function everywhere(condition)
+		local default = data.raw["surface-property"][condition.property].default_value
+		for _, planet in pairs(data.raw.planet) do
+			local value = (planet.surface_properties or {})[condition.property] or default
+			if value < (condition.min or value) or value > (condition.max or value) then return false end
+		end
+		return true
+	end
+	for class in pairs(defines.prototypes.entity) do
+		for _, entity in pairs(data.raw[class] or {}) do
+			local kept = {}
+			for _, condition in pairs(entity.surface_conditions or {}) do
+				if not everywhere(condition) then kept[#kept + 1] = condition end
+			end
+			entity.surface_conditions = kept[1] and kept or nil
+		end
+	end
+end
 --- Fork: Factorio 2.1 (issue #535): the recycler mod's technology `recycling` unlocks every recycling recipe with a hidden
 --- effect; the ones of recipes deleted above (the burner mining drill's, the electric furnace's, ...) go too (a technology
 --- that names a missing recipe fails the load). A shown effect of a missing recipe stays an error, and so does a hidden one
