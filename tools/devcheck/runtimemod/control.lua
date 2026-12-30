@@ -1877,6 +1877,26 @@ function manipulator_tick(tick)
 		.. "16 and 32 tiles, none behind it, off and without power nothing; %.1f MJ from the core)", used / 1e6))
 end
 
+--- Issue #918: no entity has a surface condition that every world meets (its tooltip would say "Buildable on: Nauvis"), and
+--- those that some world does not meet are still there
+function check_buildable_on()
+	local bad, kept = {}, 0
+	for name, entity in pairs(prototypes.entity) do
+		for _, condition in pairs(entity.surface_conditions or {}) do
+			local met = true
+			for _, planet in pairs(game.planets) do
+				local value = planet.prototype.surface_properties[condition.property] or prototypes.surface_property[condition.property].default_value
+				met = met and value >= condition.min and value <= condition.max
+			end
+			if met then bad[#bad + 1] = name else kept = kept + 1 end
+		end
+	end
+	if bad[1] then log("DEVCHECK-RUNTIME-FAIL surface conditions that every world meets (issue #918): " .. table.concat(bad, ", ")) end
+	if kept == 0 or not prototypes.entity["rocket-launch-pad"].surface_conditions then
+		log("DEVCHECK-RUNTIME-FAIL the surface conditions that some world does not meet are gone (issue #918)")
+	end
+end
+
 --- Radiation (issue #621, scripts/fork-radiation.lua): with the setting off nothing is radioactive; with it on a
 --- character with a stack of the most radioactive item takes level x (stack / 64) damage a check, and none in a
 --- Hazmat Suit
@@ -5031,6 +5051,7 @@ script.on_init(function()
 	for _, f in pairs(setup_armor_test(s)) do fails[#fails + 1] = f end
 	setup_manipulator_test()
 	check_robot_tech_effects()
+	check_buildable_on()
 	for _, f in pairs(setup_wireless_test(s)) do fails[#fails + 1] = f end
 	for _, f in pairs(setup_player_test(s)) do fails[#fails + 1] = f end
 	for _, f in pairs(setup_battery_test(s)) do fails[#fails + 1] = f end
