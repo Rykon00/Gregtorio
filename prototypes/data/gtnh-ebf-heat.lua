@@ -503,6 +503,7 @@ return {
 		["raw-pyrite-with-quicklime"] = 1500,
 		["raw-yellow-limonite-with-calcite"] = 1500,
 		["raw-yellow-limonite-with-quicklime"] = 1500,
+		["red-steel-ingot"] = 1300,
 		["rhodium-chloride-dust"] = 573,
 		["roasted-rare-earth-oxides"] = 1200,
 		["rose-gold-ingot"] = 1600,

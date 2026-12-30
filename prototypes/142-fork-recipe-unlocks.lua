@@ -216,6 +216,20 @@ F.tech{
 	packs = 6, count = 800,
 	recipes = {},
 }
+--- issue #916: GT's two ore multiblocks (101 section 4), at the cost of the other IV multiblocks. The refinery takes the MV
+--- solenoid of Large Extractor (and talonite, before it), the washing plant the casing of Chemical Bath Plant
+F.tech{
+	name = "large-thermal-refinery",
+	prerequisites = { "large-extractor" },
+	packs = 6, count = 800,
+	recipes = { "red-steel-ingot", "thermal-processing-casing", "large-thermal-refinery-controller", "iv-large-thermal-refinery" },
+}
+F.tech{
+	name = "ore-washing-plant",
+	prerequisites = { "chemical-bath-plant" },
+	packs = 6, count = 800,
+	recipes = { "steel-gear-box-casing", "ore-washing-plant-controller", "iv-ore-washing-plant" },
+}
 
 
 

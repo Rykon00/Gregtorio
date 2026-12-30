@@ -5841,3 +5841,17 @@ matter-manipulator-frame-mk3
 matter-manipulator-lens-assembly-mk3
 matter-manipulator-me-downlink
 matter-manipulator-quantum-downlink
+thermal-processing-casing
+large-thermal-refinery-controller
+iv-large-thermal-refinery
+steel-gear-box-casing
+ore-washing-plant-controller
+iv-ore-washing-plant
+red-steel-ingot
+red-steel-plate
+red-steel-rod
+red-steel-frame
+red-steel-nugget
+block-of-red-steel
+small-pile-of-red-steel-dust
+tiny-pile-of-red-steel-dust

@@ -2299,7 +2299,82 @@ for _, base in pairs(IV_UPGRADE_MACHINES) do fork_make_tier_machine(base, "ev", 
 ---    Factorio 2.1 finishes more than one craft per tick (probed: 2000 crafts in 60 ticks at speed 1000 and 0.5 s), so
 ---    no speed here is capped by the tick rate. FORK_MACHINE_TIER_SPEED (machine -> its tier's speed) lets GT
 ---    overclocking (fork-gt-overclocking.lua) charge by the tier, not by the parallels.
+---    Issue #916: the Large Thermal Refinery and the Ore Washing Plant are not upstream's; their items and recipes are
+---    here (GT++'s, gtPlusPlus/core/recipe/RecipesMachinesMulti.java; the multiblock is its structure block by block, as
+---    the siblings': the input bus, output bus, maintenance and muffler hatch, for the washer the input hatch too, are a
+---    LV hull each, the energy hatch replaces a casing as well). GT's washer has a second mode, the Simple Washer: its
+---    recipes are not in Gregtorio, so there is none here.
 --------------------------------------------------------------------------------
+
+--- GT++'s Thermal Processing Casing: a LV assembler recipe of 2.5 s
+create_item{
+	name = "thermal-processing-casing",
+	category = "lv-assembling-machine-recipes",
+	energy_required = 2.5,
+	ingredients = {
+		{ type = "item", name = "red-steel-plate", amount = 6 },
+		{ type = "item", name = "black-steel-frame", amount = 1 },
+	}
+}
+create_item{
+	name = "large-thermal-refinery-controller",
+	ingredients = {
+		{ type = "item", name = "red-steel-plate", amount = 4 },
+		{ type = "item", name = "talonite-rod", amount = 2 },
+		{ type = "item", name = "large-talonite-gear", amount = 1 },
+		{ type = "item", name = "ev-circuit", amount = 1 },
+		{ type = "item", name = "ev-thermal-centrifuge", amount = 1 },
+	}
+}
+--- (the lowest solenoid, coil and glass the structure takes, as the parallels and the speed below)
+create_item{
+	name = "iv-large-thermal-refinery",
+	subgroup = "subgroup-iv-age-multiblocks",
+	stack_size = 10,
+	ingredients = {
+		{ type = "item", name = "large-thermal-refinery-controller", amount = 1 },
+		{ type = "item", name = "thermal-processing-casing", amount = 92 },
+		{ type = "item", name = "red-steel-frame", amount = 20 },
+		{ type = "item", name = "cupronickel-coil-block", amount = 16 },
+		{ type = "item", name = "mv-solenoid-superconductor-coil", amount = 6 },
+		{ type = "item", name = "borosilicate-glass-block", amount = 6 },
+		{ type = "item", name = "heat-proof-casing", amount = 4 },
+		{ type = "item", name = "iv-energy-hatch", amount = 1 },
+		{ type = "item", name = "lv-machine-hull", amount = 4 },
+	}
+}
+--- GT's Steel Gear Box Casing (MTERecipeLoader.java, crafting table)
+create_item{
+	name = "steel-gear-box-casing",
+	ingredients = {
+		{ type = "item", name = "steel-plate", amount = 4 },
+		{ type = "item", name = "large-steel-gear", amount = 2 },
+		{ type = "item", name = "steel-frame", amount = 1 },
+	}
+}
+create_item{
+	name = "ore-washing-plant-controller",
+	ingredients = {
+		{ type = "item", name = "grisium-plate", amount = 5 },
+		{ type = "item", name = "talonite-plate", amount = 2 },
+		{ type = "item", name = "ev-circuit", amount = 1 },
+		{ type = "item", name = "ev-ore-washer", amount = 1 },
+	}
+}
+--- (the structure's water is not an ingredient; GT's Wash Plant Casing is the Industrial Chemical Bath's bath plant casing)
+create_item{
+	name = "iv-ore-washing-plant",
+	subgroup = "subgroup-iv-age-multiblocks",
+	stack_size = 10,
+	ingredients = {
+		{ type = "item", name = "ore-washing-plant-controller", amount = 1 },
+		{ type = "item", name = "bath-plant-casing", amount = 85 },
+		{ type = "item", name = "steel-frame", amount = 15 },
+		{ type = "item", name = "steel-gear-box-casing", amount = 7 },
+		{ type = "item", name = "iv-energy-hatch", amount = 1 },
+		{ type = "item", name = "lv-machine-hull", amount = 5 },
+	}
+}
 
 FORK_MACHINE_TIER_SPEED = FORK_MACHINE_TIER_SPEED or {}
 --- issue #867: machine -> its parallels, speed bonus and the IV machine's power, devcheck's section IVMULTIBLOCK
@@ -2324,6 +2399,8 @@ local IV_MULTIBLOCKS = {
 	{ "iv-industrial-mixer",                "ev-mixer",            { "mixer-recipes" },            40, 3,    "MTEIndustrialMixer (8 per voltage tier, 100 % + 100 % per item pipe casing tier + 100 %)" },
 	{ "iv-turbocan-pro",                    "ev-canning-machine",  { "canning-machine-recipes" },  40, 2,    "MTEMultiCanner (8 per voltage tier, 200 %)" },
 	{ "iv-zyngen",                          "ev-alloy-smelter",    { "alloy-smelter-recipes" },    5,  1.05, "gtPlusPlus/xmod/gregtech/common/tileentities/machines/multi/processing/MTEIndustrialAlloySmelter (voltage tier x coil level, cupronickel 1; 100 % + 5 % per coil level)" },
+	{ "iv-large-thermal-refinery",          "ev-thermal-centrifuge", { "thermal-centrifuge-recipes" }, 44, 2.5, "gtPlusPlus/xmod/gregtech/common/tileentities/machines/multi/processing/MTEIndustrialThermalCentrifuge (8 per voltage tier + 2 per solenoid level, MV solenoid: level 2; 250 % + 5 % per coil tier above cupronickel)" },
+	{ "iv-ore-washing-plant",               "ev-ore-washer",       { "ore-washer-recipes" },       20, 5,    "gtPlusPlus/xmod/gregtech/common/tileentities/machines/multi/processing/MTEOreWashingPlant (4 per voltage tier, 500 %; the ore washer mode)" },
 }
 
 for _, mb in pairs(IV_MULTIBLOCKS) do

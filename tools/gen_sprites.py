@@ -125,6 +125,11 @@ MULTIBLOCKS = {
                                "miscutils:iconsets/controllerFaces/alloyBlastSmelter", "nichrome-coil-block"),
     "luv-assembly-line": ((9, 3), "assembler-machine-casing", None,
                           "gregtech:iconsets/OVERLAY_FRONT_ASSEMBLY_LINE", "grate-machine-casing"),
+    # issue #916: GT++'s Large Thermal Refinery and Ore Washing Plant (101 section 4; icons: tools/gen_gt_icons.py)
+    "iv-large-thermal-refinery": ((3, 3), "miscutils:TileEntities/MACHINE_CASING_STABLE_RED_STEEL", None,
+                                  "miscutils:iconsets/controllerFaces/industrialThermalCentrifuge", None),
+    "iv-ore-washing-plant": ((3, 3), "miscutils:TileEntities/MACHINE_CASING_STABLE_GRISIUM", None,
+                             "miscutils:iconsets/controllerFaces/industrialWashPlant", None),
     "ev-extreme-entity-crusher": ((3, 3), "solid-steel-machine-casing", "extreme-entity-crusher",
                                   "gregtech:iconsets/OVERLAY_FRONT_DISASSEMBLER", None),
     # LuV endgame (125-fork-luv-endgame.lua); a casing with ":" is a GT texture, a face tuple is (idle, working)
@@ -539,7 +544,8 @@ IV_MULTIBLOCK_FACES = {
     "iv-industrial-mixer": "miscutils:iconsets/controllerFaces/industrialMixer",
     "iv-industrial-material-press": "miscutils:iconsets/controllerFaces/industrialPlatePress",
     "iv-industrial-wire-factory": "miscutils:iconsets/controllerFaces/industrialWiremill",
-    "iv-industrial-centrifuge": "miscutils:iconsets/controllerFaces/industrialThermalCentrifuge",
+    # (issue #916: MTEIndustrialCentrifuge.java's front, the middle of GT's large turbine face)
+    "iv-industrial-centrifuge": ("gregtech:iconsets/LARGETURBINE_NEW5", "gregtech:iconsets/LARGETURBINE_NEW_ACTIVE5"),
     "iv-large-extractor": "gregtech:iconsets/OVERLAY_FRONT_INDUSTRIAL_EXTRACTOR",
     "iv-industrial-precision-lathe": "gregtech:iconsets/OVERLAY_FRONT_MULTI_LATHE",
     "iv-large-electric-compressor": "gregtech:iconsets/OVERLAY_FRONT_MULTI_COMPRESSOR",
