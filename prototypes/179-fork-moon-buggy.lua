@@ -41,7 +41,11 @@ data:extend({
 	{ type = "equipment-category", name = NAME },
 	{ type = "equipment-grid", name = GRID, width = 5, height = 5, equipment_categories = { "armor", NAME } },
 })
-for i = 1, 3 do table.insert(data.raw["roboport-equipment"]["matter-manipulator-mk" .. i].categories, NAME) end
+for i = 1, 3 do
+	for _, twin in pairs({ "", "-near" }) do
+		table.insert(data.raw["roboport-equipment"]["matter-manipulator-mk" .. i .. twin].categories, NAME)
+	end
+end
 
 --------------------------------------------------------------------------------
 --- THE VEHICLE: Factorio's car without its gun. To tell it from the car (issue #919) its body is white in every player's

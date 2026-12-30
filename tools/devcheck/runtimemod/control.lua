@@ -1813,18 +1813,30 @@ function setup_manipulator_test()
 	for i, v in ipairs({ { "mk0", "mechanical-armor", { "armor-core-nano", "matter-manipulator-mk0", "solar-panel-equipment" }, 16 },
 		{ "mk1", "mechanical-armor-vectored-jetpack", { "armor-core-quantum", "sprint-boosters", "sprint-boosters", "matter-manipulator-mk1" }, 32 },
 		{ "off", "mechanical-armor-jetpack", { "armor-core-nano", "matter-manipulator-mk0" }, 16 },
+		{ "short", "mechanical-armor-vectored-jetpack", { "armor-core-quantum", "matter-manipulator-mk3" }, 16 },   -- issue #920
 		{ "empty", "mechanical-armor-jetpack", { "armor-core-nano", "matter-manipulator-mk0" }, 16 } }) do
 		local kind, x = v[1], i * 128
 		local c = s.create_entity{ name = "character", position = { x, 0 }, force = "player" }
 		local g = wears(c, v[2], v[3])
 		expect(g.count() == #v[3], "the grid of " .. v[2] .. " holds " .. grid_names(c))
 		for mk = 1, 3 do
-			if kind ~= "mk1" then expect(not g.put{ name = "matter-manipulator-mk" .. mk }, v[2] .. " took the MK" .. mk) end
+			if kind ~= "mk1" and kind ~= "short" then expect(not g.put{ name = "matter-manipulator-mk" .. mk }, v[2] .. " took the MK" .. mk) end
 		end
 		if kind ~= "empty" then
 			local core = g.find(v[3][1])
 			core.energy = core.prototype.energy_source.buffer_capacity
 			t.full = t.full or core.energy
+		end
+		if kind == "short" then
+			local function set(short) return remote.call("fork-manipulator-range", "set", g, short) end
+			expect(set(true) == 1 and g.find("matter-manipulator-mk3-near"), "the short range is not set: " .. grid_names(c))
+			expect(set(true) == 0, "the short range was set twice")
+			expect(set(false) == 1 and g.find("matter-manipulator-mk3"), "the full range does not come back: " .. grid_names(c))
+			set(true)
+			local e = g.find("matter-manipulator-mk3-near")
+			local taken = g.take{ equipment = e }
+			expect(taken and taken.name == "matter-manipulator-mk3", "taken out at the short range it gives " .. serpent.line(taken))
+			g.put{ name = "matter-manipulator-mk3-near" }
 		end
 		c.allow_dispatching_robots = kind ~= "off"
 		c.insert{ name = "construction-robot", count = 10 }
@@ -1840,6 +1852,19 @@ function setup_manipulator_test()
 		end
 		expect(t.near[kind] == 5 and t.far[kind] == 5, "the ghosts of " .. kind .. " cannot be placed")
 	end
+	--- issue #920: a blueprint of a Moon Buggy at the short range asks for the normal Matter Manipulator
+	local buggy = s.create_entity{ name = "moon-buggy", position = { -40, 0 }, force = "player" }
+	buggy.grid.put{ name = "matter-manipulator-mk3-near" }
+	local inv = game.create_inventory(1)
+	inv.insert{ name = "blueprint", count = 1 }
+	inv[1].create_blueprint{ surface = s, force = "player", area = { { -45, -5 }, { -35, 5 } }, include_trains = true }
+	expect(remote.call("fork-manipulator-range", "clean_blueprint", inv[1]) == 1, "the blueprint of the buggy was not changed")
+	local entity = (inv[1].get_blueprint_entities() or {})[1] or {}
+	expect(entity.grid and entity.grid[1].equipment.name == "matter-manipulator-mk3" and entity.items and #entity.items == 1
+		and entity.items[1].id.name == "matter-manipulator-mk3" and entity.items[1].items.grid_count == 1,
+		"the blueprint of the buggy at the short range: " .. serpent.line(entity))
+	inv.destroy()
+	buggy.destroy()
 	storage.manipulator = t
 end
 
@@ -1870,14 +1895,14 @@ function manipulator_tick(tick)
 		local x = c.position.x
 		local built = t.s.count_entities_filtered{ name = "wooden-chest", area = { { x, -5 }, { x + 60, 5 } } }
 		local left = t.s.count_entities_filtered{ type = "entity-ghost", area = { { x, -5 }, { x + 60, 5 } } }
-		local want = (kind == "mk0" or kind == "mk1") and 5 or 0
+		local want = (kind == "mk0" or kind == "mk1" or kind == "short") and 5 or 0
 		expect(built == want and left == 10 - want, kind .. " built " .. built .. " of 5 ghosts, " .. left .. " of 10 are left")
 	end
 	local used = t.full - t.c.mk0.get_inventory(AT_ARMOR)[1].grid.find("armor-core-nano").energy
 	expect(used > 0 and used < 3e7, "building used " .. used .. " J of the core")
 	for _, p in pairs(problems) do log("DEVCHECK-RUNTIME-FAIL matter manipulator test: " .. p) end
 	log("DEVCHECK-RUNTIME-MANIPULATOR " .. (#problems == 0 and "ok" or "failed") .. string.format(" (MK0 and MKI build the ghosts in "
-		.. "16 and 32 tiles, none behind it, off and without power nothing; %.1f MJ from the core)", used / 1e6))
+		.. "16 and 32 tiles, the MKIII at its short range in 16, none behind it, off and without power nothing; %.1f MJ from the core)", used / 1e6))
 end
 
 --- Issue #918: no entity has a surface condition that every world meets (its tooltip would say "Buildable on: Nauvis"), and

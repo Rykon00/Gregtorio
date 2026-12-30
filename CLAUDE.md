@@ -702,7 +702,7 @@
   a worn armor is no ingredient, and hand crafting gives the grid's equipment back. The armor does not protect from
   radiation, the Hazmat Augment does (mod data `equipment`). devcheck: sections ARMORS and EQUIPMENT (no equipment
   without a grid for it, pictures), runtime test ARMOR, the portal, radiation and `space` tests wear it.
-- Matter Manipulator (issue #910, `prototypes/178-fork-matter-manipulator.lua`, no script): GTNH's MK0 (HV), MKI (IV), MKII
+- Matter Manipulator (issue #910, `prototypes/178-fork-matter-manipulator.lua`; the short range of issue #920: hidden twins `<name>-near`, `scripts/fork-manipulator-range.lua`): GTNH's MK0 (HV), MKI (IV), MKII
   (LuV) and MKIII (ZPM) as `roboport-equipment` of 2 x 2 cells for 177's grids (`FORK_ARMOR.equipment` and `.recipe`): the
   MK0 in both, the later ones only in the one of IV. The robots are the player's T1 Construction Robots, the material comes
   from the inventory (me-network's ME Wireless Terminal Module refills it). Factorio's own personal roboports stay locked,
