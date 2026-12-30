@@ -6,6 +6,9 @@ Version: 0.6.2
     - GT New Horizons' Moon Buggy (issue #911, asked for by Sunken), an HV vehicle with GTNH's recipe and 54 slots, without guns. Beyond GTNH it has an equipment grid for an Armor Core, portable solar panels and a Matter Manipulator, and it can be driven through the map: take it to another world in your inventory, load construction robots and material into its trunk, and build there from wherever you are. It shows the map around it, also with nobody in it, and refuels from its trunk. The car is as it was.
   Changes:
     - The Moon Buggy is easy to tell from the car (issue #919): its body is white in every player's colour, and its icon and its technology show the Moon in a corner.
+  Bugfixes:
+    - The technologies Logistic Robotics, Construction Robotics, Logistic System and Circuit Network give what they give in Factorio besides their recipes (issue #917): personal logistic requests and 30 trash slots, ghosts where a building is destroyed, logistic requests of vehicles, and the circuit network. They had only their recipes, so there was no personal logistics at all, and the ME network could not refill the inventory of a player with the ME Wireless Terminal Module. Saves that have researched them get it too.
+    - The tooltips of the Moon Buggy, the car, trains, rails and chests no longer say "Buildable on: Nauvis" (issue #918): they can be placed on every world. The descriptions of the Matter Manipulators name the Moon Buggy, whose grid takes all four.
 ---------------------------------------------------------------------------------------------------
 Version: 0.6.1
 Date: 2026-12-28
