@@ -19,10 +19,10 @@ end
 --- a character with every slot full, armour, a gun and ammunition
 local function traveller(surface, position)
 	local c = surface.create_entity{ name = "character", position = position, force = "player" }
-	--- (issue #898: the flying armor with its equipment)
+	--- (issue #898: the flying armor with its equipment, issue #910: with a Matter Manipulator)
 	c.insert{ name = "mechanical-armor-vectored-jetpack", count = 1 }
 	local grid = c.get_inventory(defines.inventory.character_armor)[1].grid
-	for _, e in ipairs({ "sprint-boosters", "sprint-boosters", "armor-core-quantum" }) do grid.put{ name = e } end
+	for _, e in ipairs({ "sprint-boosters", "sprint-boosters", "armor-core-quantum", "matter-manipulator-mk3" }) do grid.put{ name = e } end
 	c.insert{ name = "submachine-gun", count = 1 }
 	c.insert{ name = "firearm-magazine", count = 20 }
 	local inv = c.get_inventory(defines.inventory.character_main)
@@ -37,6 +37,61 @@ local function carried(c)
 	local worn = c.get_inventory(defines.inventory.character_armor)[1]
 	out[#out + 1] = (worn.valid_for_read and worn.grid and worn.grid.count() or "no") .. " parts in the armor"
 	return table.concat(out, ", ")
+end
+--- issue #910: beside a lander somebody with a Matter Manipulator MK0 and T1 Construction Robots, and five ghosts to build
+function builder(w, lander)
+	storage.builders = storage.builders or {}
+	local x, y = 26, 0
+	if lander then x, y = lander.position.x + 26, lander.position.y end
+	local c = w.create_entity{ name = "character", position = w.find_non_colliding_position("character", { x, y }, 20, 1), force = "player" }
+	c.insert{ name = "mechanical-armor", count = 1 }
+	local grid = c.get_inventory(defines.inventory.character_armor)[1].grid
+	for _, e in ipairs({ "armor-core-nano", "matter-manipulator-mk0" }) do grid.put{ name = e } end
+	grid.find("armor-core-nano").energy = 1e8
+	c.insert{ name = "construction-robot", count = 10 }
+	c.insert{ name = "wooden-chest", count = 5 }
+	local b = { c = c, ghosts = {} }
+	for i = 1, 5 do
+		local p = w.find_non_colliding_position("wooden-chest", { c.position.x + 2 * i - 6, c.position.y + 4 }, 6, 1)
+		if p then b.ghosts[#b.ghosts + 1] = w.create_entity{ name = "entity-ghost", inner_name = "wooden-chest", position = p, force = "player" } end
+	end
+	storage.builders[w.name] = b
+end
+--- issue #911: a Moon Buggy on another world, nobody in it. Ghosts to build beside it, or it drives east (its riding state set
+--- as a remote driver's keys do); boulders and cliffs in its way go. Returns its record.
+local function buggy(world, builds)
+	local w = game.surfaces[world]
+	local b = w.create_entity{ name = "moon-buggy", position = w.find_non_colliding_position("moon-buggy", { 0, -30 }, 60, 1),
+		force = "player", direction = defines.direction.east, raise_built = true }
+	for _, e in ipairs({ "armor-core-nano", "matter-manipulator-mk0", "matter-manipulator-mk3", "solar-panel-equipment" }) do
+		expect(b.grid.put{ name = e }, "the grid of the Moon Buggy does not take " .. e)
+	end
+	expect(not b.grid.put{ name = "sprint-boosters" }, "the grid of the Moon Buggy took Sprint Boosters")
+	b.grid.take{ equipment = b.grid.find("matter-manipulator-mk3") }   -- (its 100 tiles reach the ghosts of the MK0 test beside the lander)
+	b.grid.find("armor-core-nano").energy = 1e8
+	local trunk = b.get_inventory(defines.inventory.car_trunk)
+	expect(#trunk == 54, "the trunk of the Moon Buggy has " .. #trunk .. " slots")
+	trunk.insert{ name = "construction-robot", count = 10 }
+	trunk.insert{ name = "wooden-chest", count = 5 }
+	trunk.insert{ name = "coke", count = 100 }
+	local r = { b = b, x = b.position.x, ghosts = {}, drives = not builds }
+	for i = 1, builds and 5 or 0 do
+		local p = w.find_non_colliding_position("wooden-chest", { b.position.x + 2 * i - 6, b.position.y + 5 }, 6, 1)
+		r.ghosts[i] = w.create_entity{ name = "entity-ghost", inner_name = "wooden-chest", position = p, force = "player" }
+	end
+	storage.buggies = storage.buggies or {}
+	storage.buggies[world] = r
+end
+local function drive_buggies()
+	for _, r in pairs(storage.buggies or {}) do
+		if r.drives and r.b.valid then
+			local p = r.b.position
+			for _, e in pairs(r.b.surface.find_entities_filtered{ type = { "simple-entity", "cliff", "cargo-landing-pad", "rocket-silo" }, area = { { p.x - 3, p.y - 4 }, { p.x + 40, p.y + 4 } } }) do
+				if e.type == "simple-entity" or e.type == "cliff" then e.destroy() end
+			end
+			r.b.riding_state = { acceleration = defines.riding.acceleration.accelerating, direction = defines.riding.direction.straight }
+		end
+	end
 end
 --- on foot on a surface
 local function stands(c, surface) return c.valid and not c.cargo_pod and c.surface.name == surface end
@@ -338,6 +393,9 @@ local STEPS = {
 		return every(TIERS, function(t, i) return stands(storage.travellers[i], t[4]) end)
 	end, function()
 		storage.landers = {}
+		buggy(MOON)
+		buggy("gt-asteroids")
+		buggy("gt-callisto", true)
 		for i, t in ipairs(TIERS) do
 			local w, c, p = game.surfaces[t[4]], storage.travellers[i], storage.tiers[i]
 			expect(w.get_property("gt-dimension") == t[5], t[4] .. "'s gt-dimension is " .. w.get_property("gt-dimension"))
@@ -350,6 +408,7 @@ local STEPS = {
 			--- ground to build on around the landing site
 			local free = w.count_tiles_filtered{ area = { { -40, -40 }, { 40, 40 } }, collision_mask = { "water_tile", "out_of_map" }, invert = true }
 			expect(free > 1600, t[4] .. " has " .. free .. " tiles of ground around the landing site")
+			builder(w, l[1])
 		end
 	end },
 	{ "the Moon and Mars have their look", 10, function() return true end, function()
@@ -368,6 +427,30 @@ local STEPS = {
 	{ "seven are home", 3000, function()
 		return every(TIERS, function(_, i) return stands(storage.travellers[i], "nauvis") end)
 	end, function()
+		--- issue #910: the Matter Manipulator built the ghosts on every world
+		for _, t in ipairs(TIERS) do
+			local b = storage.builders[t[4]]
+			local left = 0
+			for _, g in pairs(b and b.ghosts or {}) do if g.valid then left = left + 1 end end
+			expect(b and #b.ghosts == 5 and left == 0, "the Matter Manipulator left " .. left .. " of " .. (b and #b.ghosts or 0) .. " ghosts on " .. t[4])
+			if b and b.c.valid then b.c.destroy() end
+		end
+		--- issue #911: the buggies drove and built with nobody on their worlds: over the end of the chunks that were there on the
+		--- Moon, to the edge of the void in the Asteroid Belt, with fuel out of the trunk
+		local r = storage.buggies
+		for w, x in pairs(r) do expect(x.b.valid and x.b.health == x.b.max_health, "the Moon Buggy on " .. w .. " is damaged or gone") end
+		local m, a = r[MOON], r["gt-asteroids"]
+		if m.b.valid and a.b.valid then
+			local far = m.b.position.x - m.x
+			log("DEVCHECK-SPACE-STEP the Moon Buggy drove " .. math.floor(far) .. " tiles on the Moon, "
+				.. math.floor(a.b.position.x - a.x) .. " in the Asteroid Belt")
+			expect(far > 450, "the Moon Buggy drove only " .. far .. " tiles on the Moon")
+			expect(m.b.get_inventory(defines.inventory.fuel).get_item_count("coke") > 0, "the Moon Buggy does not refuel from its trunk")
+			expect(a.b.speed == 0 and a.b.surface.get_tile(a.b.position.x, a.b.position.y).name ~= "gt-asteroids-void"
+				and a.b.surface.count_tiles_filtered{ name = "gt-asteroids-void", position = a.b.position, radius = 4 } > 0,
+				"the Moon Buggy does not stand at the edge of the Asteroid Belt's void")
+		end
+		for _, g in pairs(r["gt-callisto"].ghosts) do expect(not g.valid, "the Moon Buggy left a ghost on Callisto") end
 		for i, t in ipairs(TIERS) do
 			local c = storage.travellers[i]
 			expect(carried(c) == storage.carried, "home from " .. t[4] .. " with " .. carried(c))
@@ -410,6 +493,7 @@ script.on_init(function()
 end)
 
 script.on_nth_tick(10, function(event)
+	drive_buggies()
 	local st = STEPS[storage.step]
 	if not st or storage.stop then return end
 	local ok, res = pcall(st[3])

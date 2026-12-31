@@ -8,6 +8,8 @@ Sources (all redistributable, see the License section of README.md):
                                                        --core <checkout>
   * Draconic Evolution, GTNH's fork (brandon3055 and GTNewHorizons, LGPL-3.0; its cores):
                                                        --de   <checkout>
+  * MatterManipulator (GTNewHorizons, LGPL-3.0; the Matter Manipulators and their parts):
+                                                       --mm   <checkout>
 
 How an icon is made (first frame of animated textures, 16x16 scaled 2x to Gregtorio's 32x32, like
 the other fork icons):
@@ -50,6 +52,7 @@ GTPP_TE = "gt:miscutils/textures/blocks/TileEntities/"
 GG = "gt:goodgenerator/textures/"
 CORE = "core:dreamcraft/textures/items/"
 DE = "de:draconicevolution/textures/items/"
+MM = "mm:matter-manipulator/textures/items/"
 
 # GT component ids (gt.metaitem.01), LuV .. MAX
 COMPONENT_IDS = {
@@ -399,6 +402,7 @@ MATERIALS = {
     "battery-alloy": "BatteryAlloy",
     "black-steel": "BlackSteel",
     "blue-steel": "BlueSteel",
+    "red-steel": "RedSteel",
     "brass": "Brass",
     "bronze": "Bronze",
     "chromium": "Chrome",
@@ -526,9 +530,10 @@ PARTS = [
 # ------------------------------------------------------------------------------------------------
 
 class Tex:
-    def __init__(self, gt, core, de=None):
+    def __init__(self, gt, core, de=None, mm=None):
         self.roots = {"gt": gt / "src/main/resources/assets", "core": core / "src/main/resources/assets" if core else None,
-                      "de": de / "src/main/resources/assets" if de else None}
+                      "de": de / "src/main/resources/assets" if de else None,
+                      "mm": mm / "src/main/resources/assets" if mm else None}
         self.gt = gt
         self.used = set()
         self.trace = []
@@ -1028,6 +1033,14 @@ def icon_table(c):
     T["basic-armor-chip"] = lambda: c.gt(f"{M3}256")
     T["advanced-armor-chip"] = lambda: c.gt(f"{M3}257")
 
+    # the Matter Manipulators (issue #910): the mod's own item textures (IDMetaItem: 5 parts per MK from 1 on, the downlinks)
+    for i in range(4):
+        T[f"matter-manipulator-mk{i}"] = lambda i=i: c.gt(f"{MM}itemMatterManipulator{i}")
+        for k, kind in enumerate(["power-core", "computer-core", "teleporter-core", "frame", "lens-assembly"]):
+            T[f"matter-manipulator-{kind}-mk{i}"] = lambda n=1 + 5 * i + k: c.gt(f"{MM}metaitem/{n}")
+    T["matter-manipulator-me-downlink"] = lambda: c.gt(f"{MM}metaitem/21")
+    T["matter-manipulator-quantum-downlink"] = lambda: c.gt(f"{MM}metaitem/22")
+
     # energy storage and nuclear
     T["energy-module"] = lambda: c.gt(f"{M1}736")
     T["lapotronic-energy-orb-cluster"] = lambda: c.gt(f"{M1}599")
@@ -1239,6 +1252,15 @@ def icon_table(c):
     # dehydrator's casings and controllers, GT++'s Integral Encasement I, bartworks' tungstensteel glass
     T["red-algae-biomass"] = lambda: c.gt("gt:miscutils/textures/items/bioscience/MetaItem1/4")
     T["compost"] = lambda: c.gt("gt:miscutils/textures/items/bioscience/MetaItem1/8")
+    # issue #916: GT++'s Large Thermal Refinery and Ore Washing Plant (the controllers and the machine items: the casing with
+    # GT's controller face), GT's steel gear box casing
+    for n, cas, face in (("large-thermal-refinery", "RED_STEEL", "industrialThermalCentrifuge"),
+                         ("ore-washing-plant", "GRISIUM", "industrialWashPlant")):
+        for item in (n + "-controller", "iv-" + n):
+            T[item] = (lambda cas=cas, face=face: c.face(f"{GTPP_TE}MACHINE_CASING_STABLE_{cas}",
+                                                         f"{GTPP}controllerFaces/{face}"))
+    T["thermal-processing-casing"] = lambda: c.gt(f"{GTPP_TE}MACHINE_CASING_STABLE_RED_STEEL")
+    T["steel-gear-box-casing"] = lambda: c.gt(f"{BLK}MACHINE_CASING_GEARBOX_STEEL")
     T["algae-farm-casing"] = lambda: c.gt(f"{BLK}ALGAE_CASING")
     T["algae-farm-controller"] = lambda: c.face(f"{BLK}ALGAE_CASING",
                                                 "gt:miscutils/textures/blocks/iconsets/controllerFaces/algaePondBase")
@@ -1566,6 +1588,7 @@ def main():
     ap.add_argument("--gt", type=Path, required=True, help="GT5-Unofficial checkout")
     ap.add_argument("--core", type=Path, help="NewHorizonsCoreMod checkout (stargate parts, tier circuits)")
     ap.add_argument("--de", type=Path, help="Draconic Evolution checkout, GTNH's fork (its cores, issue #489)")
+    ap.add_argument("--mm", type=Path, help="GTNewHorizons/MatterManipulator checkout (issue #910)")
     ap.add_argument("--only", nargs="*", help="only these items")
     ap.add_argument("--list", type=Path, default=LIST, help="items whose icon this tool makes (default: %(default)s)")
     ap.add_argument("--sources", type=Path, help="write a TSV: item, GT textures it is made of (for the review)")
@@ -1574,7 +1597,7 @@ def main():
     ap.add_argument("--fluid", nargs="*", metavar="NAME=TEXTURE", help="issue #119: write graphics/fluids/<name>.png from"
                     " GT's fluid texture <texture> (first frame, as GT draws it)")
     a = ap.parse_args()
-    tex = Tex(a.gt, a.core, a.de)
+    tex = Tex(a.gt, a.core, a.de, a.mm)
     mats = Materials(tex)
     if a.fluid:
         return fluid_icons(tex, a.fluid)

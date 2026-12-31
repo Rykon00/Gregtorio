@@ -203,6 +203,7 @@ local function tests_running()
 	check(storage.ebf_heat and storage.ebf_heat.done, "ebf heat")
 	check(storage.radiation and storage.radiation.done, "radiation")
 	check(storage.armor_test and storage.armor_test.done, "mechanical armor")
+	check(storage.manipulator and storage.manipulator.done, "matter manipulator")
 	check(storage.wireless and storage.wireless.done, "wireless")
 	check(storage.player_paths and storage.player_paths.done, "player paths")
 	check(storage.battery and storage.battery.done, "battery buffers")
@@ -975,6 +976,9 @@ local RT = {
 	{ "lv-ore-washer", "purified-iron" },
 	{ "mv-thermal-centrifuge", "centrifuged-iron" },   -- (issue #724: GT runs it at MV)
 	{ "iv-thermal-centrifuge", "centrifuged-copper-from-crushed" },
+	-- issue #916: GT's ore multiblocks, one furnace with GT's parallels as speed
+	{ "iv-large-thermal-refinery", "centrifuged-copper-from-crushed" },
+	{ "iv-ore-washing-plant", "purified-iron" },
 	{ "lv-macerator", "impure-iron-dust" },
 	{ "lv-macerator", "centrifuged-iron-maceration" },
 	{ "lv-centrifuge", "centrifuging-pure-iron-dust" },
@@ -1792,6 +1796,133 @@ function armor_walk(tick)
 	log("DEVCHECK-RUNTIME-ARMOR " .. (#problems == 0 and "ok" or "failed") .. string.format(" (in %d ticks: jetpack %.1f tiles over the "
 		.. "void, two Sprint Boosters %.1f, without power %.1f; %.1f kJ charged; the corpse keeps %s)", AT_TICKS,
 		x["mechanical-armor-jetpack"], x["mechanical-armor-vectored-jetpack"], x.empty, charged / 1000, had))
+end
+
+--- Matter Manipulator (issue #910, prototypes/178-fork-matter-manipulator.lua): the MK0 beside a core and a solar panel in
+--- the grid of HV, the MKI and later only in the grid of IV, there beside a core and two Sprint Boosters; the player's T1
+--- Construction Robots build the ghosts in the radius (16 and 32 tiles) and none behind it, off (the shortcut's switch) or
+--- without power they build nothing; the core pays for it
+function setup_manipulator_test()
+	local problems = {}
+	local function expect(ok, what) if not ok then problems[#problems + 1] = what end end
+	local s = game.create_surface("devcheck-manipulator")
+	s.generate_with_lab_tiles = true
+	s.request_to_generate_chunks({ 320, 0 }, 14)
+	s.force_generate_chunk_requests()
+	local t = { problems = problems, start = 0, c = {}, near = {}, far = {}, s = s }
+	for i, v in ipairs({ { "mk0", "mechanical-armor", { "armor-core-nano", "matter-manipulator-mk0", "solar-panel-equipment" }, 16 },
+		{ "mk1", "mechanical-armor-vectored-jetpack", { "armor-core-quantum", "sprint-boosters", "sprint-boosters", "matter-manipulator-mk1" }, 32 },
+		{ "off", "mechanical-armor-jetpack", { "armor-core-nano", "matter-manipulator-mk0" }, 16 },
+		{ "short", "mechanical-armor-vectored-jetpack", { "armor-core-quantum", "matter-manipulator-mk3" }, 16 },   -- issue #920
+		{ "empty", "mechanical-armor-jetpack", { "armor-core-nano", "matter-manipulator-mk0" }, 16 } }) do
+		local kind, x = v[1], i * 128
+		local c = s.create_entity{ name = "character", position = { x, 0 }, force = "player" }
+		local g = wears(c, v[2], v[3])
+		expect(g.count() == #v[3], "the grid of " .. v[2] .. " holds " .. grid_names(c))
+		for mk = 1, 3 do
+			if kind ~= "mk1" and kind ~= "short" then expect(not g.put{ name = "matter-manipulator-mk" .. mk }, v[2] .. " took the MK" .. mk) end
+		end
+		if kind ~= "empty" then
+			local core = g.find(v[3][1])
+			core.energy = core.prototype.energy_source.buffer_capacity
+			t.full = t.full or core.energy
+		end
+		if kind == "short" then
+			local function set(short) return remote.call("fork-manipulator-range", "set", g, short) end
+			expect(set(true) == 1 and g.find("matter-manipulator-mk3-near"), "the short range is not set: " .. grid_names(c))
+			expect(set(true) == 0, "the short range was set twice")
+			expect(set(false) == 1 and g.find("matter-manipulator-mk3"), "the full range does not come back: " .. grid_names(c))
+			set(true)
+			local e = g.find("matter-manipulator-mk3-near")
+			local taken = g.take{ equipment = e }
+			expect(taken and taken.name == "matter-manipulator-mk3", "taken out at the short range it gives " .. serpent.line(taken))
+			g.put{ name = "matter-manipulator-mk3-near" }
+		end
+		c.allow_dispatching_robots = kind ~= "off"
+		c.insert{ name = "construction-robot", count = 10 }
+		c.insert{ name = "wooden-chest", count = 50 }
+		t.c[kind] = c
+		local function ghost(dx, dy)
+			return s.create_entity{ name = "entity-ghost", inner_name = "wooden-chest", position = { x + dx, dy }, force = "player" }
+		end
+		t.near[kind], t.far[kind] = 0, 0
+		for y = -2, 2 do
+			if ghost(v[4] - 5.5, y + 0.5) then t.near[kind] = t.near[kind] + 1 end
+			if ghost(v[4] + 3.5, y + 0.5) then t.far[kind] = t.far[kind] + 1 end
+		end
+		expect(t.near[kind] == 5 and t.far[kind] == 5, "the ghosts of " .. kind .. " cannot be placed")
+	end
+	--- issue #920: a blueprint of a Moon Buggy at the short range asks for the normal Matter Manipulator
+	local buggy = s.create_entity{ name = "moon-buggy", position = { -40, 0 }, force = "player" }
+	buggy.grid.put{ name = "matter-manipulator-mk3-near" }
+	local inv = game.create_inventory(1)
+	inv.insert{ name = "blueprint", count = 1 }
+	inv[1].create_blueprint{ surface = s, force = "player", area = { { -45, -5 }, { -35, 5 } }, include_trains = true }
+	expect(remote.call("fork-manipulator-range", "clean_blueprint", inv[1]) == 1, "the blueprint of the buggy was not changed")
+	local entity = (inv[1].get_blueprint_entities() or {})[1] or {}
+	expect(entity.grid and entity.grid[1].equipment.name == "matter-manipulator-mk3" and entity.items and #entity.items == 1
+		and entity.items[1].id.name == "matter-manipulator-mk3" and entity.items[1].items.grid_count == 1,
+		"the blueprint of the buggy at the short range: " .. serpent.line(entity))
+	inv.destroy()
+	buggy.destroy()
+	storage.manipulator = t
+end
+
+--- Issue #917: the technologies Gregtorio defines anew keep the base game's effects that are not recipes: personal logistics
+--- (me-network's wireless refill needs them), ghosts of destroyed buildings, the requests of vehicles, the circuit network
+function check_robot_tech_effects()
+	local f, problems = game.create_force("devcheck-robot-techs"), {}
+	for _, v in pairs{ { "circuit-network", "circuit_network_enabled", true }, { "construction-robotics", "create_ghost_on_entity_death", true },
+		{ "logistic-robotics", "character_logistic_requests", true }, { "logistic-robotics", "character_trash_slot_count", 30 },
+		{ "logistic-system", "vehicle_logistics", true } } do
+		if f.technologies[v[1]].researched == false and f[v[2]] == v[3] then problems[#problems + 1] = v[2] .. " is on before " .. v[1] end
+		f.technologies[v[1]].researched = true
+		if f[v[2]] ~= v[3] then problems[#problems + 1] = v[1] .. " leaves " .. v[2] .. " at " .. tostring(f[v[2]]) end
+	end
+	game.merge_forces(f, "player")
+	for _, p in pairs(problems) do log("DEVCHECK-RUNTIME-FAIL robot technologies (issue #917): " .. p) end
+end
+
+function manipulator_tick(tick)
+	local t = storage.manipulator
+	if not t or t.done then return end
+	if t.start == 0 then t.start = tick end
+	if tick - t.start < 1300 then return end
+	t.done = true
+	local problems = t.problems
+	local function expect(ok, what) if not ok then problems[#problems + 1] = what end end
+	for kind, c in pairs(t.c) do
+		local x = c.position.x
+		local built = t.s.count_entities_filtered{ name = "wooden-chest", area = { { x, -5 }, { x + 60, 5 } } }
+		local left = t.s.count_entities_filtered{ type = "entity-ghost", area = { { x, -5 }, { x + 60, 5 } } }
+		local want = (kind == "mk0" or kind == "mk1" or kind == "short") and 5 or 0
+		expect(built == want and left == 10 - want, kind .. " built " .. built .. " of 5 ghosts, " .. left .. " of 10 are left")
+	end
+	local used = t.full - t.c.mk0.get_inventory(AT_ARMOR)[1].grid.find("armor-core-nano").energy
+	expect(used > 0 and used < 3e7, "building used " .. used .. " J of the core")
+	for _, p in pairs(problems) do log("DEVCHECK-RUNTIME-FAIL matter manipulator test: " .. p) end
+	log("DEVCHECK-RUNTIME-MANIPULATOR " .. (#problems == 0 and "ok" or "failed") .. string.format(" (MK0 and MKI build the ghosts in "
+		.. "16 and 32 tiles, the MKIII at its short range in 16, none behind it, off and without power nothing; %.1f MJ from the core)", used / 1e6))
+end
+
+--- Issue #918: no entity has a surface condition that every world meets (its tooltip would say "Buildable on: Nauvis"), and
+--- those that some world does not meet are still there
+function check_buildable_on()
+	local bad, kept = {}, 0
+	for name, entity in pairs(prototypes.entity) do
+		for _, condition in pairs(entity.surface_conditions or {}) do
+			local met = true
+			for _, planet in pairs(game.planets) do
+				local value = planet.prototype.surface_properties[condition.property] or prototypes.surface_property[condition.property].default_value
+				met = met and value >= condition.min and value <= condition.max
+			end
+			if met then bad[#bad + 1] = name else kept = kept + 1 end
+		end
+	end
+	if bad[1] then log("DEVCHECK-RUNTIME-FAIL surface conditions that every world meets (issue #918): " .. table.concat(bad, ", ")) end
+	if kept == 0 or not prototypes.entity["rocket-launch-pad"].surface_conditions then
+		log("DEVCHECK-RUNTIME-FAIL the surface conditions that some world does not meet are gone (issue #918)")
+	end
 end
 
 --- Radiation (issue #621, scripts/fork-radiation.lua): with the setting off nothing is radioactive; with it on a
@@ -2688,6 +2819,7 @@ function setup_portal_test(s)
 		local worn = c.get_inventory(defines.inventory.character_armor)
 		worn.insert{ name = "mechanical-armor-jetpack", count = 1 }
 		worn[1].grid.put{ name = "armor-core-nano" }
+		worn[1].grid.put{ name = "matter-manipulator-mk0" }   -- (issue #910)
 		local out = remote.call("fork-portals", "travel", c, portal)
 		local problems = {}
 		local function expect(ok2, what) if not ok2 then problems[#problems + 1] = what end end
@@ -4807,6 +4939,7 @@ end
 script.on_event(defines.events.on_tick, function(event)
 	fuel_window_tick()
 	armor_walk(event.tick)
+	manipulator_tick(event.tick)
 	chain_tick(event.tick)
 	lsc_tick(event.tick)
 	cooled_load_tick(event.tick)
@@ -4944,6 +5077,9 @@ script.on_init(function()
 	for _, f in pairs(setup_ebf_heat_test(s)) do fails[#fails + 1] = f end
 	for _, f in pairs(setup_radiation_test(s)) do fails[#fails + 1] = f end
 	for _, f in pairs(setup_armor_test(s)) do fails[#fails + 1] = f end
+	setup_manipulator_test()
+	check_robot_tech_effects()
+	check_buildable_on()
 	for _, f in pairs(setup_wireless_test(s)) do fails[#fails + 1] = f end
 	for _, f in pairs(setup_player_test(s)) do fails[#fails + 1] = f end
 	for _, f in pairs(setup_battery_test(s)) do fails[#fails + 1] = f end

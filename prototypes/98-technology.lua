@@ -874,6 +874,7 @@ data:extend({
       { type = "unlock-recipe", recipe = "display-panel" },
       { type = "unlock-recipe", recipe = "power-switch" },
       { type = "unlock-recipe", recipe = "programmable-speaker" },   -- fork, issue #896
+      { type = "unlock-circuit-network", modifier = true },   -- fork, issue #917: the base game's effect
     },
 	prerequisites = { "automation-2" },
 	unit =
@@ -2541,6 +2542,8 @@ data:extend({
       { type = "unlock-recipe", recipe = "basic-guidance-system" },   -- issue #287: was unlocked with the microverse
       { type = "unlock-recipe", recipe = "conductive-iron-thruster" },   -- issue #287: was unlocked with the microverse
       { type = "unlock-recipe", recipe = "t1-construction-robot" },  
+      { type = "create-ghost-on-entity-death", modifier = true },   -- fork, issue #917: the base game's effects
+      { type = "unlock-logistic-network", modifier = true, hidden = true },
     },
 	prerequisites = { "integrated-circuits", "battery" },
 	unit =
@@ -2563,6 +2566,9 @@ data:extend({
       { type = "unlock-recipe", recipe = "basic-guidance-system" },   -- issue #287: was unlocked with the microverse
       { type = "unlock-recipe", recipe = "conductive-iron-thruster" },   -- issue #287: was unlocked with the microverse
       { type = "unlock-recipe", recipe = "t1-logistic-robot" },  
+      { type = "character-logistic-requests", modifier = true },   -- fork, issue #917: the base game's effects
+      { type = "character-logistic-trash-slots", modifier = 30 },
+      { type = "unlock-logistic-network", modifier = true, hidden = true },
     },
 	prerequisites = { "integrated-circuits", "battery" },
 	unit =
@@ -2592,6 +2598,7 @@ data:extend({
       { type = "unlock-recipe", recipe = "buffer-chest" }, 	  
       { type = "unlock-recipe", recipe = "roboport-frame-casing-mk1" },  
       { type = "unlock-recipe", recipe = "roboport-mk1" },  
+      { type = "vehicle-logistics", modifier = true },   -- fork, issue #917: the base game's effect
     },
 	prerequisites = { "logistic-robotics", "construction-robotics", "applied-energistics-components" },
 	unit =

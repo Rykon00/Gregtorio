@@ -191,6 +191,10 @@ require("prototypes.175-fork-generator-circuit")
 require("prototypes.176-fork-space")
 --- issue #898: GT's mechanical armor with jetpack and sprint boosters (after 172's Hazmat Suit and 142)
 require("prototypes.177-fork-mechanical-armor")
+--- issue #910: GTNH's Matter Manipulators as the personal roboports of the mechanical armor (after 177, whose grids and
+--- helpers they use)
+require("prototypes.178-fork-matter-manipulator")
+require("prototypes.179-fork-moon-buggy")
 --- issue #190: GTNH's material recycling (macerator, arc furnace, fluid extractor), after every file that makes recipes
 require("prototypes.157-fork-recycling")
 --- issue #689: GT New Horizons' tiers, times, item amounts and chances from the recipe dump (after every file that makes

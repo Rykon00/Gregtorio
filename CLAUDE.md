@@ -36,7 +36,8 @@
     `legacy-<name>` assemblers and `scripts/fork-ore-furnaces.lua` rebuilds them; issue #864: section 4's IV multiblocks (`IV_MULTIBLOCKS`) and the Large Sifter take GT's parallels x speed bonus
     at their tier as crafting speed and the parallels as power factor, GT class named per row; `FORK_MACHINE_TIER_SPEED`
     names such a machine's tier speed for GT overclocking; issue #867: their power is the IV machine of the family x the
-    parallels, `FORK_IV_MULTIBLOCKS` is devcheck's section IVMULTIBLOCK, which fails for a speed or power off that rule)
+    parallels, `FORK_IV_MULTIBLOCKS` is devcheck's section IVMULTIBLOCK, which fails for a speed or power off that rule; issue #916:
+    the Large Thermal Refinery and the Ore Washing Plant are not upstream's, their items and recipes are in section 4 too)
   - 102 resources
   - 103 QoL techs (re-gates the vanilla inserter, belt and worker robot techs of issue #29 onto Gregtorio techs, GT
     recipes for bulk/stack inserters and express/turbo belts)
@@ -701,6 +702,22 @@
   a worn armor is no ingredient, and hand crafting gives the grid's equipment back. The armor does not protect from
   radiation, the Hazmat Augment does (mod data `equipment`). devcheck: sections ARMORS and EQUIPMENT (no equipment
   without a grid for it, pictures), runtime test ARMOR, the portal, radiation and `space` tests wear it.
+- Matter Manipulator (issue #910, `prototypes/178-fork-matter-manipulator.lua`; the short range of issue #920: hidden twins `<name>-near`, `scripts/fork-manipulator-range.lua`): GTNH's MK0 (HV), MKI (IV), MKII
+  (LuV) and MKIII (ZPM) as `roboport-equipment` of 2 x 2 cells for 177's grids (`FORK_ARMOR.equipment` and `.recipe`): the
+  MK0 in both, the later ones only in the one of IV. The robots are the player's T1 Construction Robots, the material comes
+  from the inventory (me-network's ME Wireless Terminal Module refills it). Factorio's own personal roboports stay locked,
+  its shortcut `toggle-personal-roboport` comes with the MK0. The header of 178 has GTNH's numbers, the differences and the
+  reason of every stand-in. Engine facts: a personal roboport works for a character and a vehicle without a player and in
+  chunks nobody has charted; it takes power only to fill its buffer and to charge robots; 19 000 ghosts in the MKIII's
+  radius without material cost 0.09 ms a tick. Runtime test MANIPULATOR (radius, off, no power), the portal test wears a
+  MK0, the `space` stage a MKIII, and there a MK0 builds on every world of the rockets.
+- Moon Buggy (issue #911, `prototypes/179-fork-moon-buggy.lua`, `scripts/fork-moon-buggy.lua`): GTNH's HV vehicle as a `car` of
+  its own beside Factorio's car (unchanged). The equipment grid (5 x 5, equipment category `moon-buggy`: the MKI to MKIII
+  go in, the Sprint Boosters do not) and remote driving are Gregtorio's own. The script charts 80 tiles around every buggy
+  each 60 ticks: a remotely driven car charts and generates nothing. Never set `chunk_exploration_radius` on a car: it
+  crashes multiplayer clients in new chunks (2.1.28). Engine facts: a car refuels from its trunk; remote driving needs a
+  real client to test, headless the `space` stage sets `riding_state`: a buggy drives over the end of the Moon's chunks,
+  one stops at the Asteroid Belt's void, one builds on Callisto.
 - Generator circuit connection (issue #871, `prototypes/175-fork-generator-circuit.lua`, `scripts/fork-generator-circuit.lua`):
   Factorio 2.1 cannot wire `burner-generator` and `generator`, so every shown generator gets a proxy (a hidden constant
   combinator without collision, flag `player-creation` so blueprints keep it, its hidden item only for that) at the

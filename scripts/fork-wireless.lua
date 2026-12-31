@@ -75,9 +75,11 @@ function M.transfer()
 end
 
 local radiation = require("scripts.fork-radiation")
+local moon_buggy = require("scripts.fork-moon-buggy")
 script.on_nth_tick(60, function()
 	M.transfer()
 	radiation.tick()
+	moon_buggy.tick()   -- (issue #911)
 end)
 
 --- the account of a force (joules); for devcheck's runtime test and the console

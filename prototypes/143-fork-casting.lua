@@ -111,6 +111,7 @@ local MATERIALS = {
 	["desh"] = { "hv", "reach-mars", color = { 137, 137, 137 } },   -- issue #674, as niobium
 	["nickel-aluminide"] = { "hv", "kevlar", color = { 230, 230, 230 } },   -- issue #674, as niobium
 	["blue-steel"] = { "hv", "hv-energy-hatches" },
+	["red-steel"] = { "iv", "large-thermal-refinery", color = { 192, 137, 137 } },   -- issue #916
 	["chromium"] = { "hv", "advanced-hv-machines", melt = true },
 	["gallium"] = { "hv", "smd-components" },
 	["hastelloy-w"] = { "hv", "alloy-blast-smelter" },

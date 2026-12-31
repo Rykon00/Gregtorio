@@ -103,6 +103,9 @@ The repository root is the mod itself (`info.json`, `data.lua`, `prototypes/`, `
 | `prototypes/173-fork-wireless.lua` | issue #622: GT New Horizons' wireless energy: the wireless energy and dynamo hatches UHV to UXV, the Active Transformer, the technology Wireless Energy |
 | `prototypes/176-fork-space.lua` | issue #880: the Rocket Launch Pad and the Lunar Lander, the rockets the pad launches and the worlds they reach (issue #879: the Moon; plan #878: Mars to Ross128ba) |
 | `prototypes/177-fork-mechanical-armor.lua` | issue #898: GT's mechanical armor at GTNH's tiers: the armor with an equipment grid (HV), with the Jetpack (EV) and the Vectored Jetpack (IV), the armor cores, chips, Sprint Boosters, the portable solar panel's recipe and the Hazmat Augment (radiation setting) |
+| `prototypes/178-fork-matter-manipulator.lua` | issue #910: GTNH's Matter Manipulators MK0 (HV), MKI (IV), MKII (LuV) and MKIII (ZPM) as personal roboports for the grids of the mechanical armor, their parts, recipes and technologies |
+| `prototypes/179-fork-moon-buggy.lua` | issue #911: GTNH's Moon Buggy (HV) as a vehicle of its own, with Gregtorio's equipment grid and remote driving |
+| `scripts/fork-moon-buggy.lua` | issue #911: a Moon Buggy shows its force the chunks around it |
 | `prototypes/fork-space-planets.lua` | plan #878: the planets the rockets reach (gt-moon to gt-ross128ba): tiles, terrain, day, sunlight and gravity; issue #893: the cliffs, boulders and stones of the Moon and Mars; required by 165 |
 | `prototypes/175-fork-generator-circuit.lua` | issue #871: the generators' circuit connection: a hidden constant combinator without collision (`generator-circuit-connector`) that draws a circuit connector, with a hidden item so blueprints can hold it; the tip |
 | `prototypes/169-fork-single-generators.lua` | issue #644: GT's single-block naquadah reactors Mark I-V (EV to UV, burner generators on enriched naquadah and naquadria bolts and rods, which they give back as naquadah parts) and plasma generators EV to UV (fluid generators on the fusion plasmas), one amp of the tier, GT's efficiencies and crafting recipes |
@@ -225,5 +228,7 @@ names the textures of every generated item icon):
   frame part and radiation containment plate, the UMV, UXV and MAX (Planck) circuits.
 * [Draconic Evolution](https://github.com/GTNewHorizons/Draconic-Evolution) (GTNewHorizons' fork) by brandon3055 and
   GTNewHorizons, LGPL-3.0: the draconic, wyvern, awakened and chaotic cores and the energy cores.
+* [MatterManipulator](https://github.com/GTNewHorizons/MatterManipulator) by GTNewHorizons, LGPL-3.0: the Matter
+  Manipulators and their parts.
 
 The ME network and its graphics are in the mod [me-network](https://github.com/Rykon00/me-network) since issue #83.
