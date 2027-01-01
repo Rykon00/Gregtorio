@@ -1,4 +1,9 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.6.3
+  Bugfixes:
+    - The Fluid Trash Can destroys every fluid (issue #928, reported by Sunken). It showed "No recipe set" and kept the fluids this fork adds to Gregtorio, such as sodium persulfate, kerosene, drilling fluid, the newer plasmas and molten metals. Trash cans that are already filled with one start by themselves.
+    - Factoriopedia no longer lists the recipes of the Fluid Trash Can on the pages of the fluids (issue #928); they were meant to be hidden there.
+---------------------------------------------------------------------------------------------------
 Version: 0.6.2
 Date: 2026-12-31
   Features:

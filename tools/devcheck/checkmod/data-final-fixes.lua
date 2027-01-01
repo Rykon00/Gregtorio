@@ -982,6 +982,25 @@ local fk = {}
 for name, reason in pairs(FORK_FLUID_ICONS_KEPT or {}) do fk[#fk + 1] = name .. "\t" .. reason end
 section("FLUIDICONSOK", fk)
 
+--- Voiding recipes of the Fluid Trash Can (issue #928, data.lua): `fluid <name> <state>` per fluid (state: `void` it needs a
+--- recipe, `disabled` disable_voiding, `listed` in FORK_FLUIDS_NOT_VOIDED), `listed <name>` per entry of that list, and
+--- `recipe <name> <ingredients> <number of results> <enabled> <hidden_in_factoriopedia> <hide_from_player_crafting>` per
+--- recipe of the category fluid-voiding-recipes
+local vd = {}
+for n, f in pairs(data.raw.fluid) do
+	vd[#vd + 1] = "fluid\t" .. n .. "\t" .. (f.disable_voiding and "disabled" or (FORK_FLUIDS_NOT_VOIDED or {})[n] and "listed" or "void")
+end
+for n in pairs(FORK_FLUIDS_NOT_VOIDED or {}) do vd[#vd + 1] = "listed\t" .. n end
+for n, r in pairs(data.raw.recipe) do
+	for _, c in pairs(r.categories or {}) do
+		if c == "fluid-voiding-recipes" then
+			vd[#vd + 1] = table.concat({ "recipe", n, names(r.ingredients), #(r.results or {}), tostring(r.enabled ~= false),
+				tostring(r.hidden_in_factoriopedia == true), tostring(r.hide_from_player_crafting == true) }, "\t")
+		end
+	end
+end
+section("VOIDING", vd)
+
 --- Fluid amounts off the grid of 2^-24 (issue #117, prototypes/197-fork-fluid-steps.lua): recipe, kind, fluid, amount.
 --- The game cuts every amount off at the step below, so a recipe that is not on the grid gives and takes less than it says.
 local off = {}

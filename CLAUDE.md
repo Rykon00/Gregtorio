@@ -443,6 +443,9 @@
   - 190 manual-labor burner usage (fist icon in the fuel slot)
   - 191 burner fire (issue #137: the fire animations of the stone and iron furnace and the small coal boiler, drawn only
     while they work; `tools/gen_fire_sprites.py`)
+  - the voiding recipes of the Fluid Trash Can (issue #928, in `data.lua` itself, right before 196): `void-<fluid>` for every
+    fluid, except `FORK_FLUIDS_NOT_VOIDED` and fluids with `disable_voiding`; a file that makes fluids loads before it,
+    devcheck fails for a fluid without its recipe
   - 196 subgroups (the Fluids tab: every Gregtorio fluid gets a row of the item group `fluids` by its explicit table or
     a name pattern; a new fluid goes into one, the fallback row `gregtorio-fluids-unsorted` is a devcheck warning; issue
     #119: Gregtorio icons for molten iron, molten copper and steam, the twelve unused vanilla fluids hidden

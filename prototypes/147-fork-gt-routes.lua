@@ -21,9 +21,9 @@ local function remove(kind, name)
 		log("FORK-REMOVED: " .. kind .. " " .. name)
 	end
 end
+--- (no voiding recipe to remove: data.lua makes them before 196, for the fluids that are left, issue #928)
 local function remove_fluid(name)
 	remove("fluid", name)
-	remove("recipe", "void-" .. name)   -- data.lua makes a voiding recipe for every fluid
 end
 
 

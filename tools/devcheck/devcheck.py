@@ -692,6 +692,40 @@ def check_fluids_tab(sec):
     return info, sorted(fallback), sorted(problems)
 
 
+def check_voiding(sec):
+    """Issue #928: the Fluid Trash Can is a furnace, so it destroys only fluids with a recipe `void-<fluid>` in
+    fluid-voiding-recipes. Every fluid of the load needs one (enabled, no results, hidden in Factoriopedia and the crafting
+    menu), except those with disable_voiding and those in FORK_FLUIDS_NOT_VOIDED of data.lua, which must have none; a
+    voiding recipe of a fluid that does not exist and a list entry that is no fluid fail too. Returns (info line,
+    problems)."""
+    if "VOIDING" not in sec:
+        return "", ["no DEVCHECK-VOIDING section in the log (checkmod/data-final-fixes.lua did not run)"]
+    fluids, recipes, listed = {}, {}, []
+    for kind, name, *rest in sec["VOIDING"]:
+        if kind == "fluid":
+            fluids[name] = rest[0]
+        elif kind == "recipe":
+            recipes[name] = rest
+        else:
+            listed.append(name)
+    problems = []
+    for f, state in sorted(fluids.items()):
+        r = recipes.get(f"void-{f}")
+        if state != "void":
+            if r:
+                problems.append(f"{f} ({state}): has the voiding recipe void-{f}")
+        elif not r:
+            problems.append(f"{f}: no recipe void-{f}, the Fluid Trash Can does not destroy it")
+        elif r != [f"fluid:{f}", "0", "true", "true", "true"]:
+            problems.append(f"void-{f}: must take only {f}, give nothing, be enabled and be hidden in Factoriopedia and the "
+                            f"crafting menu ({', '.join(r)})")
+    problems += [f"{r}: a voiding recipe of no fluid" for r in sorted(recipes) if r[len("void-"):] not in fluids]
+    problems += [f"FORK_FLUIDS_NOT_VOIDED: {f} is no fluid" for f in sorted(listed) if f not in fluids]
+    count = list(fluids.values()).count
+    return (f"{len(recipes)} voiding recipes for {len(fluids)} fluids, {count('listed')} without one on purpose "
+            f"(FORK_FLUIDS_NOT_VOIDED), {count('disabled')} with disable_voiding"), problems
+
+
 TABLE_MACHINES = {"crafting-table", "me-molecular-assembler"}
 
 
@@ -3560,6 +3594,9 @@ def check(a):
     report(f"WARNING: fluids in the fallback row {FLUID_FALLBACK} (sort them in prototypes/196-fork-subgroups.lua)",
            fluid_fallback)
     report("fluids outside the Fluids tab (subgroup missing or not in the group fluids)", fluid_problems)
+    void_info, voiding = check_voiding(sec)
+    print(f"\nFluid Trash Can (issue #928): {void_info}")
+    report("fluids and voiding recipes that do not match (data.lua, before prototypes.196-fork-subgroups)", voiding, limit=200)
     table_info, table_only = check_table_only(m, sec)
     print(f"\ncrafting table and hand only items (issue #126): {table_info}")
     report("items that only the crafting table or the hand can make, without an entry in FORK_RECIPES_TABLE_ONLY", table_only)
@@ -3800,7 +3837,7 @@ def check(a):
         Path(a.balance_out).write_text("[\n" + ",\n".join(rows) + "\n]\n", encoding="utf-8")
         print(f"\nbalance data written to {a.balance_out} (recipes, machines, technologies as JSON)")
     ok = not (files or [s for s in sprites if not s.startswith("(")] or uncraft or menu or required or unresearchable
-              or new_drafts or fluid_problems or locked or one_pack or fluid_steps or table_only or me_recipes or me_tab
+              or new_drafts or fluid_problems or locked or one_pack or fluid_steps or voiding or table_only or me_recipes or me_tab
               or extractor_split or ore_mixes or ore_chain or ore_baths or ore_o34 or ore_hammer
               or circuit_icons or pgm_dusts or qft_focus or recycling or quiet or unused_parts or blocks or names or gaps or tree or vanilla or lenses or cut_dry or families or mine_twins
               or unplaceable or pipe_inside or rot_bad or not_mirrored or turned_bad or tool_chain or stale_unlocks or removed_keys or trigger_only or vanilla_ways or armors or spoiling or classic_veins or early
@@ -3940,7 +3977,7 @@ def runtime(a):
     print(f"benchmark: {ran.group(0) if ran else 'did not run'}")
     # the ME network's runtime tests are in me-network since issue #83 (its tools/devcheck)
     tests = (("MOLD", "mold test"), ("LENS", "lens test"), ("MOLDCLONE", "cloned mold machine test"), ("POWER", "power test"), ("FUEL", "fuel check test"), ("COOLED", "cooled fluid test"),
-             ("TIERS", "turbine tier test"), ("RECIPES", "recipe test"), ("CRUSH", "raw ore crushing test"), ("OREFURNACE", "ore furnace line test"), ("STEAM", "steam turbine test"), ("CHAIN", "nuclear chain test"), ("LFTR", "LFTR test"), ("DYSON", "Dyson Swarm test"), ("LSC", "supercapacitor test"), ("LSUP", "supercapacitor upgrade test"), ("ELEVATOR", "space elevator test"), ("MELT", "melt and cast test"), ("OFFER", "offered recipes test"), ("EMINE", "electric mine test"), ("SOLAR", "solar boiler test"), ("COALBOILER", "coal boiler test"),("TORCH", "torch test"), ("MAINT", "maintenance test"), ("WATERPUMP", "steam water pump test"), ("MACHINEFAMILY", "machine family test"), ("RIG", "drilling rig output test"), ("TURN", "turned machine test"), ("EBFHEAT", "blast furnace heat test"), ("RADIATION", "radiation test"), ("ARMOR", "mechanical armor test"), ("MANIPULATOR", "matter manipulator test"), ("WIRELESS", "wireless energy test"), ("PLAYER", "player path test"), ("BATTERY", "battery buffer test"), ("GENCIRCUIT", "generator circuit test"), ("GENCIRCUIT2", "generator circuit test 2"), ("VEINS", "map vein test"), ("CLASSIC", "classic vein test"), ("DRILLS", "mining drill test"), ("PORTAL", "portal test"), ("ENDER", "ender storage test"), ("RECYCLEUNLOCK", "recycling unlock test"), ("VANILLAWAYS", "Diamond Chest and speaker test"), ("VICTORY", "victory test"),
+             ("TIERS", "turbine tier test"), ("RECIPES", "recipe test"), ("CRUSH", "raw ore crushing test"), ("OREFURNACE", "ore furnace line test"), ("STEAM", "steam turbine test"), ("CHAIN", "nuclear chain test"), ("LFTR", "LFTR test"), ("DYSON", "Dyson Swarm test"), ("LSC", "supercapacitor test"), ("LSUP", "supercapacitor upgrade test"), ("ELEVATOR", "space elevator test"), ("MELT", "melt and cast test"), ("OFFER", "offered recipes test"), ("EMINE", "electric mine test"), ("SOLAR", "solar boiler test"), ("COALBOILER", "coal boiler test"),("TORCH", "torch test"), ("TRASHCAN", "fluid trash can test"), ("MAINT", "maintenance test"), ("WATERPUMP", "steam water pump test"), ("MACHINEFAMILY", "machine family test"), ("RIG", "drilling rig output test"), ("TURN", "turned machine test"), ("EBFHEAT", "blast furnace heat test"), ("RADIATION", "radiation test"), ("ARMOR", "mechanical armor test"), ("MANIPULATOR", "matter manipulator test"), ("WIRELESS", "wireless energy test"), ("PLAYER", "player path test"), ("BATTERY", "battery buffer test"), ("GENCIRCUIT", "generator circuit test"), ("GENCIRCUIT2", "generator circuit test 2"), ("VEINS", "map vein test"), ("CLASSIC", "classic vein test"), ("DRILLS", "mining drill test"), ("PORTAL", "portal test"), ("ENDER", "ender storage test"), ("RECYCLEUNLOCK", "recycling unlock test"), ("VANILLAWAYS", "Diamond Chest and speaker test"), ("VICTORY", "victory test"),
              ("POSTVICTORY", "post-victory test"))
     for key, label in tests:
         m = re.search(rf"DEVCHECK-RUNTIME-{key} (.*)", log)
@@ -4347,6 +4384,8 @@ def migrate(a):
     print(f"plasma turbine of the old save: {turbine.group(1) if turbine else 'no result'}")
     rig = re.search(r"DEVCHECK-MIGRATE-RIG (.*)", log)
     print(f"drilling rig of the old save keeps its water, pipes connect (issue #809): {rig.group(1) if rig else 'no result'}")
+    trash = re.search(r"DEVCHECK-MIGRATE-TRASHCAN (.*)", log)
+    print(f"filled Fluid Trash Can of the old save empties (issue #928): {trash.group(1) if trash else 'no result'}")
     turned = re.search(r"DEVCHECK-MIGRATE-TURNED (.*)", log)
     print(f"turned machines of the old save stay as they are (issue #812): {turned.group(1) if turned else 'no result'}")
     moon = re.search(r"DEVCHECK-MIGRATE-MOON (.*)", log)
@@ -4407,6 +4446,7 @@ def migrate(a):
     ok = ran and fluids and not fluids.group(1).startswith("failed") and power and not power.group(1).startswith("failed") \
         and turbine and not turbine.group(1).startswith("failed") \
         and rig and not rig.group(1).startswith("failed") \
+        and trash and not trash.group(1).startswith("failed") \
         and turned and not turned.group(1).startswith("failed") \
         and moon and not moon.group(1).startswith("failed") \
         and look and not look.group(1).startswith("failed") \
