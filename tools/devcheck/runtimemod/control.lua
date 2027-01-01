@@ -167,6 +167,7 @@ end
 --- LFTR (issue #386): the Liquid Fluoride Thorium Reactor on LFTR Fuel 1 runs without power and its hidden dynamo gives
 --- 40.96 MW into a network with a load; mined, the dynamo goes with it.
 --- Drilling rig output (issue #809): an MV Fluid Drilling Rig fills a storage tank through a pipe on its south edge.
+--- Fluid Trash Cans (issue #928): one filled with sodium persulfate and one with water empty.
 --- Turned machines (issue #812): the Bricked Blast Furnace and the MV Electric Blast Furnace facing each direction cover
 --- 3 x 4 or 4 x 3 tiles, inserters at their four sides reach them and the tiles around them are free.
 --- Machine families (issue #858): encoded patterns of LV and MV Lathe recipes name "Lathe" with the LV Lathe's icon, those
@@ -196,6 +197,7 @@ local function tests_running()
 	check(storage.solar and storage.solar.done, "solar boilers")
 	check(storage.coal_boiler and storage.coal_boiler.done, "coal boiler")
 	check(storage.torch and storage.torch.done, "torch")
+	check(storage.trashcan and storage.trashcan.done, "fluid trash can")
 	check(storage.maint and storage.maint.done, "maintenance")
 	check(storage.water_pump and storage.water_pump.done, "water pump")
 	check(storage.rig and storage.rig.done, "drilling rig")
@@ -1612,6 +1614,49 @@ function torch_test()
 	for _, p in pairs(problems) do log("DEVCHECK-RUNTIME-FAIL torch test: " .. p) end
 	log("DEVCHECK-RUNTIME-TORCH " .. (#problems == 0 and "ok" or "failed") .. " (torch " .. name(t.valid and t.status)
 		.. ", electric lamp " .. name(l.valid and l.status) .. " at midnight without power)")
+end
+
+--- Fluid Trash Cans (issue #928, data.lua): one with sodium persulfate (a fluid of the fork) and one with water (the base
+--- game's) destroy it all; a can takes 100 per second
+local TC_FLUIDS, TC_AMOUNT, TC_WAIT = { "sodium-persulfate", "water" }, 300, 300
+function setup_trashcan_test(_)
+	local ts = game.create_surface("devcheck-trashcan")
+	ts.request_to_generate_chunks({ 0, 0 }, 1)
+	ts.force_generate_chunk_requests()
+	local tiles = {}
+	for x = -3, 7 do for y = -3, 3 do tiles[#tiles + 1] = { name = "landfill", position = { x, y } } end end
+	ts.set_tiles(tiles)
+	for _, e in pairs(ts.find_entities{ { -3, -3 }, { 8, 4 } }) do e.destroy() end
+	local st = { at = game.tick, cans = {} }
+	for i, fluid in ipairs(TC_FLUIDS) do
+		local can = ts.create_entity{ name = "fluid-trash-can", position = { i * 3 - 2.5, 0.5 }, force = "player", raise_built = true }
+		if not can then return { "fluid trash can test: could not place the can for " .. fluid } end
+		local got = can.insert_fluid{ name = fluid, amount = TC_AMOUNT }
+		if math.abs(got - TC_AMOUNT) > 1e-3 then return { "fluid trash can test: the can took " .. got .. " " .. fluid } end
+		st.cans[fluid] = can
+	end
+	storage.trashcan = st
+	return {}
+end
+
+function trashcan_test()
+	local st = storage.trashcan
+	if not st or st.done or game.tick < st.at + TC_WAIT then return end
+	local problems = {}
+	for _, fluid in ipairs(TC_FLUIDS) do
+		local can = st.cans[fluid]
+		local left = can.valid and can.get_fluid_count(fluid)
+		if not left then
+			problems[#problems + 1] = "the can with " .. fluid .. " is gone"
+		elseif left > 1e-3 or can.products_finished ~= TC_AMOUNT / 100 then
+			problems[#problems + 1] = string.format("the can holds %g of %g %s after %d ticks (%d crafts)", left, TC_AMOUNT, fluid,
+				TC_WAIT, can.products_finished)
+		end
+	end
+	st.done = true
+	for _, p in pairs(problems) do log("DEVCHECK-RUNTIME-FAIL fluid trash can test: " .. p) end
+	log("DEVCHECK-RUNTIME-TRASHCAN " .. (#problems == 0 and "ok" or "failed") .. " (" .. TC_AMOUNT .. " each of "
+		.. table.concat(TC_FLUIDS, " and ") .. " destroyed)")
 end
 
 --- Player paths (issue #651, scripts/fork-stand-in.lua): the scripts' paths that need a player, driven by a stand-in
@@ -4975,6 +5020,7 @@ script.on_nth_tick(10, function()
 	solar_test()
 	coal_boiler_test()
 	torch_test()
+	trashcan_test()
 	maintenance_test()
 	water_pump_test()
 	machine_family_test()
@@ -5070,6 +5116,7 @@ script.on_init(function()
 	for _, f in pairs(setup_solar_test(s)) do fails[#fails + 1] = f end
 	for _, f in pairs(setup_coal_boiler_test(s)) do fails[#fails + 1] = f end
 	for _, f in pairs(setup_torch_test(s)) do fails[#fails + 1] = f end
+	for _, f in pairs(setup_trashcan_test(s)) do fails[#fails + 1] = f end
 	for _, f in pairs(setup_maintenance_test(s)) do fails[#fails + 1] = f end
 	for _, f in pairs(setup_water_pump_test(s)) do fails[#fails + 1] = f end
 	for _, f in pairs(setup_rig_test(s)) do fails[#fails + 1] = f end

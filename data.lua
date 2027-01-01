@@ -68,39 +68,6 @@ for name, recipe in pairs(data.raw.recipe) do
 end
 
 
----FLUID VOIDING WITH FLUID TRASHCAN
-local blacklist = {
-	["fluid-unknown"] = true,
-	["parameter-0"] = true,
-	["parameter-1"] = true,
-	["parameter-2"] = true,
-	["parameter-3"] = true,
-	["parameter-4"] = true,
-	["parameter-5"] = true,
-	["parameter-6"] = true,
-	["parameter-7"] = true,
-	["parameter-8"] = true,
-	["parameter-9"] = true
-}
-for _, fluid in pairs(data.raw["fluid"]) do
-	-- fluids can have disable_voiding set to true to prevent a voiding recipe from being made
-	if not fluid.disable_voiding and not blacklist[fluid.name] then
-		create_recipe{
-			icon = "__gregtorio-continued__/graphics/fluids/black-fluid.png",
-			category = "fluid-voiding-recipes",
-			name = "void-" .. fluid.name,
-			ingredients = {{type = "fluid", name = fluid.name, amount = 100}},
-			results = {},
-			order = "a[fluid-voiding]-[" .. fluid.name .. "]",
-			hidden_in_factoriopedia = true,
-			hide_from_player_crafting = true,
-			enabled = true
-		}
-		--- Fork (issue #230): a recipe without results has no product to take its name from
-		data.raw.recipe["void-" .. fluid.name].localised_name = { "recipe-name.fork-void", FORK_LOCALE.name_of("fluid", fluid.name) }
-	end
-end
-
 --- Fork: progression fixes (must be loaded after 98-technology)
 require("prototypes.100-fork-fixes")
 require("prototypes.101-fork-machines")
@@ -204,6 +171,44 @@ require("prototypes.150-fork-molds")
 require("prototypes.190-fork-manual-labor")
 --- issue #137: fire animations of the stone furnace, the iron furnace and the small coal boiler (after their entities)
 require("prototypes.191-fork-burner-fire")
+
+---FLUID VOIDING WITH FLUID TRASHCAN
+--- Fork (issue #928): after every file that makes or removes a fluid, so the fork's fluids have their recipe too, and before
+--- 196 (hides some of the recipes) and 197 to 199 (go over every recipe). A fluid made from 196 on would have none: devcheck
+--- fails for it. Global so tools/devcheck can dump the list.
+FORK_FLUIDS_NOT_VOIDED = {
+	["fluid-unknown"] = true,
+	["parameter-0"] = true,
+	["parameter-1"] = true,
+	["parameter-2"] = true,
+	["parameter-3"] = true,
+	["parameter-4"] = true,
+	["parameter-5"] = true,
+	["parameter-6"] = true,
+	["parameter-7"] = true,
+	["parameter-8"] = true,
+	["parameter-9"] = true
+}
+for _, fluid in pairs(data.raw["fluid"]) do
+	-- fluids can have disable_voiding set to true to prevent a voiding recipe from being made
+	if not fluid.disable_voiding and not FORK_FLUIDS_NOT_VOIDED[fluid.name] then
+		create_recipe{
+			icon = "__gregtorio-continued__/graphics/fluids/black-fluid.png",
+			category = "fluid-voiding-recipes",
+			name = "void-" .. fluid.name,
+			ingredients = {{type = "fluid", name = fluid.name, amount = 100}},
+			results = {},
+			order = "a[fluid-voiding]-[" .. fluid.name .. "]",
+			hide_from_player_crafting = true,
+			enabled = true
+		}
+		local recipe = data.raw.recipe["void-" .. fluid.name]
+		recipe.hidden_in_factoriopedia = true   -- (issue #928: create_recipe does not take it)
+		--- Fork (issue #230): a recipe without results has no product to take its name from
+		recipe.localised_name = { "recipe-name.fork-void", FORK_LOCALE.name_of("fluid", fluid.name) }
+	end
+end
+
 --- subgroups of the Fluids tab (after every file that creates fluids)
 require("prototypes.196-fork-subgroups")
 --- issue #117: fluid amounts of every recipe on the grid of 2^-24 (after every file that makes or changes a recipe)

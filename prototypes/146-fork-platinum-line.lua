@@ -31,9 +31,9 @@ local function remove(kind, name)
 	end
 	if kind == "recipe" then gone_recipe[name] = true end
 end
+--- (no voiding recipe to remove: data.lua makes them before 196, for the fluids that are left, issue #928)
 local function remove_fluid(name)
 	remove("fluid", name)
-	remove("recipe", "void-" .. name)
 end
 local function item(name, amount, probability)
 	return { type = "item", name = name, amount = amount, independent_probability = probability }

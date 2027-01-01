@@ -12,6 +12,8 @@
 --- (DEVCHECK-MIGRATE-TURBINE, issue #28).
 --- Issue #809: an MV Fluid Drilling Rig with water in its output boxes keeps it after the update, and a tank on pipes
 --- along its south edge, built after the update, fills (DEVCHECK-MIGRATE-RIG).
+--- Issue #928: a Fluid Trash Can filled with sodium persulfate, which had no voiding recipe up to 0.6.2, empties after the
+--- update without being rebuilt (DEVCHECK-MIGRATE-TRASHCAN).
 --- Issue #812: a Bricked Blast Furnace and an MV Electric Blast Furnace facing east stay where they are, facing east
 --- (DEVCHECK-MIGRATE-TURNED).
 --- Pattern providers (issue #27, issue #80): in the same network a Molecular Assembler and a fresh iron furnace
@@ -2142,6 +2144,41 @@ local function rig_water(e)
 	for i = 1, rig_boxes(e) do w = w + rig_fluid(e, i) end
 	return w
 end
+--- Fluid Trash Can (issue #928): filled with a fluid that had no voiding recipe up to 0.6.2; it must start by itself after
+--- the update and be empty TC_RUN ticks later (100 per second)
+local TC_AT, TC_FLUID, TC_AMOUNT, TC_RUN = { -130.5, Y + 100.5 }, "sodium-persulfate", 300, 300
+local function setup_trashcan()
+	if not (prototypes.entity["fluid-trash-can"] and prototypes.fluid[TC_FLUID]) then
+		log("DEVCHECK-MIGRATE-SETUP-TRASHCAN skipped (no Fluid Trash Can or no " .. TC_FLUID .. " in this version)")
+		return
+	end
+	local s = game.surfaces[1]
+	s.request_to_generate_chunks(TC_AT, 1)
+	s.force_generate_chunk_requests()
+	s.set_tiles({ { name = "landfill", position = TC_AT } })
+	for _, e in pairs(s.find_entities{ { TC_AT[1] - 1, TC_AT[2] - 1 }, { TC_AT[1] + 1, TC_AT[2] + 1 } }) do e.destroy() end
+	local can = s.create_entity{ name = "fluid-trash-can", position = TC_AT, force = "player", raise_built = true }
+	can.insert_fluid{ name = TC_FLUID, amount = TC_AMOUNT }
+	storage.trashcan = { can = can, had_recipe = prototypes.recipe["void-" .. TC_FLUID] ~= nil }
+	log("DEVCHECK-MIGRATE-SETUP-TRASHCAN " .. (near(fluid_total(can, TC_FLUID), TC_AMOUNT) and "ok" or "failed"))
+end
+
+local function check_trashcan()
+	local st = storage.trashcan
+	if not st then
+		log("DEVCHECK-MIGRATE-TRASHCAN skipped")
+		return
+	end
+	local left = st.can.valid and fluid_total(st.can, TC_FLUID)
+	local ok = left and near(left, 0)
+	if not ok then
+		log("DEVCHECK-MIGRATE-FAIL fluid trash can: " .. (left and (left .. " of " .. TC_AMOUNT .. " " .. TC_FLUID .. " left after "
+			.. TC_RUN .. " ticks") or "the can is gone"))
+	end
+	log("DEVCHECK-MIGRATE-TRASHCAN " .. (ok and "ok" or "failed") .. " (" .. TC_AMOUNT .. " " .. TC_FLUID .. ", "
+		.. (st.had_recipe and "with" or "without") .. " a voiding recipe in the old version)")
+end
+
 local function setup_rig()
 	if not (prototypes.entity["mv-drilling-rig"] and prototypes.recipe["water-drilling-rig"]) then
 		storage.rig = "skipped"
@@ -2434,6 +2471,7 @@ script.on_init(function()
 	setup_look()
 	setup_moon()
 	setup_rig()
+	setup_trashcan()
 	setup_turned()
 	setup_furnaces()
 	setup_vein_grid()
@@ -2550,6 +2588,10 @@ script.on_nth_tick(30, function(event)
 	if not storage.moon_checked and event.tick >= 300 then
 		storage.moon_checked = true
 		check_moon()
+	end
+	if not storage.trashcan_checked and event.tick >= TC_RUN then
+		storage.trashcan_checked = true
+		check_trashcan()
 	end
 	if not storage.turned_checked and event.tick >= TT_CHECK_TICK then
 		storage.turned_checked = true
