@@ -88,6 +88,9 @@ PREFIX = {
 #: copper-wire is Factorio's wire tool, GT's Copper Wire is gt-copper-wire); recipe names keep <material>-<form>
 PART_NAME = {"copper-wire": "gt-copper-wire"}
 PART_OF = {v: k for k, v in PART_NAME.items()}
+#: issue #930: GT's Small Iron Gear (gearGtSmall) is Factorio's iron gear wheel. Not in PART_NAME, which also names the
+#: recipes: theirs are recycling-<machine>-iron-gear-wheel
+FORM_OF = {**PART_OF, "iron-gear-wheel": "iron-gear"}
 #: ore dictionary prefixes GT's ore blocks use (oreEndstone, oreNetherrack, ...): all are the raw ore
 ORE_BLOCK = re.compile(r"^ore[A-Z]\w*$")
 #: prefixes of items that are fluid containers: the fluid they hold, 1000 L per item
@@ -356,7 +359,7 @@ class Gregtorio:
             rx = re.compile("^" + re.escape(p).replace("%s", "(.+)") + "$")
             idx = {}
             for it in self.items:
-                m = None if it in PART_NAME else rx.match(PART_OF.get(it, it))
+                m = None if it in PART_NAME else rx.match(FORM_OF.get(it, it))
                 # (issue #836: raw-silicon is GT's dust of Silicon, not its raw ore)
                 if m and not (p.startswith("raw-") and it in NOT_ORE_FORM):
                     idx.setdefault(nohyphen(m.group(1)), it)
@@ -417,6 +420,14 @@ class Mapper:
         self.cache[key] = r
         return r
 
+    def other_part(self, info, item):
+        """issue #930: whether Gregtorio's `item` is another part of the material of GT's part `info`. GT calls its
+        large gear "Iron Gear" (gearGt) and its small one "Small Iron Gear" (gearGtSmall), Gregtorio "Large Iron Gear" and
+        "Iron Gear", so a large gear Gregtorio lacks has the name of its small one"""
+        prefix, mat = info.get("prefix") or "", info.get("material")
+        return bool(mat and PART_PREFIX.match(prefix)) and any(
+            self.form(p, mat) == ("item", item) for p in PREFIX if p != prefix and PART_PREFIX.match(p))
+
     def _item(self, key):
         if key in ITEMS:
             return "item", ITEMS[key]
@@ -439,18 +450,22 @@ class Mapper:
                 return r
         for ore in info.get("ore", []):
             p, mat = self.split_ore(ore)
-            if p:
+            # (issue #930: GT's Small Cast Iron Gear is a gearGtSmallAnyIron too, but no iron gear; the other parts of
+            # pig and cast iron keep the match by AnyIron)
+            if p and not (p == "gearGtSmall" and info.get("material") and mat.startswith("Any")):
                 r = self.form(p, mat)
                 if r[0]:
                     return r
         name = (info.get("name") or "").strip()
         if name:
             it = self.g.locale.get(name.lower())
+            if it and self.other_part(info, it):
+                return None, None
             if it:
                 return ("fluid" if it in self.g.fluids and it not in self.g.items else "item"), it
             k = kebab(name)
             if k in self.g.items:
-                return "item", k
+                return (None, None) if self.other_part(info, k) else ("item", k)
             m = re.match(r"^(.+?) \((%s)\)$" % "|".join(["ULV"] + TIERS), name, re.I)
             if m:
                 base = kebab(m.group(1))

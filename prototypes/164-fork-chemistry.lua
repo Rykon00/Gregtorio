@@ -713,7 +713,7 @@ F.tech{
 --- frames, the frames as their 144 PTFE sheets: the mod has no PTFE frame), a LuV dynamo hatch and 3 hulls for the input,
 --- maintenance and muffler hatches (as #255). The controller is goodgenerator's crafting recipe (RecipeLoader.java:947-955):
 --- 2 dense titanium plates, a ZPM circuit, a large combustion engine, an extreme combustion engine, a LuV hull, 2 naquadah
---- cables and an osmium gear. The mod has no Extreme Combustion Engine (the multiblock audit: leave): a second large
+--- cables and a large osmium gear. The mod has no Extreme Combustion Engine (the multiblock audit: leave): a second large
 --- combustion engine stands in for it.
 --------------------------------------------------------------------------------
 
@@ -731,7 +731,7 @@ create_item{
 		{ type = "item", name = "large-combustion-engine", amount = 2 },
 		{ type = "item", name = "luv-machine-hull", amount = 1 },
 		{ type = "item", name = "naquadah-cable", amount = 2 },
-		{ type = "item", name = "osmium-gear", amount = 1 },
+		{ type = "item", name = "large-osmium-gear", amount = 1 },   -- (issue #930: GT's gearGt)
 		{ type = "item", name = "stable-titanium-machine-casing", amount = 100 },
 		{ type = "item", name = "chemically-inert-casing", amount = 39 },
 		{ type = "item", name = "engine-intake-casing", amount = 20 },
@@ -3706,7 +3706,7 @@ do
 		{ { "luv-superconductor-wire", 16 } })
 	--- the casings and parts
 	step(R, "rebolted-silver-casing", "lv-assembling-machine-recipes", 10, LV_SPEED,
-		{ { "double-silver-plate", 6 }, { "silver-screw", 2 }, { "silver-gear", 1 } }, { { "rebolted-silver-casing", 1 } })
+		{ { "double-silver-plate", 6 }, { "silver-screw", 2 }, { "large-silver-gear", 1 } }, { { "rebolted-silver-casing", 1 } })   -- (issue #930: GT's gearGt is the large gear)
 	step(R, "shielded-accelerator-casing", "iv-assembling-machine-recipes", 40, IV_SPEED,
 		{ { "radiation-proof-machine-casing", 1 }, { "dense-" .. MU .. "-plate", 6 }, { "soldering-alloy", 14.4 } },
 		{ { "shielded-accelerator-casing", 1 } })

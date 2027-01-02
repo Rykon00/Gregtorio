@@ -2144,6 +2144,114 @@ def check_recycling(m, sec):
             f"{kinds['fluid-extractor']} fluid extractor, {kinds['alloy-smelter']} alloy smelter, {kinds['furnace']} furnace; "
             f"blacklist {len(sec.get('RECYCLEBLACK', []))}")
     return info, out
+#: issue #930: the forms of a material part (prefix, suffix), the longest prefix first
+PART_FORMS = [("superdense-", "-plate"), ("dense-", "-plate"), ("double-", "-plate"), ("triple-", "-plate"),
+              ("quadruple-", "-plate"), ("quintuple-", "-plate"), ("long-", "-rod"), ("large-", "-gear"), ("fine-", "-wire"),
+              ("small-", "-spring"), ("", "-item-casing"), ("", "-plate"), ("", "-foil"), ("", "-rod"), ("", "-round"),
+              ("", "-bolt"), ("", "-screw"), ("", "-ring"), ("", "-gear"), ("", "-rotor"), ("", "-spring"), ("", "-frame")]
+#: the parts that keep a vanilla item's name
+PART_ALIAS = {"iron-gear-wheel": "iron-gear", "iron-stick": "iron-rod"}
+#: GT's ingots in a small and a large gear, what the extruder and the solidifier take (the crafting table takes more:
+#: 1 plate + 2 rods, 4 plates + 4 rods)
+GEAR_INGOTS = {False: 1, True: 4}
+#: two recipes of a part in one machine whose cost differs by this factor are GT's recipes of two parts: the table's
+#: small gear takes 2 ingots, the large one 6
+SIZE_FACTOR = 2.9
+
+
+def check_part_material(sec):
+    """Issue #930: GT's small and large gear are two parts, and a GT recipe mapped onto the wrong one makes free metal.
+    The cost of a material part is counted in ingots of its own material (a recipe that takes another item, such as a
+    magnetized part, does not count). A part's recycling must not give more than its cheapest recipe takes, two recipes
+    of a part in one machine family must not cost SIZE_FACTOR times as much as each other, and a gear takes
+    GEAR_INGOTS in the extruder and the fluid solidifier. Returns (info line, problems)."""
+    from collections import defaultdict
+    sys.path.insert(0, str(ROOT / "tools"))
+    import gtnh_map
+    g = gtnh_map.Gregtorio(sec)
+
+    def material(item):
+        name = PART_ALIAS.get(item, item)
+        for pre, suf in PART_FORMS:
+            if name.startswith(pre) and name.endswith(suf) and len(name) > len(pre) + len(suf):
+                m = name[len(pre):len(name) - len(suf)]
+                return m if f"{m}-ingot" in g.items else None
+        return None
+
+    def ingots(s, m):
+        """the ingots of material `m` in one of the stack's base form (its dust, melt, ...), None: no base form of it"""
+        n = s["name"]
+        if s["type"] == "fluid":
+            return 1 / 14.4 if n == f"molten-{m}" else None
+        if n in (m, f"{m}-ingot", f"hot-{m}-ingot", f"{m}-dust", f"{m}-gem"):
+            return 1
+        if n in (f"{m}-nugget", f"tiny-pile-of-{m}-dust"):
+            return 1 / 9
+        if n in (f"block-of-{m}", f"{m}-block"):
+            return 9
+        # (157 turns a platinum group dust into two of the platinum line's powder)
+        return {f"small-pile-of-{m}-dust": 1 / 4}.get(n, 1 / 2 if n in RECYCLE_PGM else None)
+
+    def amount(s):
+        return (s.get("amount") or 1) * (s.get("probability") or s.get("independent_probability") or 1)
+
+    parts = {i: material(i) for i in g.items if material(i)}
+    makers = defaultdict(list)
+    for r in g.recipes:
+        if not r.get("hidden") and not r["name"].startswith("recycling-"):
+            for s in r["results"]:
+                if s["name"] in parts:
+                    makers[s["name"]].append((r, s))
+    cost = {}
+
+    def recipe_cost(r, s):
+        m, total = parts[s["name"]], 0
+        for i in r["ingredients"]:
+            b = ingots(i, m)
+            if b is None and parts.get(i["name"]) == m:
+                b = cost.get(i["name"])
+                if b is None:
+                    return None
+            if b is not None:
+                total += b * i["amount"]
+            elif i["type"] == "item" and i["name"] != "mold" and not i["name"].endswith("-usage"):
+                return None
+        return total / amount(s) or None
+
+    changed = True
+    while changed:
+        changed = False
+        for p, rows in makers.items():
+            for r, s in rows:
+                c = recipe_cost(r, s)
+                if c is not None and c < cost.get(p, float("inf")) - 1e-9:
+                    cost[p], changed = c, True
+    out, recycled = [], 0
+    for r in sorted(g.recipes, key=lambda r: r["name"]):
+        part = next((i["name"] for i in r["ingredients"] if i["name"] in cost), None)
+        if not r["name"].startswith("recycling-") or not part:
+            continue
+        recycled += 1
+        back = sum((ingots(s, parts[part]) or 0) * amount(s) for s in r["results"])
+        if back > cost[part] * 1.001:
+            out.append(f"{r['name']}: gives {back:.4g} ingots of {parts[part]} back, {part} costs {cost[part]:.4g}")
+    for p in sorted(makers):
+        by_family = defaultdict(list)
+        for r, s in makers[p]:
+            c = recipe_cost(r, s)
+            if c is not None:
+                by_family[r["family"]].append((c, r["name"]))
+        for fam, rows in sorted(by_family.items()):
+            low, high = min(rows), max(rows)
+            if high[0] > low[0] * SIZE_FACTOR:
+                out.append(f"{p}: {high[1]} takes {high[0]:.4g} ingots, {low[1]} {low[0]:.4g} in the same machine ({fam}): "
+                           f"recipes of two parts")
+            if PART_ALIAS.get(p, p).endswith("-gear") and fam in ("extruder", "fluid-solidifier"):
+                want = GEAR_INGOTS[p.startswith("large-")]
+                out += [f"{p}: {n} takes {c:.4g} ingots, not {want}" for c, n in rows if abs(c - want) > 0.001 * want]
+    return f"{len(cost)} of {len(parts)} parts with a cost in their own material, {recycled} recycling recipes", out
+
+
 def check_recycling_quiet(sec):
     """Issue #844 (prototypes/157-fork-recycling.lua): a recycling recipe stays selectable in its machine (not hidden) but
     is not shown in Factoriopedia (hidden_in_factoriopedia) and is unlocked only by hidden technology effects (or enabled
@@ -3805,6 +3913,10 @@ def check(a):
     gtnh_numbers = default_load_only(gtnh_numbers)
     print(f"\nGT New Horizons' numbers (issue #689, prototypes/data/gtnh-numbers.lua): {gtnh_info}")
     report("recipes with other numbers than GT New Horizons' (prototypes/168-fork-gtnh-numbers.lua)", gtnh_numbers)
+    size_info, part_sizes = check_part_material(sec)
+    print(f"\nmaterial of the parts (issue #930): {size_info}")
+    report("material parts that give more than they cost, or with the recipe of another size (a GT part mapped onto the "
+           "wrong item in tools/gtnh_map.py?)", part_sizes)
     parts_rec_info, parts_recycling = check_gtnh_recycling(sec, getattr(a, "gtnh_recycling", False) and not recycling_off)
     parts_recycling = default_load_only(parts_recycling)
     print(f"\nGT's recycling of the material parts (issue #686, prototypes/data/gtnh-recycling.lua): {parts_rec_info}")
@@ -3842,7 +3954,7 @@ def check(a):
               or circuit_icons or pgm_dusts or qft_focus or recycling or quiet or unused_parts or blocks or names or gaps or tree or vanilla or lenses or cut_dry or families or mine_twins
               or unplaceable or pipe_inside or rot_bad or not_mirrored or turned_bad or tool_chain or stale_unlocks or removed_keys or trigger_only or vanilla_ways or armors or spoiling or classic_veins or early
               or furnace or research_counts or nyi_icons or gtnh_icons or overclock or ivm or maint or ebf_heat or radiation
-              or steam or steam_first or nugget or steam_rates or steam_power or boiler_output or vein_doc or ore_worlds or renames or gtnh_numbers or parts_recycling or part_routes or part_crafting or chemistry or metallurgy
+              or steam or steam_first or nugget or steam_rates or steam_power or boiler_output or vein_doc or ore_worlds or renames or gtnh_numbers or part_sizes or parts_recycling or part_routes or part_crafting or chemistry or metallurgy
               or tick_clashes or png_trns)
     print("\nRESULT:", "OK" if ok else "PROBLEMS FOUND")
     return 0 if ok else 1

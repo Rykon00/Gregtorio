@@ -3,6 +3,9 @@ Version: 0.6.3
   Bugfixes:
     - The Fluid Trash Can destroys every fluid (issue #928, reported by Sunken). It showed "No recipe set" and kept the fluids this fork adds to Gregtorio, such as sodium persulfate, kerosene, drilling fluid, the newer plasmas and molten metals. Trash cans that are already filled with one start by themselves.
     - Factoriopedia no longer lists the recipes of the Fluid Trash Can on the pages of the fluids (issue #928); they were meant to be hidden there.
+    - Iron gears cost GT New Horizons' amount (issue #930, reported by bbalazs721, thank you): 1 iron ingot in the MV Extruder and 14.4 molten iron in the Fluid Solidifier, a quarter of before, and they are made faster. Recycling one gives 1 ingot, 1 dust or 14.4 molten iron, also a quarter: it gave 4 ingots back for a gear that cost 2. The crafting table stays at 1 plate and 2 rods.
+    - The same for the gears of artherium-sn, tanmolyium beta-c and dalisenite (issue #930), which had the recipes of GT New Horizons' large gear in the extruder, the solidifier, at the crafting table or in the recycling.
+    - The Rebolted Silver Casing, the Universal Chemical Fuel Engine and the space elevator's Pump Modules Mk-I to Mk-III take large gears, as in GT New Horizons (issue #930); they took small ones. Nothing else used the small gears of silver, osmium and black dwarf matter, so the large ones replace them: in existing saves the gears you have and the machines that make or recycle them change to the large gear.
 ---------------------------------------------------------------------------------------------------
 Version: 0.6.2
 Date: 2026-12-31
