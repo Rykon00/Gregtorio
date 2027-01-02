@@ -81,6 +81,11 @@ local BOOKKEEPING = { ["fork-mold-recipes"] = function(d, gone) for r in pairs(g
 local function referenced()
 	local refs, seen = {}, {}
 	local who
+	--- (issue #930: the ME network's list of renamed items, ME_NETWORK.replace_item, names the items that are gone; their
+	--- new names come from ITEM_RENAMES)
+	local me = data.raw["mod-data"] and data.raw["mod-data"]["fork-me-network"]
+	local renamed = me and me.data and me.data.replaced_items
+	if renamed then seen[renamed] = true end
 	local function walk(v, self)
 		if type(v) == "string" then
 			if v ~= self then refs[v] = refs[v] or who end
