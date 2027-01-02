@@ -1,0 +1,31 @@
+{
+  "item": [
+    ["silver-gear", "large-silver-gear"],
+    ["osmium-gear", "large-osmium-gear"],
+    ["black-dwarf-matter-gear", "large-black-dwarf-matter-gear"]
+  ],
+  "recipe": [
+    ["artherium-sn-gear-crafting-table-from-artherium-sn-rod", "artherium-sn-gear-crafting-table"],
+    ["dalisenite-gear-crafting-table-from-dalisenite-rod", "dalisenite-gear-crafting-table"],
+    ["tanmolyium-beta-c-gear-crafting-table-from-tanmolyium-beta-c-rod", "tanmolyium-beta-c-gear-crafting-table"],
+    ["silver-gear", "large-silver-gear"],
+    ["silver-gear-crafting-table", "large-silver-gear-crafting-table"],
+    ["silver-gear-crafting-table-from-silver-rod", "large-silver-gear-crafting-table"],
+    ["solidify-silver-gear", "solidify-large-silver-gear"],
+    ["recycling-arc-furnace-silver-gear", "recycling-arc-furnace-large-silver-gear"],
+    ["recycling-fluid-extractor-silver-gear", "recycling-fluid-extractor-large-silver-gear"],
+    ["recycling-macerator-silver-gear", "recycling-macerator-large-silver-gear"],
+    ["osmium-gear", "large-osmium-gear"],
+    ["osmium-gear-crafting-table", "large-osmium-gear-crafting-table"],
+    ["osmium-gear-crafting-table-from-osmium-rod", "large-osmium-gear-crafting-table"],
+    ["solidify-osmium-gear", "solidify-large-osmium-gear"],
+    ["recycling-arc-furnace-osmium-gear", "recycling-arc-furnace-large-osmium-gear"],
+    ["recycling-fluid-extractor-osmium-gear", "recycling-fluid-extractor-large-osmium-gear"],
+    ["recycling-macerator-osmium-gear", "recycling-macerator-large-osmium-gear"],
+    ["black-dwarf-matter-gear", "large-black-dwarf-matter-gear"],
+    ["solidify-black-dwarf-matter-gear", "solidify-large-black-dwarf-matter-gear"],
+    ["recycling-arc-furnace-black-dwarf-matter-gear", "recycling-arc-furnace-large-black-dwarf-matter-gear"],
+    ["recycling-fluid-extractor-black-dwarf-matter-gear", "recycling-fluid-extractor-large-black-dwarf-matter-gear"],
+    ["recycling-macerator-black-dwarf-matter-gear", "recycling-macerator-large-black-dwarf-matter-gear"]
+  ]
+}

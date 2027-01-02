@@ -339,7 +339,10 @@ local RM_ITEMS = { ["ammonia-hexachloroplatinate"] = "platinum-salt", ["crude-pl
 	["small-lamp"] = "gt-torch",   -- issue #555 (the item stays: mapped by its migration, RM_MIGRATION)
 	-- issue #836: the second silicon dust is GT's one Raw Silicon Dust (raw-silicon), its piles are named after it
 	["silicon-dust"] = "raw-silicon", ["small-pile-of-silicon-dust"] = "small-pile-of-raw-silicon-dust",
-	["tiny-pile-of-silicon-dust"] = "tiny-pile-of-raw-silicon-dust" }
+	["tiny-pile-of-silicon-dust"] = "tiny-pile-of-raw-silicon-dust",
+	-- issue #930: the recipes that took these small gears take GT's large ones
+	["silver-gear"] = "large-silver-gear", ["osmium-gear"] = "large-osmium-gear",
+	["black-dwarf-matter-gear"] = "large-black-dwarf-matter-gear" }
 --- an item that stays in the game and is mapped only by its JSON migration: skipped when the old version has it (a save of
 --- that version ran it); issue #555 also places a lamp, which must be a torch after the update
 local RM_MIGRATION = { ["small-lamp"] = "2026-10-24-issue-555-torch.json" }
@@ -417,6 +420,14 @@ local RM_MACHINES = {
 	{ "mv-chemical-reactor", "gt-react-dimethyldichlorosilane-from-silicon-dust-with-chloromethane", "dimethyldichlorosilane" },
 	{ "lv-chemical-reactor", "gt-react-silicon-dust-from-quartzite-dust", "gt-react-raw-silicon-from-quartzite-dust" },
 	{ "lv-mixer", "gt-mix-electrical-steel-dust-from-steel-dust", "gt-mix-electrical-steel-dust-from-steel-dust" },
+	-- issue #930: a small gear GT's large one replaces keeps its machine on the large gear; the second table recipe of a
+	-- gear is the only one now; the iron gear keeps its recipes
+	{ "hv-extruder", "osmium-gear", "large-osmium-gear" },
+	{ "lv-fluid-solidifier", "solidify-silver-gear", "solidify-large-silver-gear" },
+	{ "lv-macerator", "recycling-macerator-silver-gear", "recycling-macerator-large-silver-gear" },
+	{ "crafting-table", "dalisenite-gear-crafting-table-from-dalisenite-rod", "dalisenite-gear-crafting-table" },
+	{ "mv-extruder", "iron-gear", "iron-gear" },
+	{ "lv-fluid-solidifier", "gt-solidify-iron-gear-wheel-from-molten-iron", "gt-solidify-iron-gear-wheel-from-molten-iron" },
 }
 --- Issue #317: a character of the old save has a hand craft of a deleted vanilla recipe in its queue; after the update the
 --- save loads, the character is there and its queue is empty. The game drops the craft with its ingredients (they are

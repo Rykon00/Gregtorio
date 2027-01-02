@@ -61,4 +61,8 @@ return {
 	{ "tiny-pile-of-silicon-dust", "tiny-pile-of-raw-silicon-dust" },
 	-- 2026-12-27-issue-895-copper-wire.json
 	{ "copper-wire", "gt-copper-wire" },
+	-- 2027-01-02-issue-930-gears.json
+	{ "silver-gear", "large-silver-gear" },
+	{ "osmium-gear", "large-osmium-gear" },
+	{ "black-dwarf-matter-gear", "large-black-dwarf-matter-gear" },
 }

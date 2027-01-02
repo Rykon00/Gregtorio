@@ -535,6 +535,11 @@
   recipe names keep `copper-wire`, so a file that builds an item name from a material and a form asks
   `FORK_PART_NAME`/`FORK_PART_OF` (`prototypes/fork-part-names.lua`, in Python `PART_NAME`/`PART_OF` of `tools/gtnh_map.py`).
   devcheck fails when an item with the flag `spawnable` or `only-in-cursor` has another type or other flags after the load.
+- GT's gear names are one step off from Gregtorio's (issue #930): GT's `gearGt` "Iron Gear" (4 ingots) is `large-iron-gear`,
+  its `gearGtSmall` "Small Iron Gear" (1 ingot) is `iron-gear-wheel`, "Iron Gear". A hand-written recipe from GT's source with
+  `gearGt` takes the large gear. `tools/gtnh_map.py` never matches a GT part by its name with another part of the material
+  (`Mapper.other_part`; `FORM_OF` names the iron gear), devcheck's `check_part_material` fails for a part whose recycling
+  gives more than it costs, or with the recipe of another size.
 - Music (issue #897): a new planet needs an album in `MUSIC` of `data-final-fixes.lua` (devcheck fails for a planet without a
   main track) and, where it has air, ambient sounds (`sounds` in `prototypes/fork-space-planets.lua`).
 - Factorio 2.1 (issue #535): the mod is for 2.1 (`factorio_version`, devcheck's `FACTORIO_VERSION`). `prototypes/fork-factorio-21.lua`

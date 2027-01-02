@@ -594,20 +594,21 @@ for _, pl in ipairs(PLANETS) do
 end
 
 --- the pump modules: name, speed (parallels x slots), power, motor tier, recipe speed, ingredients
+--- (issue #930: their gears are GT's gearGt, the large ones)
 local PUMPS = {
 	{ "space-elevator-pump-module-mk1", 4, EU16_UHV, 2, UEV_SPEED, {
 		item("iv-drilling-rig", 1), item("planetary-gas-siphon", 1), item("eye-of-ender", 2),
-		item("infinity-frame", 4), item("uev-circuit", 4), item("uev-pump", 2), item("infinity-gear", 4),
+		item("infinity-frame", 4), item("uev-circuit", 4), item("uev-pump", 2), item("large-infinity-gear", 4),
 		item("cosmic-neutronium-screw", 32), gtl("molten-indalloy-140", 1296), gtl("molten-infinity", 576) } },
 	{ "space-elevator-pump-module-mk2", 16, EU16_UEV, 3, UIV_SPEED, {
 		item("iv-drilling-rig", 4), item("planetary-gas-siphon", 4), item("eye-of-ender", 8),
-		item("spacetime-frame", 4), item("uiv-circuit", 16), item("uiv-pump", 8), item("spacetime-gear", 4),
+		item("spacetime-frame", 4), item("uiv-circuit", 16), item("uiv-pump", 8), item("large-spacetime-gear", 4),
 		item("spacetime-screw", 64), gtl("molten-indalloy-140", 4608), gtl("molten-osmiridium", 2304) } },
 	{ "space-elevator-pump-module-mk3", 256, EU16_UXV, 4, UMV_SPEED, {
 		item("iv-drilling-rig", 16), item("planetary-gas-siphon", 16), item("eye-of-ender", 32),
 		--- (issue #699: GTNH-Intergalactic's MachineRecipes.java: black dwarf matter frames and gears, white dwarf
 		--- matter screws, which stood in as universium before)
-		item("black-dwarf-matter-frame", 4), item("umv-circuit", 16), item("umv-pump", 8), item("black-dwarf-matter-gear", 4),
+		item("black-dwarf-matter-frame", 4), item("umv-circuit", 16), item("umv-pump", 8), item("large-black-dwarf-matter-gear", 4),
 		item("white-dwarf-matter-screw", 64), gtl("molten-indalloy-140", 9216), gtl("molten-eternity", 2304) } },
 }
 local pumps = {}
